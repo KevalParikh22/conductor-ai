@@ -40,3 +40,19 @@ test('headroom blocks exhausted requests and leaves room otherwise', () => {
 test('limitsFor includes provider config limits', () => {
   assert.equal(limitsFor(cfg.providers.kilo).length, 1);
 });
+
+test('a reported count past its reset no longer blocks, and a reported token count never breaks a requests-only limit', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const cfg = { providers: { kilo: { enabled: true, catalog: 'kilo' } } };
+  const at = (min) => new Date(now - min * 60_000).toISOString();
+  // 50 minutes ago the provider said 0 left, resetting a minute later: that reset has passed
+  const stale = [{ ts: at(50), provider: 'kilo', kind: 'chat', tokens: { input: 1, output: 1 }, rateLimit: { requestsLeft: 0, resetsInMs: 60_000 } }];
+  assert.equal(headroom(cfg, 'kilo', { now, usage: stale }), null);
+  assert.equal(quotaStatus(cfg, { now, usage: stale }).kilo.limits[0].reported, undefined);
+  // still inside its reset: it blocks, and the reset time is counted from now
+  const fresh = [{ ts: at(1), provider: 'kilo', kind: 'chat', rateLimit: { requestsLeft: 0, resetsInMs: 10 * 60_000 } }];
+  assert.match(headroom(cfg, 'kilo', { now, usage: fresh }), /quota low: 0 of 200 requests left this hour \(resets in 9m\)/);
+  // kilo's limit counts requests only: a reported token count must not throw or block
+  const tokensOnly = [{ ts: at(1), provider: 'kilo', kind: 'chat', rateLimit: { tokensLeft: 0 } }];
+  assert.equal(headroom(cfg, 'kilo', { tokens: 500, now, usage: tokensOnly }), null);
+});

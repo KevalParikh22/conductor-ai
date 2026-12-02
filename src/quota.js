@@ -3,8 +3,9 @@ import { readUsage } from './usage.js';
 
 export const WINDOW_MS = { minute: 60e3, hour: 3600e3, '5h': 5 * 3600e3, day: 86400e3, week: 7 * 86400e3, month: 30 * 86400e3 };
 
+/** A provider's own `limits` in the config replace the catalog's (your account's real limits win over the defaults). */
 export function limitsFor(p) {
-  return [...(CATALOG[p.catalog]?.limits || []), ...(p.limits || [])];
+  return p.limits || CATALOG[p.catalog]?.limits || [];
 }
 
 export function quotaStatus(cfg, { now = Date.now(), usage = readUsage(now - WINDOW_MS.month - 86400e3) } = {}) {
@@ -24,7 +25,10 @@ export function quotaStatus(cfg, { now = Date.now(), usage = readUsage(now - WIN
         counted = counted.filter((e) => e.model === model);
       }
       const newest = counted.filter((e) => e.rateLimit).sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0];
-      const reported = newest ? { ...newest.rateLimit, at: newest.ts } : undefined;
+      // a provider's own count wins, until the reset it named has passed: after that it says nothing about now
+      const resetAt = newest?.rateLimit.resetsInMs != null ? Date.parse(newest.ts) + newest.rateLimit.resetsInMs : Infinity;
+      const reported = newest && resetAt > now
+        ? { ...newest.rateLimit, ...(Number.isFinite(resetAt) ? { resetsInMs: resetAt - now } : {}), at: newest.ts } : undefined;
       const requestsUsed = counted.length;
       const tokensUsed = counted.reduce((sum, e) => sum + (e.tokens?.input || 0) + (e.tokens?.output || 0), 0);
       const out = { per: limit.per, scope: limit.scope || 'provider', when: limit.when };
@@ -52,10 +56,12 @@ export function headroom(cfg, name, { tokens = 0, now, usage } = {}) {
   const status = quotaStatus(cfg, { ...(now === undefined ? {} : { now }), ...(usage === undefined ? {} : { usage }) })[name];
   if (!status) return null;
   for (const limit of status.limits) {
-    const requestsLeft = limit.reported?.requestsLeft ?? limit.requests?.left;
-    const tokensLeft = limit.reported?.tokensLeft ?? limit.tokens?.left;
-    if (requestsLeft != null && requestsLeft < 1) return `quota low: 0 of ${limit.requests?.limit ?? requestsLeft} requests left this ${limit.per} (resets in ${Math.ceil(limit.resetsInMs / 60000)}m)`;
-    if (tokensLeft != null && tokensLeft < tokens) return `quota low: ${tokensLeft} of ${limit.tokens.limit} tokens left this ${limit.per} (resets in ${Math.ceil(limit.resetsInMs / 60000)}m)`;
+    // only the units this limit counts: a reported token count says nothing about a requests-only limit
+    const requestsLeft = limit.requests ? (limit.reported?.requestsLeft ?? limit.requests.left) : null;
+    const tokensLeft = limit.tokens ? (limit.reported?.tokensLeft ?? limit.tokens.left) : null;
+    const resets = `resets in ${Math.max(1, Math.ceil(limit.resetsInMs / 60000))}m`;
+    if (requestsLeft != null && requestsLeft < 1) return `quota low: 0 of ${limit.requests.limit} requests left this ${limit.per} (${resets})`;
+    if (tokensLeft != null && tokensLeft < Math.max(1, tokens)) return `quota low: ${tokensLeft} of ${limit.tokens.limit} tokens left this ${limit.per} (${resets})`;
   }
   return null;
 }
