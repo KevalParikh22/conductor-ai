@@ -23,7 +23,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Providers, chains, controller and repo state | `sanchalak status` | `sanchalak_status` | `GET /api/state` |
 | See how much of each free limit you have used, when it resets, and a forecast | `sanchalak quota` | — *sanchalak_status gives each provider's tightest limit* | — *the Quota page comes with the redesigned UI (phase 2)* |
 | List every free provider: limits, sign-up bonus, data use, how to add it | `sanchalak free` | — *a list for people choosing providers, not for a controller* | — *the Free page comes with the redesigned UI (phase 2)* |
-| See whether a newer sanchalak is out, and install it | `sanchalak update [--yes]` | — *installs software on your machine: you run it yourself* | — *shown with the update banner in the redesigned UI (phase 2)* |
+| See whether a newer Sanchalak is out, and install it | `sanchalak update [--yes]` | — *installs software on your machine: you run it yourself* | — *shown with the update banner in the redesigned UI (phase 2)* |
 | Check installs, keys, live answers and permissions | `sanchalak doctor [--live]` | `sanchalak_doctor` | `POST /api/test` |
 | Block the controller's commit while verify fails | `sanchalak guard [on\|off\|status]` | — *a controller must not be able to switch off its own guard* | `GET /api/guard` |
 | Add a provider from the catalog | `sanchalak add <id> · sanchalak providers` | — *needs an API key: never through a model* | `POST /api/providers/add` |
@@ -36,7 +36,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Set up a project for a controller | `sanchalak init` | — *runs once, before the controller can use MCP* | `POST /api/init` |
 | First-time setup | `sanchalak setup` | — *runs before any controller is connected* | `GET /api/state` |
 | List or remove task worktrees | `sanchalak worktree [rm]` | — *merging and removing branches is your call: the run page shows the commands* | — *shown as commands on the run page* |
-| See sanchalak work end to end on a throwaway project | `sanchalak demo [--keep]` | — *a first look for a person, not a task for a controller* | — *runs in the terminal, with a live table; --keep leaves the project to open in sanchalak ui* |
-| Score sanchalak on tasks with hidden tests | `sanchalak eval [run]` | — *long and spends provider quota: run it yourself* | — *long-running: use the terminal* |
+| See Sanchalak work end to end on a throwaway project | `sanchalak demo [--keep]` | — *a first look for a person, not a task for a controller* | — *runs in the terminal, with a live table; --keep leaves the project to open in sanchalak ui* |
+| Score Sanchalak on tasks with hidden tests | `sanchalak eval [run]` | — *long and spends provider quota: run it yourself* | — *long-running: use the terminal* |
 
-Controller skills and commands (`/conduct-…`) call the MCP tools or the CLI; see `templates/commands/`.
+Controller skills and commands (`/sanchalak-…`) call the MCP tools or the CLI; see `templates/commands/`.
