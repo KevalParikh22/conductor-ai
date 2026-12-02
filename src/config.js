@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { DEFAULT_CONFIG, CLI_PRESETS, ROLES } from './presets.js';
 import { routeErrors } from './routing.js';
+import { LEGACY_DIRS } from './brand.js';
 import { GLOBAL_DIR, readJSON, writeJSON, deepMerge, deepDiff, loadEnvFile, which, isPlainObject, SECRET_VARS, keyValue } from './util.js';
 
 export const GLOBAL_CONFIG = path.join(GLOBAL_DIR, 'config.json');
@@ -11,8 +12,13 @@ export const PROJECT_DIRNAME = '.sanchalak';
 
 // shortcut: one-time move of the pre-rename project folder .conductor; drop this once nobody has the old name
 function migrateProjectDir(root) {
-  const old = path.join(root, '.conductor');
-  try { if (fs.existsSync(path.join(old, 'config.json')) && !fs.existsSync(path.join(root, PROJECT_DIRNAME))) fs.renameSync(old, path.join(root, PROJECT_DIRNAME)); } catch { /* keep the old folder */ }
+  const target = path.join(root, PROJECT_DIRNAME);
+  try {
+    if (!fs.existsSync(target)) {
+      const old = LEGACY_DIRS.map((name) => path.join(root, name)).find((dir) => fs.existsSync(path.join(dir, 'config.json')));
+      if (old) fs.renameSync(old, target);
+    }
+  } catch { /* keep the old folder */ }
   return root;
 }
 
@@ -23,7 +29,7 @@ export function findProjectRoot(cwd = process.cwd()) {
     // not a git repo: walk up looking for .sanchalak/
     let dir = path.resolve(cwd);
     while (true) {
-      if (fs.existsSync(path.join(dir, PROJECT_DIRNAME, 'config.json')) || fs.existsSync(path.join(dir, '.conductor', 'config.json'))) return migrateProjectDir(dir);
+      if (fs.existsSync(path.join(dir, PROJECT_DIRNAME, 'config.json')) || LEGACY_DIRS.some((name) => fs.existsSync(path.join(dir, name, 'config.json')))) return migrateProjectDir(dir);
       const up = path.dirname(dir);
       if (up === dir) return path.resolve(cwd);
       dir = up;

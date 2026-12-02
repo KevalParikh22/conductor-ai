@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { PROJECT_DIRNAME } from './config.js';
+import { LEGACY_GIT_DIRS } from './brand.js';
 
 const MAX = 500;
 // Inside the repository's git folder: git never tracks it (so it can't make the tree look changed, even when
@@ -18,7 +19,13 @@ export function conductorGitDir(root) {
   if (!gitDirs.has(root)) {
     let d = null;
     try { d = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a repo */ }
-    gitDirs.set(root, d ? path.join(path.isAbsolute(d) ? d : path.join(root, d), 'sanchalak') : path.join(root, PROJECT_DIRNAME));
+    const base = d ? path.isAbsolute(d) ? d : path.join(root, d) : null;
+    const target = base ? path.join(base, 'sanchalak') : path.join(root, PROJECT_DIRNAME);
+    if (base && !fs.existsSync(target)) {
+      const old = LEGACY_GIT_DIRS.map((name) => path.join(base, name)).find((dir) => fs.existsSync(path.join(dir, 'lessons.jsonl')));
+      try { if (old) fs.renameSync(old, target); } catch { /* keep the old folder */ }
+    }
+    gitDirs.set(root, target);
   }
   return gitDirs.get(root);
 }
