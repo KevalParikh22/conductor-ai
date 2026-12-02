@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isolateHome, makeRepo } from './helpers.js';
+import { isolateHome, makeRepo, uiSource } from './helpers.js';
 
 isolateHome();
 const { recheckRuns, listRuns, runGates, readRun, formatRecheck } = await import('../src/runs.js');
@@ -108,7 +108,7 @@ test('the run page knows a run was already merged, and a race loser is not shown
   assert.equal(open.merged, false, 'a kept branch that is not merged yet still offers merge');
   assert.equal(open.mergedInto, null);
   assert.equal(open.attempts[1].reason, 'cancelled');
-  const page = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const page = uiSource();
   assert.match(page, /a\.reason === 'cancelled' \? '<span class="pill"[^>]*>stopped<\/span><div class="note">another attempt won<\/div>'/);
   assert.match(page, /const next = d\.branch && !d\.merged \?/);
 });

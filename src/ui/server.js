@@ -20,6 +20,7 @@ import { detectLocal } from '../local.js';
 import { listSkills, setSkillOn, newSkill, removeSkill, saveSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../skills.js';
 import { ROUTE_TEMPLATES, resolveTemplate, addTemplates } from '../routing.js';
 import { usageReport } from '../usage.js';
+import { quotaStatus, freeProviders } from '../quota.js';
 import { testProvider } from '../providers.js';
 import { listFreeModels, listProviderModels } from '../models.js';
 import { initProject, setupGlobal } from '../init.js';
@@ -113,6 +114,9 @@ let rechecking = false; // POST /api/recheck runs one at a time
 export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex') } = {}) {
   const root = findProjectRoot(cwd);
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  // the page's own stylesheet and script: a fixed list, read once, so no path from the URL ever reaches the disk
+  const assets = { '/app.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8' };
+  const files = Object.fromEntries(Object.keys(assets).map((p) => [p, fs.readFileSync(new URL('.' + p, import.meta.url), 'utf8')]));
   let allowedHosts = new Set();
 
   const server = http.createServer(async (req, res) => {
@@ -126,6 +130,7 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return send(200, html, 'text/html; charset=utf-8');
     }
+    if (req.method === 'GET' && assets[url.pathname]) return send(200, files[url.pathname], assets[url.pathname]);
     if (!url.pathname.startsWith('/api/')) return send(404, { error: 'not found' });
     if (req.headers['x-conductor-token'] !== token) return send(401, { error: 'missing or wrong token: open the URL printed by `conductor-ai ui`' });
 
@@ -185,6 +190,8 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
           finally { fs.rmSync(dir, { recursive: true, force: true }); }
         }
         // V3: the same actions as the CLI and MCP (src/surfaces.js)
+        case 'GET /api/quota': return send(200, { quota: quotaStatus(loadConfig(root)) });
+        case 'GET /api/free': { const cfg = loadConfig(root); return send(200, { rows: freeProviders(cfg, catalogStatus(cfg)) }); }
         case 'GET /api/whatsnew': return send(200, whatsNew());
         case 'GET /api/stats': return send(200, { quality: qualityStats({ root }), failures: failureStats({ root }), trend: qualityTrend({ root }) });
         case 'GET /api/lessons': return send(200, lessonsState(root));

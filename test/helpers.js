@@ -59,3 +59,6 @@ export const PLAN = `# Plan: demo
 - **acceptance:**
   - [ ] README explains add(a, b)
 `;
+
+/** The UI's whole source (page, stylesheet, script), for tests that look for text in any of them. */
+export const uiSource = () => ['index.html', 'app.css', 'app.js'].map((f) => fs.readFileSync(new URL(`../src/ui/${f}`, import.meta.url), 'utf8')).join('\n');

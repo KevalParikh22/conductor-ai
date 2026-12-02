@@ -77,8 +77,8 @@ test('docs and the example file cover every template', () => {
 });
 
 test('UI: elements marked hidden stay hidden, whatever their layout style (provider gallery filter)', () => {
-  const html = fs.readFileSync(path.join(root, 'src/ui/index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'src/ui/app.css'), 'utf8');
   assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
-  const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const script = fs.readFileSync(path.join(root, 'src/ui/app.js'), 'utf8');
   assert.doesNotThrow(() => new Function(script), 'the page script parses');
 });

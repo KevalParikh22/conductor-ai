@@ -21,8 +21,8 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Project rules for every controller and worker | `conductor-ai rules [new\|sync]` | `conductor_ai_rules` | `GET /api/rules` |
 | Skill library: list, turn on/off, edit | `conductor-ai skills` | `conductor_ai_skills` | `GET /api/skills` |
 | Providers, chains, controller and repo state | `conductor-ai status` | `conductor_ai_status` | `GET /api/state` |
-| See how much of each free limit you have used, when it resets, and a forecast | `conductor-ai quota` | — *conductor_ai_status gives each provider's tightest limit* | — *the Quota page comes with the redesigned UI (phase 2)* |
-| List every free provider: limits, sign-up bonus, data use, how to add it | `conductor-ai free` | — *a list for people choosing providers, not for a controller* | — *the Free page comes with the redesigned UI (phase 2)* |
+| See how much of each free limit you have used, when it resets, and a forecast | `conductor-ai quota` | — *conductor_ai_status gives each provider's tightest limit* | `GET /api/quota` |
+| List every free provider: limits, sign-up bonus, data use, how to add it | `conductor-ai free` | — *a list for people choosing providers, not for a controller* | `GET /api/free` |
 | See whether a newer conductor-ai is out, and install it | `conductor-ai update [--yes]` | — *installs software on your machine: you run it yourself* | — *shown with the update banner in the redesigned UI (phase 2)* |
 | Check installs, keys, live answers and permissions | `conductor-ai doctor [--live]` | `conductor_ai_doctor` | `POST /api/test` |
 | Block the controller's commit while verify fails | `conductor-ai guard [on\|off\|status]` | — *a controller must not be able to switch off its own guard* | `GET /api/guard` |
