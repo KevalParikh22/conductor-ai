@@ -6,6 +6,9 @@
 // keyUrl (where to get a key), docsUrl, free (free tier, or null), model ('' = pick from the live list),
 // privacy (data-use warning, or null), about (one line), verified (month the endpoint was checked),
 // keyNameOwn (the provider's docs name no env var, so apiKeyEnv is conductor-ai's own name for it).
+// limits: free-tier limits a program can use (Quota center): [{ per: minute|hour|5h|day|week|month, requests?, tokens?,
+//   scope?: provider|model, when?: condition }]. Filled only from facts in `free`; vague limits stay text, never guessed.
+// trains: true | 'may' | false — whether prompts may be used for training (absent = unknown). bonus: a one-off sign-up credit.
 
 export const CATEGORIES = {
   free: 'Free (no card needed)',
@@ -18,6 +21,7 @@ export const CATEGORIES = {
 
 export const CATALOG = {
   'kilo': {
+    limits: [{ per: 'hour', requests: 200, when: 'without a key' }],
     label: 'Kilo Gateway',
     category: 'free',
     baseUrl: 'https://ai-gateway.kilo.ai/api/v1',
@@ -32,6 +36,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'ovh': {
+    limits: [{ per: 'minute', requests: 2, scope: 'model', when: 'without a key' }],
     label: 'OVHcloud AI Endpoints',
     category: 'free',
     baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
@@ -72,6 +77,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'freemodel': {
+    limits: [{ per: 'month', tokens: 1000000 }],
     label: 'FreeModel',
     category: 'free',
     baseUrl: 'https://freemodel.in/v1',
@@ -87,6 +93,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'agentrouter': {
+    bonus: '$50 credit on sign-up',
     label: 'AgentRouter',
     category: 'free',
     baseUrl: 'https://agentrouter.org/v1',
@@ -117,6 +124,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'nvidia': {
+    limits: [{ per: 'minute', requests: 40 }],
     label: 'NVIDIA NIM',
     category: 'free',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
@@ -131,6 +139,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'cohere': {
+    limits: [{ per: 'month', requests: 1000 }, { per: 'minute', requests: 20 }],
     label: 'Cohere',
     category: 'free',
     baseUrl: 'https://api.cohere.ai/compatibility/v1',
@@ -144,6 +153,8 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'openrouter': {
+    limits: [{ per: 'day', requests: 50, when: 'free models, before buying $10 of credits' }],
+    trains: 'may',
     label: 'OpenRouter',
     category: 'aggregator',
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -157,6 +168,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'opencode-zen': {
+    trains: 'may',
     label: 'OpenCode Zen',
     category: 'aggregator',
     baseUrl: 'https://opencode.ai/zen/v1',
@@ -290,6 +302,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'mistral': {
+    trains: true,
     label: 'Mistral',
     category: 'frontier',
     baseUrl: 'https://api.mistral.ai/v1',
@@ -518,6 +531,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'scaleway': {
+    bonus: '1,000,000 tokens free',
     label: 'Scaleway Generative APIs',
     category: 'fast',
     baseUrl: 'https://api.scaleway.ai/v1',

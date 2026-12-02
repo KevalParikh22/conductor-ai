@@ -25,6 +25,7 @@ import { listFreeModels, listProviderModels } from '../src/models.js';
 import { CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../src/presets.js';
 import { VERSION } from '../src/version.js';
 import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
+import { quotaStatus, formatQuota, freeProviders, formatFree } from '../src/quota.js';
 import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard } from '../src/util.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
@@ -48,6 +49,8 @@ Start
   conductor-ai ui                    settings page
   conductor-ai demo                  see it work end to end on a throwaway project (about 2 minutes)
   conductor-ai doctor [--live]       check everything
+  conductor-ai free                  every free provider you can use: limits, bonus, data use
+  conductor-ai quota                 how much of each free limit you've used, and when it resets
   conductor-ai update                is a newer version out? install it
 
 Work
@@ -75,6 +78,8 @@ Setup
                                        --free: free models only, none of your own quota
   conductor-ai ui [--port 4545] [--no-open]   settings page
   conductor-ai doctor [--live] [--details] [--json]   check installs and keys (--live sends a test prompt)
+  conductor-ai free [--json]              free providers: limits, sign-up bonus, data use, and the command to add each
+  conductor-ai quota [--json]             your use of each enabled provider's free limits, reset times and a forecast
   conductor-ai update [--yes]             check npm for a newer conductor-ai and install it (asks first unless --yes)
 
 Work (normally called by the controller)
@@ -242,7 +247,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'update', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
+const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
 /** The command closest to a typo (edit distance ≤ 2), or null. */
 function closest(word, options) {
   // edit distance where swapping two neighbouring letters (stauts → status) counts as one edit
@@ -338,6 +343,17 @@ async function main() {
 
   switch (cmd) {
     case 'update': return update(o);
+    case 'quota': {
+      const q = quotaStatus(loadConfig());
+      console.log(o.json ? JSON.stringify(q, null, 2) : formatQuota(q));
+      return 0;
+    }
+    case 'free': {
+      const cfg = loadConfig();
+      const rows = freeProviders(cfg, catalogStatus(cfg));
+      console.log(o.json ? JSON.stringify(rows, null, 2) : formatFree(rows));
+      return 0;
+    }
     case 'setup': return setup(o);
     case 'providers': return providers(o);
     case 'add': {

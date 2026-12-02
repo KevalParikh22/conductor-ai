@@ -26,7 +26,8 @@ import { skillsForTask } from './skills.js';
 import { createWorktree, openWorktree, commitWorktree, removeWorktree, readWorktreeMeta, writeWorktreeMeta } from './worktree.js';
 import { writeJSON, timestamp, rel, untilText, run as runCmd, GLOBAL_DIR, readJSON } from './util.js';
 import { stepText } from './progress.js';
-import { budgetBlock, estimateCost, recordUsage, recordSaving } from './usage.js';
+import { budgetBlock, estimateCost, recordUsage, recordSaving, CHARS_PER_TOKEN } from './usage.js';
+import { headroom } from './quota.js';
 import { nextStep } from './nextsteps.js';
 import { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 import { getCooldowns, setCooldown, modelKey, withSlot } from './cooldowns.js';
@@ -554,7 +555,8 @@ async function dispatchOnce(cfg, opts) {
   const hooksRel = inRepo ? git.repoHooksPath(work) : null;
   const protectedExtra = [...(settings.protectedPaths || []), ...(hooksRel ? [`^${hooksRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`] : [])];
 
-  providers: for (const c of chain) {
+  providers: for (let ci = 0; ci < chain.length; ci++) {
+    const c = chain[ci];
     if (opts.signal?.aborted) { summary.cancelled = true; break; } // V9: another attempt in the race already passed
     if (c.skip) { summary.attempts.push({ provider: c.name, ...(c.account ? { account: c.account.label } : {}), ok: false, reason: c.skip, skipped: true, next: nextStep(c.skip, { name: c.name, p: c.p, account: c.account?.label }) }); emit({ type: 'skip', provider: c.name, reason: c.skip }); continue; }
     const kind = providerKind(c.p);
@@ -573,6 +575,16 @@ async function dispatchOnce(cfg, opts) {
     const userPrompt = inline
       ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
       : agentPrompt + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+    // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
+    if (chain.slice(ci + 1).some((x) => !x.skip)) {
+      const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });
+      if (reason) {
+        summary.attempts.push({ provider: c.name, ...(c.account ? { account: c.account.label } : {}), ok: false, reason, skipped: true,
+          next: nextStep(reason, { name: c.name, p: c.p, account: c.account?.label }) });
+        emit({ type: 'skip', provider: c.name, reason });
+        continue providers;
+      }
+    }
     // the provider's model, then its fallback models: a model that is rate-limited is skipped until its cooldown ends
     let { models, auto } = await modelsToTry(c.key || c.name, c.p, kind);
     let timeouts = 0;
@@ -699,7 +711,8 @@ async function dispatchOnce(cfg, opts) {
         // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
         if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
           const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
-            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null };
+            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null,
+            ...(res.rateLimit ? { rateLimit: res.rateLimit } : {}) };
           // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
           if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
         }
