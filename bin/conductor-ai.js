@@ -35,7 +35,7 @@ import { compactDiff } from '../src/diffview.js';
 import { runProgress, batchProgress } from '../src/progress.js';
 import { runDemo } from '../src/demo.js';
 import { importAnswer, importResearch, ImportError } from '../src/manual.js';
-import { accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
+import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
 
 const HELP = `conductor-ai ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -64,8 +64,7 @@ Setup
   conductor-ai setup [--yes]              guided first-time setup: finds your agents and keys, adds a free provider, tests
   conductor-ai providers [--free] [--search x] [--json]   every provider conductor-ai can add (${Object.keys(CATALOG).length}), with status
   conductor-ai add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
-  conductor-ai keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys
-  conductor-ai accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins
+  conductor-ai keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  conductor-ai accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
   conductor-ai local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
   conductor-ai init [--controller <c>] [--verify "<cmd>"] [--guards] [--vscode] [--no-mcp] [--share]   add conductor-ai to the current project (its files go in .gitignore unless --share)
                                        controllers: ${Object.keys(CONTROLLERS).join(', ')} (or your own: conductor-ai controller add)
@@ -833,6 +832,7 @@ async function setup(o) {
 }
 
 async function accounts(o) {
+  if (!accountsEnabled()) throw new UsageError('conductor-ai accounts is not available');
   const [sub, provider, ...args] = o._;
   const cfg = loadConfig();
   const listing = (name) => {
