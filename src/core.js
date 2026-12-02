@@ -699,7 +699,8 @@ async function dispatchOnce(cfg, opts) {
         // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
         if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
           const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
-            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null };
+            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null,
+            ...(res.rateLimit ? { rateLimit: res.rateLimit } : {}) };
           // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
           if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
         }
