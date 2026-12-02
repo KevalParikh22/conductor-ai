@@ -16,6 +16,7 @@ const tpl = (p) => fs.readFileSync(new URL(p, TPL), 'utf8');
 
 function mergeMarkedBlock(file, block, start, end, log) {
   const name = path.basename(file);
+  block = legacyMarkers(block);
   if (!fs.existsSync(file)) { fs.writeFileSync(file, block.trimEnd() + '\n'); log('added', name); return; }
   const cur = legacyMarkers(fs.readFileSync(file, 'utf8'));
   const i = cur.indexOf(start), j = cur.indexOf(end);
@@ -104,7 +105,7 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // 1. AGENTS.md: full template if new, otherwise append just the rules/protocol block
   const agentsPath = path.join(root, 'AGENTS.md');
-  const agentsTpl = tpl('AGENTS.md');
+  const agentsTpl = legacyMarkers(tpl('AGENTS.md'));
   if (!fs.existsSync(agentsPath)) {
     // fill in the Verify line from the project's own scripts, so workers and the controller see the real command
     const verify = verifyCmd || detectVerify(root);

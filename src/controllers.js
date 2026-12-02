@@ -1,13 +1,13 @@
 // Q8: give each controller only what it really reads, in its own format, from one source.
 //   rules     .sanchalak/rules/<name>.md (description, optional paths) →
-//               Claude Code  .claude/rules/conductor-<name>.md   (paths: [...])
-//               Antigravity  .agents/rules/conductor-<name>.md   (trigger: glob + globs, or always_on; agy silently
+//               Claude Code  .claude/rules/sanchalak-<name>.md   (paths: [...])
+//               Antigravity  .agents/rules/sanchalak-<name>.md   (trigger: glob + globs, or always_on; agy silently
 //                            drops a rule whose frontmatter is wrong, so sanchalak writes it for you)
 //               Codex/OpenCode  a block in AGENTS.md (they have no path-scoped rule files)
 //             Workers get the rules matching their files in the prompt.
 //   reviewer  a sanchalak-reviewer subagent that reviews a worker's diff in a fresh context, so the controller
 //             doesn't spend its own context on it.
-// Only files sanchalak made (named conductor-*) are ever replaced or removed.
+// Only files sanchalak made are ever replaced or removed; stale conductor-* files are cleaned up on sync.
 import fs from 'node:fs';
 import { legacyMarkers } from './util.js';
 import os from 'node:os';
@@ -147,8 +147,8 @@ export function syncControllerFiles(root, controller) {
   if (!d) return out;
   const rules = readRules(root);
   if (d.rules?.dir) {
-    for (const r of rules) writeIfChanged(path.join(root, d.rules.dir, `conductor-${r.name}.md`), RULE_FORMATS[d.rules.format](r), log, `${d.rules.dir}/conductor-${r.name}.md`);
-    removeStale(path.join(root, d.rules.dir), rules.map((r) => `conductor-${r.name}.md`), log, d.rules.dir);
+    for (const r of rules) writeIfChanged(path.join(root, d.rules.dir, `sanchalak-${r.name}.md`), RULE_FORMATS[d.rules.format](r), log, `${d.rules.dir}/sanchalak-${r.name}.md`);
+    removeStale(path.join(root, d.rules.dir), rules.map((r) => `sanchalak-${r.name}.md`), log, d.rules.dir);
   } else if (d.rules?.block) {
     const block = rules.length ? `## Project rules\n${rules.map((r) => `### ${r.name}${r.paths.length ? ` (applies to ${r.paths.join(', ')})` : ''}\n${r.body}`).join('\n\n')}` : '';
     mergeBlock(path.join(root, d.rules.block), block, log, `${d.rules.block} (project rules)`);

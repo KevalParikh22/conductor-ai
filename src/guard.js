@@ -83,7 +83,7 @@ export function runHook(kind, input, root) {
 }
 
 // ---------------- install ----------------
-const OURS = (h) => /\bconductor(-ai)?\s+hook\b/.test(h?.command || '');
+const OURS = (h) => /\b(?:sanchalak|conductor(?:-ai)?)\s+hook\b/.test(h?.command || '');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
 // V6: from the controller registry: the controllers with a tested hook format (src/presets.js CONTROLLERS[…].hooks)
@@ -127,7 +127,7 @@ export function guardsOn(root, controller) {
   if (!h) return false;
   const d = readJson(path.join(root, h.file));
   if (!d) return false;
-  return h.format === 'claude-settings' ? /conductor(-ai)? hook/.test(JSON.stringify(d.hooks || {})) : !!d['sanchalak-guard'];
+  return h.format === 'claude-settings' ? /(?:sanchalak|conductor(?:-ai)?) hook/.test(JSON.stringify(d.hooks || {})) : !!d['sanchalak-guard'];
 }
 
 /** guard on/off as the CLI and UI do it: the hook file is kept out of git like sanchalak's other local files. */
