@@ -575,7 +575,8 @@ async function dispatchOnce(cfg, opts) {
     const userPrompt = inline
       ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
       : agentPrompt + (mode === 'write' ? packFor('agent') : '') + extra + recite;
-    if (ci < chain.length - 1) {
+    // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
+    if (chain.slice(ci + 1).some((x) => !x.skip)) {
       const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });
       if (reason) {
         summary.attempts.push({ provider: c.name, ...(c.account ? { account: c.account.label } : {}), ok: false, reason, skipped: true,

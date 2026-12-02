@@ -43,3 +43,16 @@ test('runs the last provider even when its quota is exhausted', async () => {
   assert.equal(s.winner, 'kiloFake');
   assert.ok(!s.attempts[0].skipped);
 });
+
+test('runs an exhausted provider when every route after it is skipped anyway', async () => {
+  clearCooldowns();
+  quotaUsage();
+  const { dir } = makeRepo();
+  const { loadConfig } = await import('../src/config.js');
+  const cfg = loadConfig(dir);
+  cfg.providers.kiloFake = { type: 'cli', enabled: true, bin: 'kiloFake', catalog: 'kilo', write: ['x'], read: ['x'] };
+  // a route that can't run (its CLI isn't installed) is skipped, so kiloFake is the last one that would run
+  const s = await dispatch(cfg, { role: 'build', task: 'do it', chain: ['kiloFake', 'no-such-provider'], noVerify: true });
+  assert.equal(s.winner, 'kiloFake');
+  assert.ok(!s.attempts.find((a) => a.provider === 'kiloFake').skipped);
+});
