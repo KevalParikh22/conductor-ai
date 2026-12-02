@@ -4,7 +4,7 @@
 
 This project uses **Sanchalak** to delegate work to other LLMs (Antigravity, Codex, OpenCode, free Kilo and OpenRouter models, ...) and save your own usage. You plan, decide, review and commit; workers do the bulk typing.
 
-**Scope:** these rules apply while a `/conduct-*` command runs, or when the user asks you to delegate. Otherwise work normally. Your own skills, subagents and tools are not replaced.
+**Scope:** these rules apply while a `/sanchalak-*` command runs, or when the user asks you to delegate. Otherwise work normally. Your own skills, subagents and tools are not replaced.
 
 How to delegate (full playbook: `.sanchalak/ORCHESTRATOR.md`):
 - CLI: `sanchalak run <role> --plan docs/plan/<f>.md --task T3` (run in the background, since it can take minutes), or the `sanchalak_run` MCP tool.

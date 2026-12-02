@@ -11,7 +11,7 @@ You are the controller (see `.sanchalak/ORCHESTRATOR.md`). Arguments: `the argum
 1. Read only that task in the plan. If its role is `controller`, do it yourself and go to step 4. Otherwise its role (build/fix/test/docs) is the Sanchalak role.
 2. Make sure the tree is clean and you are not on main. Then run it **in the background** (Bash `run_in_background: true`):
    `sanchalak run <role> --plan <plan> --task <id> [--provider <provider>]`
-   When it finishes, read the CONDUCTOR RESULT summary.
+   When it finishes, read the SANCHALAK RESULT summary.
 3. Check it yourself. Don't trust the report: `sanchalak diff` (in scope? matches the Design notes and acceptance criteria? no invented APIs or shortcuts?) and the verify line.
 4. Decide:
    - **Good:** `git add -A && git commit -m "<slug>: <id> <title>"`, then set `status: done` in the plan.
