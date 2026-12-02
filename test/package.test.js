@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { packageFiles, packageProblems } from '../scripts/check-package.mjs';
+import { packageFiles, packageProblems, docMentions } from '../scripts/check-package.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const allowed = pkg.files.filter((f) => !f.startsWith('!'));
@@ -20,4 +20,12 @@ test('the check catches what must not ship', () => {
   const p = packageProblems(['src/a.js', 'test/x.test.js', 'bench/run.mjs', 'evals/t/solution/a.js', 'docs/plan/p.md', 'ROADMAP.md', '.env', 'other/x.js'], allowed);
   assert.equal(p.length, 7);
   assert.match(p.join('\n'), /test\/x\.test\.js: tests[\s\S]*bench[\s\S]*solution[\s\S]*plans[\s\S]*planning notes[\s\S]*secrets[\s\S]*other\/x\.js: not under an entry/);
+});
+
+test('published docs must not mention the internal account pool', () => {
+  assert.deepEqual(docMentions(['docs/x.md'], () => 'run conductor-ai accounts add'), ['docs/x.md: mentions conductor-ai accounts (internal feature)']);
+  assert.deepEqual(docMentions(['docs/x.md'], () => 'clean'), []);
+  assert.deepEqual(docMentions(['src/a.js'], () => 'conductor-ai accounts'), [], 'only .md files are docs');
+  const files = packageFiles();
+  assert.deepEqual(docMentions(files, (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), [], 'the real package is clean');
 });
