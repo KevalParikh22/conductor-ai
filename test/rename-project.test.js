@@ -50,3 +50,15 @@ test('init replaces an old conductor-ai gitignore block with one sanchalak block
   assert.ok(text.includes('.sanchalak/'));
   assert.ok(!text.includes('conductor-ai'));
 });
+
+test('a .gitignore holding both an old and a new block ends with exactly one block', () => {
+  const both = '# >>> conductor-ai: local files, not committed (conductor-ai init --share keeps them in git)\n.conductor-ai/\n# <<< conductor-ai\n'
+    + 'node_modules/\n'
+    + '# >>> sanchalak: local files, not committed (sanchalak init --share keeps them in git)\n.sanchalak/\n# <<< sanchalak\n';
+  const { dir } = makeRepo({ files: { '.gitignore': both } });
+  initProject(dir, { mcp: false });
+  const text = fs.readFileSync(path.join(dir, '.gitignore'), 'utf8');
+  assert.equal((text.match(/^# >>> sanchalak:/gm) || []).length, 1, text);
+  assert.equal((text.match(/^# <<< sanchalak$/gm) || []).length, 1, text);
+  assert.ok(text.includes('node_modules/'), 'your own lines stay');
+});

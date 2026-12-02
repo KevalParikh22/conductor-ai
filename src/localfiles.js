@@ -42,7 +42,8 @@ export function writeBlock(root, entries) {
   let cur = existed ? currentMarkers(fs.readFileSync(file, 'utf8')) : '';
   // Collapse any additional managed blocks before replacing the first one.
   let first = true;
-  cur = cur.replace(new RegExp(`${BLOCK_START}[^]*?${BLOCK_END}`, 'g'), (match) => {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // the block's first line has parentheses
+  cur = cur.replace(new RegExp(`${esc(BLOCK_START)}[\\s\\S]*?${esc(BLOCK_END)}`, 'g'), (match) => {
     if (first) { first = false; return match; }
     return '';
   });
