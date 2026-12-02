@@ -1,5 +1,11 @@
 import { CATALOG } from './catalog.js';
+import fs from 'node:fs';
 import { readUsage } from './usage.js';
+
+/** Free providers checked by hand that aren't in the catalog yet (src/data/free-directory.json). */
+export function freeDirectory() {
+  try { return JSON.parse(fs.readFileSync(new URL('./data/free-directory.json', import.meta.url), 'utf8')); } catch { return { providers: [] }; }
+}
 
 export const WINDOW_MS = { minute: 60e3, hour: 3600e3, '5h': 5 * 3600e3, day: 86400e3, week: 7 * 86400e3, month: 30 * 86400e3 };
 
@@ -120,7 +126,7 @@ export function formatQuota(q) {
 }
 
 /** Every free route you could use: { id, name, label, category, added, enabled, key, limits, free, bonus, trains, add }. */
-export function freeProviders(cfg, catalogRows) {
+export function freeProviders(cfg, catalogRows, directory = freeDirectory()) {
   const rows = catalogRows.filter((c) => c.category === 'free' || c.category === 'local' || c.free || CATALOG[c.id]?.bonus).map((c) => {
     const e = CATALOG[c.id];
     return { id: c.id, name: c.name, label: c.label, category: c.category, added: c.added, enabled: c.enabled,
@@ -128,20 +134,34 @@ export function freeProviders(cfg, catalogRows) {
       limits: e.limits || [], free: c.free || '', bonus: e.bonus || null, trains: e.trains, add: c.added ? null : `conductor-ai add ${c.id}` };
   });
   const rank = (r) => (r.category === 'local' ? 3 : r.enabled ? 0 : r.added ? 1 : 2);
-  return rows.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+  rows.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+  // checked by hand, not addable yet: shown after everything conductor-ai can already use
+  const known = new Set(Object.keys(CATALOG));
+  for (const d of directory?.providers || []) {
+    if (!d?.id || known.has(d.id)) continue;
+    rows.push({ id: d.id, name: d.id, label: d.name || d.id, category: 'directory', added: false, enabled: false, key: 'sign up',
+      limits: [], free: d.free || '', bonus: null, trains: undefined, add: null, signup: d.signupUrl || d.url || null });
+  }
+  return rows;
 }
 
 const limitShort = (l) => `${l.requests ? `${human(l.requests)} requests` : `${human(l.tokens)} tokens`} ${l.per === '5h' ? 'per 5 hours' : l.per === 'hour' ? 'an hour' : `a ${l.per}`}${l.when ? ` (${l.when})` : ''}`;
 /** Text for `conductor-ai free`. */
 export function formatFree(rows) {
   const L = [];
-  for (const r of rows) {
+  const dir = rows.filter((r) => r.category === 'directory');
+  for (const r of rows.filter((x) => x.category !== 'directory')) {
     const state = r.enabled ? '✓ on ' : r.added ? '· off' : '     ';
     // the first sentence, but not cut at an abbreviation such as "e.g."
     const what = r.limits.length ? r.limits.map(limitShort).join(', ') : (r.free.split(/(?<=\w{3}\.)\s/)[0] || '');
     L.push(`  ${state} ${(r.added ? r.name : r.id).padEnd(16)} key ${r.key.padEnd(10)} ${what}`);
     const extra = [r.bonus && `bonus: ${r.bonus}`, r.trains !== undefined && trainsText(r.trains), r.add].filter(Boolean);
     if (extra.length) L.push(`         ${''.padEnd(16)} ${extra.join(' · ')}`);
+  }
+  if (dir.length) {
+    L.push('', 'More free providers (not in conductor-ai yet: sign up on their site)');
+    for (const r of dir) L.push(`  ${r.label.padEnd(22)} ${r.free}${r.signup ? `  ${r.signup}` : ''}`);
+    L.push(`  ${freeDirectory().source || 'Checked on each provider\'s own page'}`);
   }
   L.push('', 'Limits and bonuses come from each provider\'s own pages (checked dates in docs/providers/). Your use against them: conductor-ai quota');
   return L.join('\n');
