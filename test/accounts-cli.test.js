@@ -1,4 +1,4 @@
-// `conductor-ai accounts` and the account-aware `cooldown` and status, run as the real CLI against fake `codex`.
+// `sanchalak accounts` and the account-aware `cooldown` and status, run as the real CLI against fake `codex`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,13 +7,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isolateHome, fakeBins } from './helpers.js';
 
-process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
+process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 fakeBins({
   codex: `if (args[0]==='login' && args[1]==='status') process.exit(fs.existsSync(require('path').join(process.env.CODEX_HOME||'/nonexistent','ok'))?0:1);`,
   agy: `if (args[0]==='-p' && args[1]==='/usage') process.exit(fs.existsSync(require('path').join(process.env.HOME||'/nonexistent','ok'))?0:1);`,
 });
-const CLI = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+const CLI = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
 const { setCooldown, getCooldowns } = await import('../src/cooldowns.js');
 const { statusReport } = await import('../src/status.js');
 const config = await import('../src/config.js');
@@ -26,7 +26,7 @@ test('add, then list: the new account is not checked yet, and the first add show
   const r = cli(['accounts', 'add', 'codex-cli', 'work2']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /https:\/\/openai\.com\/policies\/terms-of-use\//);
-  assert.match(r.stdout, /conductor-ai accounts login codex-cli work2/);
+  assert.match(r.stdout, /sanchalak accounts login codex-cli work2/);
   const again = cli(['accounts', 'add', 'codex-cli', 'w3']);
   assert.doesNotMatch(again.stdout, /terms-of-use/);
   const list = cli(['accounts', 'codex-cli']);

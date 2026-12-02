@@ -1,5 +1,5 @@
-// `conductor-ai init`: add conductor-ai to a project for the chosen controller. Never overwrites user files.
-// `conductor-ai setup`: first-time global setup (~/.config/conductor-ai).
+// `sanchalak init`: add sanchalak to a project for the chosen controller. Never overwrites user files.
+// `sanchalak setup`: first-time global setup (~/.config/sanchalak).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -21,9 +21,9 @@ function mergeMarkedBlock(file, block, start, end, log) {
   const i = cur.indexOf(start), j = cur.indexOf(end);
   if (i >= 0 && j > i) {
     const next = cur.slice(0, i) + block.trim() + cur.slice(j + end.length);
-    if (next !== cur) { fs.writeFileSync(file, next); log('updated', `${name} (conductor-ai block)`); } else log('kept', name);
+    if (next !== cur) { fs.writeFileSync(file, next); log('updated', `${name} (sanchalak block)`); } else log('kept', name);
   } else {
-    fs.writeFileSync(file, cur.trimEnd() + '\n\n' + block.trim() + '\n'); log('merged', `${name} (conductor-ai block appended)`);
+    fs.writeFileSync(file, cur.trimEnd() + '\n\n' + block.trim() + '\n'); log('merged', `${name} (sanchalak block appended)`);
   }
 }
 
@@ -48,7 +48,7 @@ function mergeJsonFile(root, relPath, mutate, log) {
   const abs = path.join(root, relPath);
   const existed = fs.existsSync(abs);
   const data = readJSON(abs, existed ? null : {});
-  if (data === null) return log('SKIPPED', `${relPath} (not valid JSON, so add the conductor-ai entry by hand)`);
+  if (data === null) return log('SKIPPED', `${relPath} (not valid JSON, so add the sanchalak entry by hand)`);
   const before = JSON.stringify(data);
   mutate(data);
   if (JSON.stringify(data) === before) return log('kept', relPath);
@@ -66,7 +66,7 @@ export function commandSkills({ plugin = false } = {}) {
     const { meta, body } = parseCommand(fs.readFileSync(new URL(f, dir), 'utf8'));
     const name = f.replace(/\.md$/, '');
     const text = body.replaceAll('$ARGUMENTS', 'the arguments the user gave')
-      .replaceAll('.claude/commands/conduct-build.md', plugin ? 'the conduct-build skill' : '.agents/skills/conduct-build/SKILL.md');
+      .replaceAll('.claude/commands/sanchalak-build.md', plugin ? 'the sanchalak-build skill' : '.agents/skills/sanchalak-build/SKILL.md');
     const extra = plugin ? ['argument-hint', 'disable-model-invocation', 'allowed-tools'].filter((k) => meta[k]).map((k) => `${k}: ${k === 'disable-model-invocation' ? meta[k] : JSON.stringify(meta[k])}\n`).join('') : ''; // quoted: "[--plan <file>]" isn't valid YAML bare
     return { name, content: `---\nname: ${name}\ndescription: ${JSON.stringify(meta.description || name)}\n${extra}---\n\n${text}\n` };
   });
@@ -84,14 +84,14 @@ function parseCommand(md) {
 }
 
 
-/** Is conductor-ai registered in Codex's own config (~/.codex/config.toml)? */
+/** Is sanchalak registered in Codex's own config (~/.codex/config.toml)? */
 export function codexHasConductor(file = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml')) {
-  try { return /^\s*\[mcp_servers\.(conductor-ai|"conductor-ai"|conductor|"conductor")\]/m.test(fs.readFileSync(file, 'utf8')); } catch { return false; }
+  try { return /^\s*\[mcp_servers\.(sanchalak|"sanchalak"|conductor|"conductor")\]/m.test(fs.readFileSync(file, 'utf8')); } catch { return false; }
 }
 
-/** Is conductor-ai registered as an MCP server in agy's own config (~/.gemini/config/mcp_config.json)? */
+/** Is sanchalak registered as an MCP server in agy's own config (~/.gemini/config/mcp_config.json)? */
 export function agyHasConductor(file = path.join(os.homedir(), '.gemini', 'config', 'mcp_config.json')) {
-  try { const m = JSON.parse(fs.readFileSync(file, 'utf8'))?.mcpServers; return !!(m?.['conductor-ai'] || m?.conductor-ai); } catch { return false; }
+  try { const m = JSON.parse(fs.readFileSync(file, 'utf8'))?.mcpServers; return !!(m?.['sanchalak'] || m?.sanchalak); } catch { return false; }
 }
 
 export function initProject(root, { controller = 'claude-code', mcp = true, vscode, share = false, verify: verifyCmd } = {}) {
@@ -112,7 +112,7 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
     log('added', `AGENTS.md   ← fill in section 1 (project facts)${verify ? `; Verify ${verifyCmd ? 'set' : 'detected'}: ${verify}${verifyCmd ? '' : ' (check it)'}` : ' and the Verify command'}`);
   }
   else {
-    const s = '<!-- conductor-ai:rules:start -->', e = '<!-- conductor-ai:rules:end -->';
+    const s = '<!-- sanchalak:rules:start -->', e = '<!-- sanchalak:rules:end -->';
     mergeMarkedBlock(agentsPath, agentsTpl.slice(agentsTpl.indexOf(s), agentsTpl.indexOf(e) + e.length), s, e, log);
     if (verifyCmd) setVerifyLine(agentsPath, verifyCmd, log);
   }
@@ -122,11 +122,11 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
   let block = tpl('controller-block.md').replace('{{IMPORT}}', def.import ?? (ctrlFile === 'AGENTS.md' ? '' : '@AGENTS.md'));
   if (ctrlFile !== 'CLAUDE.md') {
     // AGENTS.md / GEMINI.md are also read by workers: make the controller section conditional
-    block = block.replace('## conductor-ai: you are the controller',
-      `## conductor-ai: controller instructions (${def.label} only)\n\n` +
+    block = block.replace('## sanchalak: you are the controller',
+      `## sanchalak: controller instructions (${def.label} only)\n\n` +
       '_Workers: ignore this section; follow your WORKER prompt. It applies only when the user runs you directly as the controller._');
   }
-  mergeMarkedBlock(path.join(root, ctrlFile), block, '<!-- conductor-ai:start -->', '<!-- conductor-ai:end -->', log);
+  mergeMarkedBlock(path.join(root, ctrlFile), block, '<!-- sanchalak:start -->', '<!-- sanchalak:end -->', log);
 
   // Antigravity reads GEMINI.md: make sure it also points at AGENTS.md
   const geminiMd = path.join(root, 'GEMINI.md');
@@ -145,18 +145,18 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // 4. MCP registration (optional second interface next to the CLI)
   if (mcp) {
-    const server = { command: 'conductor-ai', args: ['mcp'] };
-    const KEY = 'conductor-ai';
-    // earlier inits registered the server as `conductor` (command `conductor` or `conductor-ai`): move it, keep one you changed yourself
-    const old = (e) => e && ['conductor', 'conductor-ai'].includes(e.command) && JSON.stringify(e.args) === '["mcp"]';
+    const server = { command: 'sanchalak', args: ['mcp'] };
+    const KEY = 'sanchalak';
+    // earlier inits registered the server as `conductor` (command `conductor` or `sanchalak`): move it, keep one you changed yourself
+    const old = (e) => e && ['conductor', 'sanchalak'].includes(e.command) && JSON.stringify(e.args) === '["mcp"]';
     const put = (o, entry) => { if (old(o.conductor)) delete o.conductor; o[KEY] ||= entry; };
     const m = def.mcp || {};
     if (m.format === 'mcpServers') mergeJsonFile(root, m.file, (d) => { d.mcpServers ||= {}; put(d.mcpServers, server); }, log);
-    if (m.format === 'opencode') mergeJsonFile(root, m.file, (d) => { d.$schema ||= 'https://opencode.ai/config.json'; d.mcp ||= {}; if (['conductor mcp', 'conductor-ai mcp'].includes(d.mcp.conductor?.command?.join?.(' '))) delete d.mcp.conductor; d.mcp[KEY] ||= { type: 'local', command: ['conductor-ai', 'mcp'], enabled: true }; }, log);
+    if (m.format === 'opencode') mergeJsonFile(root, m.file, (d) => { d.$schema ||= 'https://opencode.ai/config.json'; d.mcp ||= {}; if (['conductor mcp', 'sanchalak mcp'].includes(d.mcp.conductor?.command?.join?.(' '))) delete d.mcp.conductor; d.mcp[KEY] ||= { type: 'local', command: ['sanchalak', 'mcp'], enabled: true }; }, log);
     // agy CLI reads MCP servers only from its own config (agy mcp add), not from the project: say how, don't edit it for the user
-    if (m.register === 'agy' && !agyHasConductor()) notes.push('Antigravity: agy loads MCP servers from its own config, not from this project. Register conductor-ai once (for all projects):\n    agy mcp add conductor-ai conductor-ai mcp\n  Then check with: agy mcp list');
+    if (m.register === 'agy' && !agyHasConductor()) notes.push('Antigravity: agy loads MCP servers from its own config, not from this project. Register sanchalak once (for all projects):\n    agy mcp add sanchalak sanchalak mcp\n  Then check with: agy mcp list');
     // Codex reads MCP servers only from ~/.codex/config.toml: say how, don't edit it for the user
-    if (m.register === 'codex' && !codexHasConductor()) notes.push('Codex: Codex loads MCP servers from ~/.codex/config.toml, not from this project. Register conductor-ai once (for all projects):\n    codex mcp add conductor-ai -- conductor-ai mcp\n  Then check with: codex mcp list');
+    if (m.register === 'codex' && !codexHasConductor()) notes.push('Codex: Codex loads MCP servers from ~/.codex/config.toml, not from this project. Register sanchalak once (for all projects):\n    codex mcp add sanchalak -- sanchalak mcp\n  Then check with: codex mcp list');
     // VS Code (Copilot agent mode and other MCP extensions) reads .vscode/mcp.json: on request, or when the project already has a .vscode folder
     if (vscode ?? fs.existsSync(path.join(root, '.vscode'))) mergeJsonFile(root, '.vscode/mcp.json', (d) => { d.servers ||= {}; put(d.servers, { type: 'stdio', ...server }); }, log);
   }
@@ -174,18 +174,18 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
   copyIfMissing(root, 'HANDOFF.md', tpl('HANDOFF.md'), log);
   copyIfMissing(root, 'docs/architecture.md', tpl('architecture.md'), log);
 
-  // 6. Keep conductor-ai's files out of git (unless --share): the ones it created, plus its folders and skills
+  // 6. Keep sanchalak's files out of git (unless --share): the ones it created, plus its folders and skills
   if (share) {
-    if (removeBlock(root)) log('updated', '.gitignore (conductor-ai block removed: its files can be committed)');
+    if (removeBlock(root)) log('updated', '.gitignore (sanchalak block removed: its files can be committed)');
   } else {
     const entries = [...new Set([...readBlock(root), ...BASE_ENTRIES, ...CREATED_FILES.filter((f) => created.has(f))])];
     const r = writeBlock(root, entries);
-    log(r, `.gitignore (conductor-ai's files kept out of git${r === 'kept' ? '' : ': commit .gitignore'})`);
+    log(r, `.gitignore (sanchalak's files kept out of git${r === 'kept' ? '' : ': commit .gitignore'})`);
     const tracked = trackedEntries(root, entries);
     if (tracked.length) notes.push(`Already committed, so .gitignore won't hide them: ${tracked.join(', ')}\n  To stop tracking them (the files stay on disk): git rm -r --cached ${tracked.map((t) => t.replace(/\/$/, '')).join(' ')}`);
   }
 
-  // 6b. Project rules (.conductor-ai/rules) and the reviewer subagent, in the format this controller reads (Q8)
+  // 6b. Project rules (.sanchalak/rules) and the reviewer subagent, in the format this controller reads (Q8)
   for (const [what, p] of syncControllerFiles(root, controller)) log(what, p);
 
   // 7. Your skill library (global + this project's) into the folders every controller reads
@@ -196,7 +196,7 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // no proof, no "done": without a verify command every write task ends "unverified" (exit 4)
   const configured = readJSON(pcfg, {}).settings?.verify || readJSON(GLOBAL_CONFIG, {}).settings?.verify;
-  if (!configured && !detectVerify(root)) notes.push('No verify command found. Until there is one, code a worker writes ends as "unverified" (exit 4), because nothing proves it works.\n  Set it once:  conductor-ai init --verify "npm test"   (any command that exits 0 when the project is healthy)');
+  if (!configured && !detectVerify(root)) notes.push('No verify command found. Until there is one, code a worker writes ends as "unverified" (exit 4), because nothing proves it works.\n  Set it once:  sanchalak init --verify "npm test"   (any command that exits 0 when the project is healthy)');
 
   return { lines, notes };
 }
@@ -224,7 +224,7 @@ export function setupGlobal() {
   if (!fs.existsSync(GLOBAL_SECRETS)) {
     fs.mkdirSync(path.dirname(GLOBAL_SECRETS), { recursive: true });
     fs.writeFileSync(GLOBAL_SECRETS, [
-      '# conductor-ai API keys (KEY=value). Real environment variables take precedence.',
+      '# sanchalak API keys (KEY=value). Real environment variables take precedence.',
       '# This file is only readable by you (chmod 600). Never commit it.',
       '# GEMINI_API_KEY=        # https://aistudio.google.com/apikey (free tier)',
       '# OPENROUTER_API_KEY=    # https://openrouter.ai/keys (free ":free" models)',

@@ -1,4 +1,4 @@
-# Have Claude (controller) execute a conductor-ai plan in CI, delegating to cloud API workers.
+# Have Claude (controller) execute a sanchalak plan in CI, delegating to cloud API workers.
 # Copy to .github/workflows/conduct.yml in your project. Needs repo secrets for the keys you use.
 name: conduct
 on:
@@ -18,7 +18,7 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: "/conduct-run docs/plan/${{ inputs.plan }}.md. When done, push the branch and open a pull request."
+          prompt: "/sanchalak-run docs/plan/${{ inputs.plan }}.md. When done, push the branch and open a pull request."
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

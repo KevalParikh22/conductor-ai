@@ -2,16 +2,16 @@
 
 # AgentRouter
 
-Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. conductor-ai runs it through the Codex CLI, which it requires.
+Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. sanchalak runs it through the Codex CLI, which it requires.
 
 | | |
 |---|---|
 | Kind | Runs through the Codex CLI (`codex`), pointed at this endpoint with your key: the provider only answers coding-agent clients |
 | Cost | Free credit for coding use ($50 on sign-up); the model list changes as capacity comes and goes. |
-| Key | `AGENTROUTER_API_KEY` from https://agentrouter.org/register?aff=Baf4 (the provider's docs name no variable; this is conductor-ai's name for it) |
+| Key | `AGENTROUTER_API_KEY` from https://agentrouter.org/register?aff=Baf4 (the provider's docs name no variable; this is sanchalak's name for it) |
 | Endpoint | `https://agentrouter.org/v1` |
 | Default model | `gpt-6.1-sol` |
-| conductor-ai name | `agentrouter` |
+| sanchalak name | `agentrouter` |
 | Privacy | Community gateway that relays to upstream providers; its terms forbid using outputs to train models and non-coding bulk use. |
 | Provider docs | https://agentrouter.org/docs/index.html |
 | Checked | 2026-11 |
@@ -19,26 +19,26 @@ Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. cond
 ## Set up
 
 1. Install the Codex CLI: `npm install -g @openai/codex` (no OpenAI login needed for this provider)
-2. Create an API key: https://agentrouter.org/register?aff=Baf4 (a referral link from conductor-ai's maintainer; signing up at https://agentrouter.org/register works the same)
-3. Add it to conductor-ai. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Create an API key: https://agentrouter.org/register?aff=Baf4 (a referral link from sanchalak's maintainer; signing up at https://agentrouter.org/register works the same)
+3. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add agentrouter
+   sanchalak add agentrouter
    ```
 4. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
 Save the key (hidden input; or pipe it in):
 ```bash
-conductor-ai keys set AGENTROUTER_API_KEY
+sanchalak keys set AGENTROUTER_API_KEY
 ```
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -58,15 +58,15 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models agentrouter --all`. Put `agentrouter` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models agentrouter --all`. Put `agentrouter` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells conductor-ai where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `agentrouter`.
+The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `agentrouter`.
 
 ## Troubleshooting
 
 - **401 "unauthorized client detected"**: the request did not come through Codex. Check the provider has `"type": "cli"`, `"preset": "codex"` and `"gateway": true`, and that `codex` is installed.
 - **503 "no available channel"**: the model is not offered to your account right now. Use one AgentRouter lists at https://agentrouter.org/pricing.
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from, then `conductor-ai keys set AGENTROUTER_API_KEY`.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models agentrouter --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear agentrouter` resets it.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set AGENTROUTER_API_KEY`.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models agentrouter --all`.
+- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear agentrouter` resets it.
+- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.

@@ -1,4 +1,4 @@
-// conductor-ai demo: see conductor-ai work end to end in about 2 minutes, without touching your projects. It makes a
+// sanchalak demo: see sanchalak work end to end in about 2 minutes, without touching your projects. It makes a
 // throwaway project (a tiny Node library and a plan of two independent tasks), hands both tasks to your workers in
 // parallel (each in its own worktree, every check applied), merges what passed, runs the project's tests, and
 // removes the project unless you keep it.
@@ -13,7 +13,7 @@ import { runBatch } from './batch.js';
 import { run } from './util.js';
 import { worktreesDir } from './worktree.js';
 
-export const DEMO_PLAN = `# Plan: text helpers (conductor-ai demo)
+export const DEMO_PLAN = `# Plan: text helpers (sanchalak demo)
 
 **Goal:** two small, independent helpers with tests.
 
@@ -50,7 +50,7 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: ['ignore', 'pipe
 
 /** Make the throwaway project. → its folder */
 export function makeDemoProject(parent = os.tmpdir()) {
-  const dir = fs.mkdtempSync(path.join(parent, 'conductor-demo-'));
+  const dir = fs.mkdtempSync(path.join(parent, 'sanchalak-demo-'));
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'test'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs', 'plan'), { recursive: true });
@@ -59,7 +59,7 @@ export function makeDemoProject(parent = os.tmpdir()) {
   fs.writeFileSync(path.join(dir, 'test', 'index.test.js'), "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { name } from '../src/index.js';\n\ntest('the project loads', () => assert.equal(name, 'conductor-demo'));\n");
   fs.writeFileSync(path.join(dir, 'docs', 'plan', 'demo.md'), DEMO_PLAN);
   git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.email', 'demo@conductor-ai.local'); git(dir, 'config', 'user.name', 'conductor-ai demo');
+  git(dir, 'config', 'user.email', 'demo@sanchalak.local'); git(dir, 'config', 'user.name', 'sanchalak demo');
   initProject(dir, { controller: 'claude-code', mcp: false });
   git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'demo start');
   git(dir, 'switch', '-qc', 'feat/demo');
@@ -70,9 +70,9 @@ const ready = (cfg, n) => cfg.providers[n] && providerReadiness(n, cfg.providers
 const demoAgents = (cfg) => (cfg.roles.build || []);
 
 /**
- * A stranger's first run (npx conductor-ai demo) has no coding agent installed, and the build chain is agents only.
+ * A stranger's first run (npx sanchalak demo) has no coding agent installed, and the build chain is agents only.
  * Then the demo hands its two tasks to the free API models that are ready (kilo-free needs no key), so it still shows
- * conductor-ai working. With free: true (demo --free) it uses only those, even when an agent is installed, so the
+ * sanchalak working. With free: true (demo --free) it uses only those, even when an agent is installed, so the
  * demo costs nothing. → the free routes to use, or null when an agent in the build chain is ready and free is off.
  */
 export function demoFallback(cfg, { free = false } = {}) {
@@ -82,7 +82,7 @@ export function demoFallback(cfg, { free = false } = {}) {
 }
 
 /**
- * The line that says, before anything runs, whose quota the demo uses. A stranger trying "npx conductor-ai demo"
+ * The line that says, before anything runs, whose quota the demo uses. A stranger trying "npx sanchalak demo"
  * shouldn't find out afterwards that it ran on their Codex plan or a paid key. → text, or '' when everything is free.
  */
 export function demoUsageNotice(cfg, provider) {
@@ -90,7 +90,7 @@ export function demoUsageNotice(cfg, provider) {
   const own = names.filter((n) => cfg.providers[n] && !isFree(cfg.providers[n]));
   if (!own.length) return '';
   return `   Workers: ${names.join(', ')}. ${own.join(' and ')} ${own.length > 1 ? 'use' : 'uses'} a little of your own plan, quota or key for these 2 small tasks (Claude is not called).\n` +
-    '   To use free models only: conductor-ai demo --free';
+    '   To use free models only: sanchalak demo --free';
 }
 
 export const DEMO_RETRIES = 2;
@@ -120,8 +120,8 @@ export async function runDemo({ keep = false, provider, free = false, say = () =
         : `   No coding agent is ready (${demoAgents(cfg).join(', ')}), so the demo uses free API models: ${fallback.join(', ')}. This uses none of your own quota.`);
       cfg.roles = { ...cfg.roles, build: fallback }; // this run only: nothing is written to your config
     } else if (fallback) {
-      say(free ? '   --free: no free model is ready. Run: conductor-ai setup (or conductor-ai doctor to see why)'
-        : '   No coding agent and no free API model is ready. Run: conductor-ai setup (or conductor-ai doctor to see why)');
+      say(free ? '   --free: no free model is ready. Run: sanchalak setup (or sanchalak doctor to see why)'
+        : '   No coding agent and no free API model is ready. Run: sanchalak setup (or sanchalak doctor to see why)');
       if (free) cfg.roles = { ...cfg.roles, build: [] }; // never fall through to a paid worker after --free
     } else {
       const notice = demoUsageNotice(cfg, provider);
@@ -149,9 +149,9 @@ export async function runDemo({ keep = false, provider, free = false, say = () =
     return { dir, batch, merged, verify, kept: keep };
   } finally {
     if (!keep) {
-      // the task worktrees live in conductor-ai's home, not in the project: remove them first, then the project
+      // the task worktrees live in sanchalak's home, not in the project: remove them first, then the project
       try { for (const l of git(dir, 'worktree', 'list', '--porcelain').split('\n').filter((x) => x.startsWith('worktree ')).map((x) => x.slice(9)).filter((p) => p !== fs.realpathSync(dir))) git(dir, 'worktree', 'remove', '--force', l); } catch { /* best effort */ }
-      try { fs.rmSync(worktreesDir(dir), { recursive: true, force: true }); } catch { /* none */ } // conductor-ai's notes on the demo's worktrees
+      try { fs.rmSync(worktreesDir(dir), { recursive: true, force: true }); } catch { /* none */ } // sanchalak's notes on the demo's worktrees
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }

@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`aider`) |
-| conductor-ai name | `aider` |
+| sanchalak name | `aider` |
 | Docs | https://aider.chat/docs/config/options.html |
 
 ## Set up
@@ -17,15 +17,15 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    python -m pip install aider-install && aider-install
    ```
    Or: `uv tool install aider-chat`
-2. Sign in once: `no login: it uses the API key of the model you pick (e.g. ANTHROPIC_API_KEY, or conductor-ai keys set …)`
-3. Enable `aider` in `conductor-ai ui` → Providers (or run `conductor-ai setup`, which finds installed agents), then check it:
+2. Sign in once: `no login: it uses the API key of the model you pick (e.g. ANTHROPIC_API_KEY, or sanchalak keys set …)`
+3. Enable `aider` in `sanchalak ui` → Providers (or run `sanchalak setup`, which finds installed agents), then check it:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-## What it may do under conductor-ai
+## What it may do under sanchalak
 
-- **Write roles:** edits files in the repo only; no shell commands; no commits (conductor-ai turns auto-commit off); the project .env is not loaded
+- **Write roles:** edits files in the repo only; no shell commands; no commits (sanchalak turns auto-commit off); the project .env is not loaded
 - **Read roles:** --dry-run: shows the changes, writes nothing; no shell commands
 
-conductor-ai passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

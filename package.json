@@ -1,5 +1,5 @@
 {
-  "name": "conductor-ai",
+  "name": "sanchalak",
   "version": "0.13.0",
   "description": "Your coding agent plans and reviews; free and cheap models write the code. Multi-LLM orchestrator with Claude Code, Codex CLI, Antigravity CLI or OpenCode as the controller and agents, 45+ APIs and local models (Ollama) as workers: quota-aware fallback, task routing, per-agent sandboxes, checks on every task and parallel worktrees.",
   "keywords": [
@@ -40,7 +40,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "conductor-ai": "bin/conductor-ai.js"
+    "sanchalak": "bin/sanchalak.js"
   },
   "files": [
     "bin",
@@ -66,6 +66,6 @@
   },
   "scripts": {
     "test": "node scripts/test.mjs",
-    "ui": "node bin/conductor-ai.js ui"
+    "ui": "node bin/sanchalak.js ui"
   }
 }

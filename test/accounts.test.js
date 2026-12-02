@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isolateHome, fakeBins, makeRepo, tmpdir } from './helpers.js';
 
-process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
+process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 fakeBins({
   codex: `if (args[0]==='login' && args[1]==='status') { if (process.env.SLOW) setTimeout(()=>{}, 60000); else process.exit(fs.existsSync(require('path').join(process.env.CODEX_HOME||'/nonexistent','ok'))?0:1); }
@@ -126,7 +126,7 @@ test('checks read only the exit code, save a yes/no, and time out', async () => 
     kind.statusTimeoutMs = 300;
     try { assert.deepEqual(await checkAccount(config.loadConfig(), 'codex-cli', 'b'), { signedIn: false, reason: 'the status check timed out' }); } finally { kind.statusTimeoutMs = before; }
   } finally { delete process.env.SLOW; }
-  // the default account checks the normal login (no CODEX_HOME from conductor-ai): the fake says not signed in
+  // the default account checks the normal login (no CODEX_HOME from sanchalak): the fake says not signed in
   assert.equal((await checkAccount(config.loadConfig(), 'codex-cli', 'default')).signedIn, false);
 });
 
@@ -135,7 +135,7 @@ test('sign-in runs the CLI with the account folder, then checks it', async () =>
   addAccount('codex-cli', 'w');
   assert.deepEqual(await loginAccount(config.loadConfig(), 'codex-cli', 'w'), { signedIn: true });
   assert.equal(accountStatus(config.loadConfig(), 'codex-cli').find((x) => x.label === 'w').state, 'ready');
-  // the user's normal login is never signed in or out by conductor-ai
+  // the user's normal login is never signed in or out by sanchalak
   await assert.rejects(loginAccount(config.loadConfig(), 'codex-cli', 'default'), /leaves it alone/);
 });
 
@@ -149,7 +149,7 @@ test('status shows cooling with its end, needs sign-in and disabled', async () =
   assert.equal(s.a.state, 'cooling');
   assert.ok(s.a.until > Date.now());
   assert.equal(s.b.state, 'needs-sign-in');
-  assert.match(s.b.reason, /conductor-ai accounts login codex-cli b/);
+  assert.match(s.b.reason, /sanchalak accounts login codex-cli b/);
   assert.equal(s.c.state, 'disabled');
 });
 
@@ -183,22 +183,22 @@ test('the module never names a credential file', () => {
   assert.doesNotMatch(source, /auth\.json|\.credentials\.json|readFileSync/);
 });
 
-test('accounts are off unless CONDUCTOR_AI_EXPERIMENTAL=accounts', async () => {
+test('accounts are off unless SANCHALAK_EXPERIMENTAL=accounts', async () => {
   assert.equal(accountsEnabled({}), false);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: '' }), false);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: ',' }), false);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'other,accounts-v2' }), false);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'accounts' }), true);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'x,accounts' }), true);
-  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: ' x , accounts , y ' }), true);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: '' }), false);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: ',' }), false);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: 'other,accounts-v2' }), false);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: 'accounts' }), true);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: 'x,accounts' }), true);
+  assert.equal(accountsEnabled({ SANCHALAK_EXPERIMENTAL: ' x , accounts , y ' }), true);
 
   reset();
   addAccount('codex-cli', 'work2');
-  const prev = process.env.CONDUCTOR_AI_EXPERIMENTAL;
-  delete process.env.CONDUCTOR_AI_EXPERIMENTAL;
-  const CLI = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+  const prev = process.env.SANCHALAK_EXPERIMENTAL;
+  delete process.env.SANCHALAK_EXPERIMENTAL;
+  const CLI = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
   const offEnv = { ...process.env };
-  delete offEnv.CONDUCTOR_AI_EXPERIMENTAL;
+  delete offEnv.SANCHALAK_EXPERIMENTAL;
   try {
     const cfg = config.loadConfig();
     assert.ok(cfg.providers['codex-cli'].accounts.length > 0);
@@ -209,20 +209,20 @@ test('accounts are off unless CONDUCTOR_AI_EXPERIMENTAL=accounts', async () => {
 
     const accCmd = spawnSync(process.execPath, [CLI, 'accounts'], { cwd: home, env: offEnv, encoding: 'utf8' });
     assert.notEqual(accCmd.status, 0);
-    assert.match(accCmd.stderr, /conductor-ai accounts is not available/);
+    assert.match(accCmd.stderr, /sanchalak accounts is not available/);
     for (const args of [['help'], ['help', 'all']]) {
       const h = spawnSync(process.execPath, [CLI, ...args], { cwd: home, env: offEnv, encoding: 'utf8' });
       assert.equal(h.status, 0);
       assert.equal(h.stdout.includes('accounts [<provider>]'), false);
     }
-    const helpOn = spawnSync(process.execPath, [CLI, 'help', 'all'], { cwd: home, env: { ...offEnv, CONDUCTOR_AI_EXPERIMENTAL: 'accounts' }, encoding: 'utf8' });
+    const helpOn = spawnSync(process.execPath, [CLI, 'help', 'all'], { cwd: home, env: { ...offEnv, SANCHALAK_EXPERIMENTAL: 'accounts' }, encoding: 'utf8' });
     assert.equal(helpOn.stdout.includes('accounts [<provider>]'), true);
 
     const uiDir = tmpdir('conductor-ui-accounts-off-');
     const ui = createUiServer({ cwd: uiDir, token: 'tok' });
     const port = await ui.listen(0);
     const call = async (method, route, body) => {
-      const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-conductor-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-sanchalak-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
       return { status: r.status, json: await r.json() };
     };
     try {
@@ -246,7 +246,7 @@ test('accounts are off unless CONDUCTOR_AI_EXPERIMENTAL=accounts', async () => {
     assert.equal(s.attempts[0].provider, 'codex-cli');
     assert.equal(s.attempts[0].account, undefined);
   } finally {
-    if (prev === undefined) delete process.env.CONDUCTOR_AI_EXPERIMENTAL;
-    else process.env.CONDUCTOR_AI_EXPERIMENTAL = prev;
+    if (prev === undefined) delete process.env.SANCHALAK_EXPERIMENTAL;
+    else process.env.SANCHALAK_EXPERIMENTAL = prev;
   }
 });

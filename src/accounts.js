@@ -1,6 +1,6 @@
 // Account pool: one CLI provider (Codex, Claude Code) with several signed-in accounts. Each account is the same CLI
 // pointed at its own config folder; when one account's quota runs out, the run moves on to the next (src/core.js).
-// conductor-ai never reads, copies or prints what a CLI keeps in those folders: it only creates them, runs the CLI's
+// sanchalak never reads, copies or prints what a CLI keeps in those folders: it only creates them, runs the CLI's
 // own sign-in with the terminal attached, and reads the exit code of the CLI's own status command.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,7 +80,7 @@ function writeAccounts(provider, accounts) {
 }
 function mustExist(entries, label) { if (!entries.some((a) => a.label === label)) throw new UsageError(`no account "${label}"`); }
 
-export const accountsEnabled = (env = process.env) => String(env.CONDUCTOR_AI_EXPERIMENTAL || '').split(',').map((s) => s.trim()).includes('accounts');
+export const accountsEnabled = (env = process.env) => String(env.SANCHALAK_EXPERIMENTAL || '').split(',').map((s) => s.trim()).includes('accounts');
 
 /** Accounts of a provider in rotation order; [] when it has none (then it runs exactly as before). */
 export function listAccounts(cfg, provider) {
@@ -202,15 +202,15 @@ export async function checkAccount(cfg, provider, label) {
 export async function loginAccount(cfg, provider, label, { device = false } = {}) {
   const p = providerInfo(provider);
   assertLabel(label);
-  // the user's own login is theirs to manage: conductor-ai never signs it in or out
-  if (label === 'default') throw new UsageError(`default is your normal ${CLI_PRESETS[p.preset].bin} login: conductor-ai leaves it alone (sign in with \`${CLI_PRESETS[p.preset].bin}\` yourself if you need to)`);
+  // the user's own login is theirs to manage: sanchalak never signs it in or out
+  if (label === 'default') throw new UsageError(`default is your normal ${CLI_PRESETS[p.preset].bin} login: sanchalak leaves it alone (sign in with \`${CLI_PRESETS[p.preset].bin}\` yourself if you need to)`);
   mustExist(savedAccounts(provider), label);
   const kind = ACCOUNT_KINDS[p.preset], bin = CLI_PRESETS[p.preset].bin;
   if (!which(bin)) throw new UsageError(`"${bin}" is not installed`);
   if (kind.loginHint) process.stderr.write(`${kind.loginHint}\n`);
   const dir = makeDir(provider, label, p.preset);
   const args = device && kind.deviceLogin ? kind.deviceLogin : kind.login;
-  // the terminal is attached: the sign-in prompt and its URL go straight to the user, never through conductor-ai
+  // the terminal is attached: the sign-in prompt and its URL go straight to the user, never through sanchalak
   spawnSync(bin, args, { stdio: 'inherit', env: envFor(p.preset, { label, dir }), shell: process.platform === 'win32' });
   return checkAccount(cfg, provider, label);
 }
@@ -223,7 +223,7 @@ export function accountStatus(cfg, provider) {
     const base = { label: a.label, enabled: a.enabled, key: a.key };
     if (!a.enabled) return { ...base, state: 'disabled' };
     if (cooldowns[a.key]) return { ...base, state: 'cooling', until: cooldowns[a.key].until, reason: cooldowns[a.key].reason };
-    if (saved[a.key]?.signedIn === false) return { ...base, state: 'needs-sign-in', reason: `needs sign-in: conductor-ai accounts login ${provider} ${a.label}` };
+    if (saved[a.key]?.signedIn === false) return { ...base, state: 'needs-sign-in', reason: `needs sign-in: sanchalak accounts login ${provider} ${a.label}` };
     return { ...base, state: saved[a.key] ? 'ready' : 'unchecked' };
   });
 }

@@ -1,24 +1,24 @@
-// conductor-ai's own files in a project (AGENTS.md, CLAUDE.md, .conductor-ai/, plans, skills…) stay out of git by default:
-// `init` lists them in a marked block in .gitignore. Because git can't see them then, conductor-ai itself copies them
+// sanchalak's own files in a project (AGENTS.md, CLAUDE.md, .sanchalak/, plans, skills…) stay out of git by default:
+// `init` lists them in a marked block in .gitignore. Because git can't see them then, sanchalak itself copies them
 // into task worktrees and puts them back if a worker changes them.
 import fs from 'node:fs';
 import { legacyMarkers } from './util.js';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-export const BLOCK_START = '# >>> conductor-ai: local files, not committed (conductor-ai init --share keeps them in git)';
-export const BLOCK_END = '# <<< conductor-ai';
+export const BLOCK_START = '# >>> sanchalak: local files, not committed (sanchalak init --share keeps them in git)';
+export const BLOCK_END = '# <<< sanchalak';
 
-// always ignored when conductor-ai manages a project; created files are added on top of these
-export const BASE_ENTRIES = ['.conductor-ai/', 'docs/plan/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
-  // per-controller files conductor-ai generates from .conductor-ai/rules and its reviewer subagent (Q8)
+// always ignored when sanchalak manages a project; created files are added on top of these
+export const BASE_ENTRIES = ['.sanchalak/', 'docs/plan/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
+  // per-controller files sanchalak generates from .sanchalak/rules and its reviewer subagent (Q8)
   '.claude/rules/conductor-*', '.agents/rules/conductor-*', '.claude/agents/conductor-*', '.agents/agents/conductor-*', '.codex/agents/conductor-*', '.opencode/agents/conductor-*'];
-// files conductor-ai writes for a controller: ignored only when conductor-ai created them (never your own existing file)
+// files sanchalak writes for a controller: ignored only when sanchalak created them (never your own existing file)
 export const CREATED_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'HANDOFF.md', 'docs/architecture.md', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.vscode/mcp.json'];
-// not copied into worktrees: conductor-ai's own state, plans (inlined into the prompt) and MCP configs
-const NOT_IN_WORKTREES = ['.conductor-ai/', 'docs/plan/', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.vscode/mcp.json', '.agents/hooks.json', '.claude/settings.local.json'];
+// not copied into worktrees: sanchalak's own state, plans (inlined into the prompt) and MCP configs
+const NOT_IN_WORKTREES = ['.sanchalak/', 'docs/plan/', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.vscode/mcp.json', '.agents/hooks.json', '.claude/settings.local.json'];
 
-/** Entries in the conductor-ai block of .gitignore ([] when there is none). */
+/** Entries in the sanchalak block of .gitignore ([] when there is none). */
 export function readBlock(root) {
   let text = '';
   try { text = legacyMarkers(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')); } catch { return []; }
@@ -27,7 +27,7 @@ export function readBlock(root) {
   return text.slice(i + BLOCK_START.length, j).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 }
 
-/** Write (or replace) the conductor-ai block. Creates .gitignore when missing. Returns 'added' | 'updated' | 'kept'. */
+/** Write (or replace) the sanchalak block. Creates .gitignore when missing. Returns 'added' | 'updated' | 'kept'. */
 export function writeBlock(root, entries) {
   const file = path.join(root, '.gitignore');
   const existed = fs.existsSync(file);
@@ -40,7 +40,7 @@ export function writeBlock(root, entries) {
   return existed ? 'updated' : 'added';
 }
 
-/** Remove the conductor-ai block (init --share). */
+/** Remove the sanchalak block (init --share). */
 export function removeBlock(root) {
   const file = path.join(root, '.gitignore');
   let cur; try { cur = legacyMarkers(fs.readFileSync(file, 'utf8')); } catch { return false; }
@@ -83,7 +83,7 @@ function files(root, rels, limit = 2000) {
   return out;
 }
 
-/** Skill folders conductor-ai synced into .claude/skills and .agents/skills (they carry a marker file). */
+/** Skill folders sanchalak synced into .claude/skills and .agents/skills (they carry a marker file). */
 export function syncedSkillDirs(root) {
   const out = [];
   for (const t of ['.claude/skills', '.agents/skills']) {
@@ -101,7 +101,7 @@ export function worktreeFiles(root) {
   return [...new Set([...expand(root, ignored.filter((e) => !NOT_IN_WORKTREES.includes(e))), ...syncedSkillDirs(root)])];
 }
 
-/** Copy conductor-ai's ignored files into a fresh worktree. Returns the relative paths copied. */
+/** Copy sanchalak's ignored files into a fresh worktree. Returns the relative paths copied. */
 export function copyIntoWorktree(root, dir) {
   const copied = [];
   for (const rel of worktreeFiles(root)) {
@@ -115,12 +115,12 @@ export function copyIntoWorktree(root, dir) {
 }
 
 /**
- * Snapshot conductor-ai's local files in `work` (entries from `root`'s .gitignore), so a worker's edits can be undone
+ * Snapshot sanchalak's local files in `work` (entries from `root`'s .gitignore), so a worker's edits can be undone
  * even though git can't see them. Returns restore() → the paths that were put back.
  */
 export function snapshot(root, work) {
   const block = readBlock(root);
-  const rels = block.length ? files(work, [...expand(work, block.filter((e) => e !== '.conductor-ai/')), ...syncedSkillDirs(work)]) : [];
+  const rels = block.length ? files(work, [...expand(work, block.filter((e) => e !== '.sanchalak/')), ...syncedSkillDirs(work)]) : [];
   const saved = new Map(rels.map((r) => [r, fs.readFileSync(path.join(work, r))]));
   return () => {
     const back = [];

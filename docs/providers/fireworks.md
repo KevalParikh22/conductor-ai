@@ -6,37 +6,37 @@ Fast open models; ids look like accounts/fireworks/models/<name>.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that conductor-ai applies |
+| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
 | Cost | Paid, per token |
-| Key | `FIREWORKS_API_KEY` from https://app.fireworks.ai/settings/users/api-keys (the provider's docs name no variable; this is conductor-ai's name for it) |
+| Key | `FIREWORKS_API_KEY` from https://app.fireworks.ai/settings/users/api-keys (the provider's docs name no variable; this is sanchalak's name for it) |
 | Endpoint | `https://api.fireworks.ai/inference/v1` |
-| Default model | picked automatically from the live list (coding models first); choose your own with `conductor-ai models fireworks --all` |
-| conductor-ai name | `fireworks` |
+| Default model | picked automatically from the live list (coding models first); choose your own with `sanchalak models fireworks --all` |
+| sanchalak name | `fireworks` |
 | Provider docs | https://docs.fireworks.ai/tools-sdks/openai-compatibility |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://app.fireworks.ai/settings/users/api-keys
-2. Add it to conductor-ai. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add fireworks
+   sanchalak add fireworks
    ```
 3. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
 Save the key (hidden input; or pipe it in):
 ```bash
-conductor-ai keys set FIREWORKS_API_KEY
+sanchalak keys set FIREWORKS_API_KEY
 ```
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -50,13 +50,13 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models fireworks --all`. Put `fireworks` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models fireworks --all`. Put `fireworks` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells conductor-ai where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `fireworks`.
+The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `fireworks`.
 
 ## Troubleshooting
 
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from, then `conductor-ai keys set FIREWORKS_API_KEY`.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models fireworks --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear fireworks` resets it.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set FIREWORKS_API_KEY`.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models fireworks --all`.
+- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear fireworks` resets it.
+- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.

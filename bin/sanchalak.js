@@ -40,50 +40,50 @@ import { runDemo } from '../src/demo.js';
 import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
 
-const HELP = `conductor-ai ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
+const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
 Start
-  conductor-ai setup                 guided setup: finds your agents and keys, adds a free provider
-  conductor-ai add <provider>        add one of ${Object.keys(CATALOG).length} chat APIs (see: conductor-ai providers)
-  conductor-ai init                  set up the current project
-  conductor-ai ui                    settings page
-  conductor-ai demo                  see it work end to end on a throwaway project (about 2 minutes)
-  conductor-ai doctor [--live]       check everything
-  conductor-ai free                  every free provider you can use: limits, bonus, data use
-  conductor-ai quota                 how much of each free limit you've used, and when it resets
-  conductor-ai update                is a newer version out? install it
+  sanchalak setup                 guided setup: finds your agents and keys, adds a free provider
+  sanchalak add <provider>        add one of ${Object.keys(CATALOG).length} chat APIs (see: sanchalak providers)
+  sanchalak init                  set up the current project
+  sanchalak ui                    settings page
+  sanchalak demo                  see it work end to end on a throwaway project (about 2 minutes)
+  sanchalak doctor [--live]       check everything
+  sanchalak free                  every free provider you can use: limits, bonus, data use
+  sanchalak quota                 how much of each free limit you've used, and when it resets
+  sanchalak update                is a newer version out? install it
 
 Work
-  conductor-ai <role> "task"         roles: ${Object.keys(ROLES).join(', ')}
-  conductor-ai <role> --plan <file> --task T1
-  conductor-ai batch --plan <file> --tasks T1,T2   parallel, one worktree each
-  conductor-ai diff [branch]         compact diff to review (lockfiles hidden, whitespace ignored)
-  conductor-ai runs                  what ran, who did it, verify results
-  conductor-ai retry <task> --note … the same worker fixes its task in place
-  conductor-ai skills                your skill library: one set for every controller and worker
+  sanchalak <role> "task"         roles: ${Object.keys(ROLES).join(', ')}
+  sanchalak <role> --plan <file> --task T1
+  sanchalak batch --plan <file> --tasks T1,T2   parallel, one worktree each
+  sanchalak diff [branch]         compact diff to review (lockfiles hidden, whitespace ignored)
+  sanchalak runs                  what ran, who did it, verify results
+  sanchalak retry <task> --note … the same worker fixes its task in place
+  sanchalak skills                your skill library: one set for every controller and worker
 
-All commands and options: conductor-ai help all`;
+All commands and options: sanchalak help all`;
 
-const HELP_ALL = `conductor-ai ${VERSION}: one controller (Claude Code, Codex, Antigravity or OpenCode), many worker LLMs.
+const HELP_ALL = `sanchalak ${VERSION}: one controller (Claude Code, Codex, Antigravity or OpenCode), many worker LLMs.
 
 Setup
-  conductor-ai setup [--yes]              guided first-time setup: finds your agents and keys, adds a free provider, tests
-  conductor-ai providers [--free] [--search x] [--json]   every provider conductor-ai can add (${Object.keys(CATALOG).length}), with status
-  conductor-ai add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
-  conductor-ai keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  conductor-ai accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
-  conductor-ai local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
-  conductor-ai init [--controller <c>] [--verify "<cmd>"] [--guards] [--vscode] [--no-mcp] [--share]   add conductor-ai to the current project (its files go in .gitignore unless --share)
-                                       controllers: ${Object.keys(CONTROLLERS).join(', ')} (or your own: conductor-ai controller add)
-  conductor-ai demo [--keep] [--provider p] [--free]   a throwaway project, 2 tasks handed out in parallel, merged and tested;
+  sanchalak setup [--yes]              guided first-time setup: finds your agents and keys, adds a free provider, tests
+  sanchalak providers [--free] [--search x] [--json]   every provider sanchalak can add (${Object.keys(CATALOG).length}), with status
+  sanchalak add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
+  sanchalak keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  sanchalak accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
+  sanchalak local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
+  sanchalak init [--controller <c>] [--verify "<cmd>"] [--guards] [--vscode] [--no-mcp] [--share]   add sanchalak to the current project (its files go in .gitignore unless --share)
+                                       controllers: ${Object.keys(CONTROLLERS).join(', ')} (or your own: sanchalak controller add)
+  sanchalak demo [--keep] [--provider p] [--free]   a throwaway project, 2 tasks handed out in parallel, merged and tested;
                                        --free: free models only, none of your own quota
-  conductor-ai ui [--port 4545] [--no-open]   settings page
-  conductor-ai doctor [--live] [--details] [--json]   check installs and keys (--live sends a test prompt)
-  conductor-ai free [--json]              free providers: limits, sign-up bonus, data use, and the command to add each
-  conductor-ai quota [--json]             your use of each enabled provider's free limits, reset times and a forecast
-  conductor-ai update [--yes]             check npm for a newer conductor-ai and install it (asks first unless --yes)
+  sanchalak ui [--port 4545] [--no-open]   settings page
+  sanchalak doctor [--live] [--details] [--json]   check installs and keys (--live sends a test prompt)
+  sanchalak free [--json]              free providers: limits, sign-up bonus, data use, and the command to add each
+  sanchalak quota [--json]             your use of each enabled provider's free limits, reset times and a forecast
+  sanchalak update [--yes]             check npm for a newer sanchalak and install it (asks first unless --yes)
 
 Work (normally called by the controller)
-  conductor-ai run <role> [task text] [options]      (or just: conductor-ai <role> ...)
+  sanchalak run <role> [task text] [options]      (or just: sanchalak <role> ...)
      roles: ${Object.entries(ROLES).map(([r, m]) => `${r}${m.mode === 'read' ? '(ro)' : ''}`).join(' ')}
      --plan <file> --task <id>   take the task from a plan file
      --provider <name>           try this provider first
@@ -92,72 +92,72 @@ Work (normally called by the controller)
      --files a,b                 context files for API (chat) providers
      --base <ref> --focus "..."  review options
      --save <file>               ask: save the answer
-     --worktree [--replace]      run in its own checkout on branch conductor-ai/<id> and commit there
+     --worktree [--replace]      run in its own checkout on branch sanchalak/<id> and commit there
      --continue                  keep working in the task's existing worktree (same worker by default; add --note)
      --timeout 45m               stop a worker after this and try the next (default: settings.timeoutSec, or 2× the task eta)
      --priority save|balanced    tokens against time (default: settings.priority, balanced). See docs/CONFIGURATION.md
      --review / --no-review      force or skip the independent review (default: only for risky work)
      --no-verify --no-escalate --allow-no-repro --allow-unverified --allow-scope --allow-weak-plan --allow-dirty --allow-open-questions --json
                                  exit 4 = the worker wrote code but no verify command proved it (--allow-unverified accepts it)
-  conductor-ai batch --plan <file> --tasks T1,T2,T3 [--concurrency 4] [--role r] [--provider p] [--replace] [--json]
-  conductor-ai batch --plan <file> --all              every worker task in the plan, started as soon as its depends are merged (implies --merge)
+  sanchalak batch --plan <file> --tasks T1,T2,T3 [--concurrency 4] [--role r] [--provider p] [--replace] [--json]
+  sanchalak batch --plan <file> --all              every worker task in the plan, started as soon as its depends are merged (implies --merge)
      --merge                     merge each task that passed into your branch (one at a time), run verify on the merged
                                  code, and stop at the first conflict or failing verify. Needs a clean checkout
-  conductor-ai diff [branch | A..B] [--lines 200]   compact diff for review (default: working tree, new files included)
-  conductor-ai route "task" [--role r] [--files a,b] | --plan f --task T1   which providers would take a task, and why
-  conductor-ai route --rules | --templates | --add starter|<id,id> | --rm <n> [--global]   list, add or remove routing rules
-  conductor-ai plan check <file> [--task T1,T2]   is each task ready for a worker? (files, checkable acceptance, verify, size)
-  conductor-ai stats [--failures] [--days 30]   first-try accept rate and the alpha gate; --failures: why work fails, biggest cause first
-  conductor-ai rules [list] | new <name> [--paths "src/api/**"] | sync   project rules, written in each controller's own format
-  conductor-ai guard [status] | on | off | allow   block the controller's git push while the last verify failed; commits stay allowed (Claude Code, Antigravity)
-  conductor-ai lessons [list] | add "text" [--files a,b] [--role r] | rm <id> | promote <id>   what earlier work taught (in later prompts and routing)
-  conductor-ai verify                     run the project's verify command
-  conductor-ai skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
-  conductor-ai retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
-  conductor-ai worktree [list] | rm <id>|--all [--force]
+  sanchalak diff [branch | A..B] [--lines 200]   compact diff for review (default: working tree, new files included)
+  sanchalak route "task" [--role r] [--files a,b] | --plan f --task T1   which providers would take a task, and why
+  sanchalak route --rules | --templates | --add starter|<id,id> | --rm <n> [--global]   list, add or remove routing rules
+  sanchalak plan check <file> [--task T1,T2]   is each task ready for a worker? (files, checkable acceptance, verify, size)
+  sanchalak stats [--failures] [--days 30]   first-try accept rate and the alpha gate; --failures: why work fails, biggest cause first
+  sanchalak rules [list] | new <name> [--paths "src/api/**"] | sync   project rules, written in each controller's own format
+  sanchalak guard [status] | on | off | allow   block the controller's git push while the last verify failed; commits stay allowed (Claude Code, Antigravity)
+  sanchalak lessons [list] | add "text" [--files a,b] [--role r] | rm <id> | promote <id>   what earlier work taught (in later prompts and routing)
+  sanchalak verify                     run the project's verify command
+  sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
+  sanchalak retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
+  sanchalak worktree [list] | rm <id>|--all [--force]
 
 Inspect
-  conductor-ai runs [--limit 20] [--json] | runs show <run>
-  conductor-ai runs recheck [<run>…] [--json]   run verify again for failed runs (all of them when none given), on the code each one
-                                       made; their status updates. For cron: 0 * * * * cd <project> && conductor-ai runs recheck
-  conductor-ai usage [--days 7] [--json]  runs, tokens and cost per provider
-  conductor-ai status [--json]            providers, chains and repo state
-  conductor-ai models [provider] [--all]  current models of an API provider
-  conductor-ai cooldown [--clear [name]]  rate-limit cooldowns
-  conductor-ai config path                config file locations
-  conductor-ai mcp                        run as an MCP server (stdio)
+  sanchalak runs [--limit 20] [--json] | runs show <run>
+  sanchalak runs recheck [<run>…] [--json]   run verify again for failed runs (all of them when none given), on the code each one
+                                       made; their status updates. For cron: 0 * * * * cd <project> && sanchalak runs recheck
+  sanchalak usage [--days 7] [--json]  runs, tokens and cost per provider
+  sanchalak status [--json]            providers, chains and repo state
+  sanchalak models [provider] [--all]  current models of an API provider
+  sanchalak cooldown [--clear [name]]  rate-limit cooldowns
+  sanchalak config path                config file locations
+  sanchalak mcp                        run as an MCP server (stdio)
 
 Experimental (works, may change; not covered by the alpha's promises)
   run/batch --priority speed           races small tasks and gives slow batch tasks a second attempt; spends more tokens
   run --race / --no-race               the 2 fastest free routes together; the first to pass every check wins (settings.race)
   run --samples N                      N attempts on different providers in parallel, keep the best by checks
-  conductor-ai eval [list] | check | run [--tasks a,b] [--provider p | --chain a,b] [--repeat N] [--pass-k K] [--samples N] [--label x] [--compare last|<file>] [--keep] [--lessons <file> | --no-lessons]
+  sanchalak eval [list] | check | run [--tasks a,b] [--provider p | --chain a,b] [--repeat N] [--pass-k K] [--samples N] [--label x] [--compare last|<file>] [--keep] [--lessons <file> | --no-lessons]
   eval run --repeat N                  N independent runs per task, for error bars (95% interval, pass@k, likely real / within noise)
   eval run --samples N                 best of N attempts inside one run (not a repeat)
-                                       measure conductor-ai on fixed tasks with hidden tests (check = prove the tasks are fair, no LLM)
-  conductor-ai controller [list] | add <name> --like <existing> | check   controllers as data: add one that reads the same formats
-  conductor-ai import <run> [file | -]    web chat bridge: your answer from a web chat for a run with --provider manual
-                                       (the manual provider is off by default: turn it on in conductor-ai ui)
-  conductor-ai import --research <file> [--save docs/research/x.md]   file a web chat's research report into the project
+                                       measure sanchalak on fixed tasks with hidden tests (check = prove the tasks are fair, no LLM)
+  sanchalak controller [list] | add <name> --like <existing> | check   controllers as data: add one that reads the same formats
+  sanchalak import <run> [file | -]    web chat bridge: your answer from a web chat for a run with --provider manual
+                                       (the manual provider is off by default: turn it on in sanchalak ui)
+  sanchalak import --research <file> [--save docs/research/x.md]   file a web chat's research report into the project
   Beta agents (off until you turn them on): Copilot CLI, Grok Build, Kiro, Aider, Goose, Kimi
 
 Exit codes: 0 ok · 2 usage/unsafe state · 3 every provider failed (controller takes over) · 4 unverified · 5 waiting for your answer (--provider manual)`;
 
-/** conductor-ai skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync: one skill library for every controller. */
+/** sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync: one skill library for every controller. */
 function skillsCmd(o) {
   const root = findProjectRoot();
   const [sub = 'list', name] = o._;
   const scope = o.project ? 'project' : 'global';
   const synced = () => { const r = syncSkills(root); const n = (r.added.length + r.updated.length) / 2; console.log(`synced: ${n} active skill${n === 1 ? '' : 's'} → .claude/skills and .agents/skills${r.removed.length ? ` (${r.removed.length / 2} removed)` : ''}`); r.skipped.forEach((s) => console.log(`- not synced: ${s}`)); };
-  const need = () => { if (!name) throw new UsageError(`usage: conductor-ai skills ${sub} <name>`); };
+  const need = () => { if (!name) throw new UsageError(`usage: sanchalak skills ${sub} <name>`); };
   switch (sub) {
     case 'list': case 'ls': {
       const all = listSkills(root);
       if (o.json) { console.log(JSON.stringify(all, null, 2)); return 0; }
       if (!all.length) {
         console.log(`No skills yet. Your library: ${globalSkillsDir()} (all projects) and ${rel(root, projectSkillsDir(root))} (this project).`);
-        console.log('Make one:   conductor-ai skills new php-conventions --description "How PHP is written here" --files "*.php"');
-        console.log('Or add one: conductor-ai skills add ./path/to/skill-folder');
+        console.log('Make one:   sanchalak skills new php-conventions --description "How PHP is written here" --files "*.php"');
+        console.log('Or add one: sanchalak skills add ./path/to/skill-folder');
         return 0;
       }
       console.log('Skills for this project (✓ on, ○ off). Controllers load them natively; workers get the ones that match their task.\n');
@@ -166,13 +166,13 @@ function skillsCmd(o) {
         console.log(`  ${s.on ? '✓' : '○'} ${s.name.padEnd(24)} ${s.scope.padEnd(8)} ${fit(s.description, termWidth() - 50)}`);
         console.log(`    ${''.padEnd(24)} ${''.padEnd(8)} workers: ${when}`);
       }
-      console.log('\nSwitch for this project: conductor-ai skills off <name> | on <name>   Edit: open the SKILL.md, then conductor-ai skills sync');
+      console.log('\nSwitch for this project: sanchalak skills off <name> | on <name>   Edit: open the SKILL.md, then sanchalak skills sync');
       return 0;
     }
     case 'new': {
       need();
       const dir = newSkill(root, name, { scope, description: o.description, files: o.files, roles: o.roles, text: o.text });
-      console.log(`✓ created ${path.join(dir, 'SKILL.md')} (${scope}). Write the instructions in it, then: conductor-ai skills sync`);
+      console.log(`✓ created ${path.join(dir, 'SKILL.md')} (${scope}). Write the instructions in it, then: sanchalak skills sync`);
       synced(); return 0;
     }
     case 'add': {
@@ -183,7 +183,7 @@ function skillsCmd(o) {
     }
     case 'on': case 'off': {
       need();
-      if (!listSkills(root).some((s) => s.name === name)) throw new UsageError(`no skill "${name}" (see: conductor-ai skills)`);
+      if (!listSkills(root).some((s) => s.name === name)) throw new UsageError(`no skill "${name}" (see: sanchalak skills)`);
       setSkillOn(root, name, sub === 'on');
       console.log(`✓ ${name} ${sub} for this project`);
       synced(); return 0;
@@ -195,17 +195,17 @@ function skillsCmd(o) {
       return 0;
     }
     case 'sync': synced(); return 0;
-    default: throw new UsageError('usage: conductor-ai skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path> [--project] | on|off <name> | rm <name> | sync');
+    default: throw new UsageError('usage: sanchalak skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path> [--project] | on|off <name> | rm <name> | sync');
   }
 }
 
-/** conductor-ai route --rules | --templates | --add | --rm: manage routing rules (project scope unless --global). */
+/** sanchalak route --rules | --templates | --add | --rm: manage routing rules (project scope unless --global). */
 function routeRules(cfg, o) {
   const scope = o.global ? 'global' : 'project';
   const where = scope === 'global' ? GLOBAL_CONFIG : projectConfigPath(cfg.root);
   if (o.templates) {
     const have = new Set((cfg.routes || []).map((r) => r.from).filter(Boolean));
-    console.log('Rule library (★ = in the starter set). Add with: conductor-ai route --add <id>   or   --add starter\n');
+    console.log('Rule library (★ = in the starter set). Add with: sanchalak route --add <id>   or   --add starter\n');
     for (const t of ROUTE_TEMPLATES) {
       const r = resolveTemplate(t, cfg.providers, { exclude: [controllerWorker(cfg.controller)] });
       console.log(`${t.starter ? '★' : ' '} ${t.id.padEnd(13)} ${t.label}${have.has(t.id) ? '   [added]' : ''}`);
@@ -220,7 +220,7 @@ function routeRules(cfg, o) {
     let routes = Array.isArray(data.routes) ? data.routes : scope === 'project' && Array.isArray(cfg.routes) ? [...cfg.routes] : [];
     if (o.rm) {
       const n = Number(o.rm);
-      if (!Number.isInteger(n) || n < 1 || n > routes.length) throw new UsageError(`--rm takes a rule number from 1 to ${routes.length} (see conductor-ai route --rules${o.global ? ' --global' : ''})`);
+      if (!Number.isInteger(n) || n < 1 || n > routes.length) throw new UsageError(`--rm takes a rule number from 1 to ${routes.length} (see sanchalak route --rules${o.global ? ' --global' : ''})`);
       const [gone] = routes.splice(n - 1, 1);
       console.log(`✓ removed rule ${n}: ${describeRoute(gone)}`);
     } else {
@@ -229,16 +229,16 @@ function routeRules(cfg, o) {
       routes = r.routes;
       for (const id of r.added) console.log(`✓ added ${id}: ${describeRoute(routes.find((x) => x.from === id))}`);
       for (const s of r.skipped) console.log(`- skipped ${s.id}: ${s.why}`);
-      if (!r.added.length) return r.skipped.some((s) => s.why === 'no such template') ? (console.log('See the ids with: conductor-ai route --templates'), 1) : 0;
+      if (!r.added.length) return r.skipped.some((s) => s.why === 'no such template') ? (console.log('See the ids with: sanchalak route --templates'), 1) : 0;
     }
     const errors = routeErrors(routes, cfg.providers);
     if (errors.length) throw new UsageError(errors.join('; '));
     writeScope(scope, cfg.root, { ...data, routes });
-    console.log(`saved to ${where}. Try one: conductor-ai route "fix the login form" --files src/Login.tsx`);
+    console.log(`saved to ${where}. Try one: sanchalak route "fix the login form" --files src/Login.tsx`);
     return 0;
   }
   const routes = cfg.routes || [];
-  if (!routes.length) { console.log('No routing rules. The smart selector orders each chain.\nStart with: conductor-ai route --add starter   (see the list: conductor-ai route --templates)'); return 0; }
+  if (!routes.length) { console.log('No routing rules. The smart selector orders each chain.\nStart with: sanchalak route --add starter   (see the list: sanchalak route --templates)'); return 0; }
   console.log('Routing rules, first match wins:');
   routes.forEach((r, i) => console.log(`  ${String(i + 1).padStart(2)}. ${describeRoute(r)}${r.from ? `   (${r.from})` : ''}`));
   return 0;
@@ -264,7 +264,7 @@ function closest(word, options) {
   const scored = [...new Set(options)].map((o) => [o, d(word.toLowerCase(), o)]).sort((x, y) => x[1] - y[1]);
   if (!scored.length || scored[0][1] > 2) return null;
   // a tie (runz: run or runs) names both, best first
-  return scored.filter(([, n]) => n === scored[0][1]).slice(0, 2).map(([o]) => o).join(' or conductor-ai ');
+  return scored.filter(([, n]) => n === scored[0][1]).slice(0, 2).map(([o]) => o).join(' or sanchalak ');
 }
 
 // Colour for people at a terminal: ✓ green, ✗ red, ⚠ and WARNING yellow, ○ dim. Off for pipes, NO_COLOR, --no-color
@@ -330,12 +330,12 @@ async function main() {
   if (o.help || cmd === 'help') { console.log(o._[0] === 'all' || o.all ? HELP_ALL : HELP); return 0; }
   if (ROLES[cmd]) { o._.unshift(cmd); cmd = 'run'; }
   if (cmd === 'retry') {
-    // conductor-ai retry T3 --note "…": the task's worker continues in its existing worktree with your note
+    // sanchalak retry T3 --note "…": the task's worker continues in its existing worktree with your note
     const id = o._.shift();
-    if (!id) throw new UsageError('usage: conductor-ai retry <task id> --note "what to fix" [--provider p] [--role fix]');
+    if (!id) throw new UsageError('usage: sanchalak retry <task id> --note "what to fix" [--provider p] [--role fix]');
     if (!o.note) throw new UsageError('retry needs --note "what to fix", so the worker knows what you found');
     const m = readWorktreeMeta(findProjectRoot(), id);
-    if (!m && !(o.plan && o.role)) throw new UsageError(`no record of a worktree task "${id}". Use: conductor-ai run <role> --plan <file> --task ${id} --continue --note "…"`);
+    if (!m && !(o.plan && o.role)) throw new UsageError(`no record of a worktree task "${id}". Use: sanchalak run <role> --plan <file> --task ${id} --continue --note "…"`);
     o._ = [o.role || m.role];
     o.plan ||= m?.plan || undefined; o.task = m?.task || id; o.continue = true; o.worktreeId = id;
     cmd = 'run';
@@ -358,7 +358,7 @@ async function main() {
     case 'providers': return providers(o);
     case 'add': {
       const id = o._[0];
-      if (!id) throw new UsageError('usage: conductor-ai add <provider>   (list them with: conductor-ai providers)');
+      if (!id) throw new UsageError('usage: sanchalak add <provider>   (list them with: sanchalak providers)');
       const e = CATALOG[id];
       const fields = Object.fromEntries((e ? urlFields(e) : []).map((f) => [f, o[f.toLowerCase().replaceAll('_', '-')]]).filter(([, v]) => v));
       const r = await runAdd(findProjectRoot(), id, { model: o.model, baseUrl: o['base-url'], fields, yes: o.yes, scope: o.project ? 'project' : 'global' });
@@ -386,7 +386,7 @@ async function main() {
       }
       const ready = local.filter((l) => l.running && l.best);
       if (ready.length && o.enable) console.log(`\n✓ enabled: ${enableLocal(root, local).join(', ') || 'already on'}`);
-      else if (ready.length) console.log('\nTurn them on (free, private, in the docs/test/review/ask roles): conductor-ai local --enable');
+      else if (ready.length) console.log('\nTurn them on (free, private, in the docs/test/review/ask roles): sanchalak local --enable');
       return 0;
     }
     case 'skills': case 'skill': return skillsCmd(o);
@@ -409,14 +409,14 @@ async function main() {
       if (sub === 'allow') { allowCommit(root); console.log('commits on the current HEAD are allowed once, even though the last verify failed'); return 0; }
       if (sub === 'status') {
         const st = readVerifyState(root);
-        console.log(`guards for ${ctrl(controller)?.label || controller}: ${ctrl(controller).hooks ? (guardsOn(root, controller) ? `on (${ctrl(controller).hooks.file})` : 'off (conductor-ai guard on)') : 'not available for this controller yet'}`);
-        console.log(`last verify: ${st ? `${st.status}${st.cmd ? ` (${st.cmd})` : ''} at ${st.at}` : 'none recorded (conductor-ai verify)'}`);
+        console.log(`guards for ${ctrl(controller)?.label || controller}: ${ctrl(controller).hooks ? (guardsOn(root, controller) ? `on (${ctrl(controller).hooks.file})` : 'off (sanchalak guard on)') : 'not available for this controller yet'}`);
+        console.log(`last verify: ${st ? `${st.status}${st.cmd ? ` (${st.cmd})` : ''} at ${st.at}` : 'none recorded (sanchalak verify)'}`);
         return 0;
       }
-      if (sub !== 'on' && sub !== 'off') throw new UsageError('usage: conductor-ai guard [status] | on | off | allow');
+      if (sub !== 'on' && sub !== 'off') throw new UsageError('usage: sanchalak guard [status] | on | off | allow');
       const r = switchGuards(root, controller, sub === 'on');
       if (r.unsupported) { console.log(`Guards are not available for ${ctrl(controller)?.label || controller} yet: only Claude Code and Antigravity, whose hooks were tested. (Codex runs project hooks only in trusted projects after you approve them in /hooks.)`); return 1; }
-      console.log(r.changed ? `guards ${sub} (${r.file})${sub === 'on' ? ': a `git commit` by the controller is blocked while the last conductor-ai verify failed' : ''}` : `guards already ${sub}`);
+      console.log(r.changed ? `guards ${sub} (${r.file})${sub === 'on' ? ': a `git commit` by the controller is blocked while the last sanchalak verify failed' : ''}` : `guards already ${sub}`);
       return 0;
     }
     case 'import': {
@@ -424,11 +424,11 @@ async function main() {
       const root = findProjectRoot();
       if (o.research) {
         const rel = importResearch(root, typeof o.research === 'string' ? o.research : o._[0], o.save);
-        console.log(`saved ${rel}. Use it as context: conductor-ai ask "…" --files ${rel}`);
+        console.log(`saved ${rel}. Use it as context: sanchalak ask "…" --files ${rel}`);
         return 0;
       }
       const [runId, src = '-'] = o._;
-      if (!runId) throw new UsageError('usage: conductor-ai import <run> [answer file | -]   (or: conductor-ai import --research <file> [--save docs/research/x.md])');
+      if (!runId) throw new UsageError('usage: sanchalak import <run> [answer file | -]   (or: sanchalak import --research <file> [--save docs/research/x.md])');
       const text = src === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(path.resolve(src), 'utf8');
       const prog = runProgress();
       let s;
@@ -439,7 +439,7 @@ async function main() {
     }
     case 'demo': {
       // a throwaway project, both tasks handed out in parallel with every check, merged and tested: about 2 minutes
-      console.log('conductor-ai demo: see conductor-ai work end to end, without touching your projects.\n');
+      console.log('sanchalak demo: see sanchalak work end to end, without touching your projects.\n');
       const table = batchProgress(['T1', 'T2']);
       const t0 = Date.now();
       const d = await runDemo({ keep: !!o.keep, provider: o.provider, free: !!o.free, say: (m) => console.log(m), onEvent: (e) => table.event(e) });
@@ -447,8 +447,8 @@ async function main() {
       // the batch summary without its "next: review, then merge" lines: the demo merged already
       console.log(`\n${formatBatch(d.batch).split('\n').filter((l, i, all) => !/^next:/.test(l) && !(/^\s/.test(l) && all.slice(0, i).reverse().find((x) => !/^\s/.test(x))?.startsWith('next:'))).join('\n')}`);
       console.log(`\n3. Merged what passed every check: ${d.merged.length ? d.merged.join(', ') : 'nothing'} · the project's tests: ${d.verify.status}${d.verify.output ? ` (${d.verify.output})` : ''}${d.merged.length ? '' : ', but only the starting test ran'}`);
-      console.log(`   ${Math.round((Date.now() - t0) / 1000)}s in total.${d.kept ? ` The project is kept: ${d.dir} (open it, or: cd ${d.dir} && conductor-ai ui)` : ' The project is removed (--keep to look around).'}`);
-      console.log('\nNext, in your own project:  conductor-ai init   then plan with your coding agent (/conduct-plan in Claude Code).');
+      console.log(`   ${Math.round((Date.now() - t0) / 1000)}s in total.${d.kept ? ` The project is kept: ${d.dir} (open it, or: cd ${d.dir} && sanchalak ui)` : ' The project is removed (--keep to look around).'}`);
+      console.log('\nNext, in your own project:  sanchalak init   then plan with your coding agent (/sanchalak-plan in Claude Code).');
       return d.merged.length === 2 && d.verify.status === 'PASS' ? 0 : 3;
     }
     case 'controller': case 'controllers': {
@@ -460,14 +460,14 @@ async function main() {
         c.reviewer && `reviewer ${c.reviewer.file}`, c.mcp && (c.mcp.file ? `MCP ${c.mcp.file}` : `MCP: register with ${c.mcp.register}`), c.hooks ? `guard ${c.hooks.file}` : 'no guard'].filter(Boolean).join(' · ');
       if (sub === 'list') {
         for (const [n, c] of Object.entries(all)) console.log(`${n.padEnd(14)} ${String(c.label).padEnd(18)} reads ${c.file} · ${what(c)}${CONTROLLERS[n] ? '' : '  [yours]'}`);
-        console.log('\nAdd one that reads the same formats as an existing one: conductor-ai controller add <name> --like <existing> [--label "Name"] [--file AGENTS.md] [--project]');
+        console.log('\nAdd one that reads the same formats as an existing one: sanchalak controller add <name> --like <existing> [--label "Name"] [--file AGENTS.md] [--project]');
         return 0;
       }
       if (sub === 'add') {
         const name = o._[1], like = o.like;
-        if (!name || !like) throw new UsageError('usage: conductor-ai controller add <name> --like <existing> [--label "Name"] [--file AGENTS.md] [--project]');
-        if (all[name]) throw new UsageError(`"${name}" already exists (conductor-ai controller list)`);
-        if (!all[like]) throw new UsageError(`no controller "${like}" to copy (conductor-ai controller list)`);
+        if (!name || !like) throw new UsageError('usage: sanchalak controller add <name> --like <existing> [--label "Name"] [--file AGENTS.md] [--project]');
+        if (all[name]) throw new UsageError(`"${name}" already exists (sanchalak controller list)`);
+        if (!all[like]) throw new UsageError(`no controller "${like}" to copy (sanchalak controller list)`);
         const { worker, docs, ...formats } = all[like];
         const entry = { ...JSON.parse(JSON.stringify(formats)), label: o.label || name, ...(o.file ? { file: o.file } : {}) };
         const errs = controllerErrors(name, entry);
@@ -476,8 +476,8 @@ async function main() {
         const cur = readScope(scope, root);
         writeScope(scope, root, { version: 1, ...cur, controllers: { ...(cur.controllers || {}), [name]: entry } });
         console.log(`added controller "${name}" (${scope} config), reading the same formats as ${like}: ${what(entry)}`);
-        console.log(`Edit its entry under "controllers" in ${scope === 'global' ? GLOBAL_CONFIG : projectConfigPath(root)} if its folders differ, then: conductor-ai controller check && conductor-ai init --controller ${name}`);
-        console.log('A tool that reads a format conductor-ai has no writer for still needs code and a real test (see docs/CONTROLLERS.md).');
+        console.log(`Edit its entry under "controllers" in ${scope === 'global' ? GLOBAL_CONFIG : projectConfigPath(root)} if its folders differ, then: sanchalak controller check && sanchalak init --controller ${name}`);
+        console.log('A tool that reads a format sanchalak has no writer for still needs code and a real test (see docs/CONTROLLERS.md).');
         return 0;
       }
       if (sub === 'check') {
@@ -485,7 +485,7 @@ async function main() {
         for (const [n, c] of Object.entries(all)) { const e = controllerErrors(n, c); if (e.length) bad++; console.log(`${e.length ? '✗' : '✓'} ${n}${e.length ? `\n    - ${e.join('\n    - ')}` : ''}`); }
         return bad ? 1 : 0;
       }
-      throw new UsageError('usage: conductor-ai controller [list] | add <name> --like <existing> | check');
+      throw new UsageError('usage: sanchalak controller [list] | add <name> --like <existing> | check');
     }
     case 'rules': case 'rule': {
       const cfg = loadConfig();
@@ -493,24 +493,24 @@ async function main() {
       const sub = o._[0] || 'list';
       if (sub === 'list') {
         const rs = readRules(root);
-        if (!rs.length) { console.log(`No project rules yet. Add one: conductor-ai rules new <name> [--paths "src/api/**"]  (stored in ${rel(root, rulesDir(root))}/)`); return 0; }
+        if (!rs.length) { console.log(`No project rules yet. Add one: sanchalak rules new <name> [--paths "src/api/**"]  (stored in ${rel(root, rulesDir(root))}/)`); return 0; }
         for (const r of rs) console.log(`${r.name.padEnd(24)} ${(r.paths.join(', ') || 'all files').padEnd(30)} ${r.description}`);
-        console.log(`\n${rs.length} rule(s), written for ${ctrl(controller)?.label || controller} by: conductor-ai rules sync. Workers get the ones matching their files.`);
+        console.log(`\n${rs.length} rule(s), written for ${ctrl(controller)?.label || controller} by: sanchalak rules sync. Workers get the ones matching their files.`);
         return 0;
       }
       if (sub === 'new') {
         const f = newRule(root, o._[1] || '', { description: o.description || '', paths: o.paths || '' });
-        console.log(`created ${rel(root, f)}: write the rule, then run conductor-ai rules sync`); return 0;
+        console.log(`created ${rel(root, f)}: write the rule, then run sanchalak rules sync`); return 0;
       }
       if (sub === 'sync') {
         const lines = syncControllerFiles(root, controller);
         console.log(lines.length ? lines.map(([w, p]) => `  ${w.padEnd(8)} ${p}`).join('\n') : `  up to date for ${ctrl(controller)?.label || controller}`);
         return 0;
       }
-      throw new UsageError('usage: conductor-ai rules [list] | new <name> [--paths "a/**, *.ts"] [--description "..."] | sync');
+      throw new UsageError('usage: sanchalak rules [list] | new <name> [--paths "a/**, *.ts"] [--description "..."] | sync');
     }
     case 'plan': {
-      if (o._[0] !== 'check' || !o._[1]) throw new UsageError('usage: conductor-ai plan check <plan-file> [--task T1,T2]');
+      if (o._[0] !== 'check' || !o._[1]) throw new UsageError('usage: sanchalak plan check <plan-file> [--task T1,T2]');
       const cfg = loadConfig();
       const file = o._[1];
       const abs = path.resolve(cfg.root, file);
@@ -527,7 +527,7 @@ async function main() {
       if (sub === 'list') {
         const all = listEvals();
         for (const t of all) console.log(`${t.id.padEnd(24)} ${String(t.role).padEnd(6)} ${String(t.difficulty || '').padEnd(7)} ${t.title}`);
-        console.log(`\n${all.length} tasks. conductor-ai eval run   runs them all with your routing (uses your providers; one at a time)`);
+        console.log(`\n${all.length} tasks. sanchalak eval run   runs them all with your routing (uses your providers; one at a time)`);
         return 0;
       }
       if (sub === 'check') {
@@ -536,7 +536,7 @@ async function main() {
         console.log(`\n${rows.filter((r) => !r.problems.length).length}/${rows.length} tasks are fair (fail before, pass with the reference solution).`);
         return rows.some((r) => r.problems.length) ? 1 : 0;
       }
-      if (sub !== 'run') throw new UsageError('usage: conductor-ai eval [list | check | run]');
+      if (sub !== 'run') throw new UsageError('usage: sanchalak eval [list | check | run]');
       const whole = (name, v) => { const n = Number(v); if (!Number.isInteger(n) || n < 1) throw new UsageError(`--${name} takes a whole number of 1 or more`); return n; };
       const repeat = o.repeat != null ? whole('repeat', o.repeat) : 1;
       const passK = o['pass-k'] != null ? whole('pass-k', o['pass-k']) : repeat;
@@ -544,7 +544,7 @@ async function main() {
       const rep = await runEvals({
         ids, repeat, passK, samples: o.samples ? Number(o.samples) : undefined, provider: o.provider, chain: o.chain ? String(o.chain).split(',').map((x) => x.trim()).filter(Boolean) : undefined, keep: o.keep, label: o.label || '', lessons: o['no-lessons'] ? 'off' : o.lessons || undefined,
         onEvent: o.json ? undefined : (e) => {
-          const m = { start: `starting${e.run ? ` (run ${e.run}/${e.of})` : ''}`, wait: `waiting for ${e.provider} (one task at a time on it)…`, try: `trying ${e.provider}…`, fail: `${e.provider} failed: ${e.reason}`, ok: `${e.provider} finished`, verify: 'running verify…', isolate: 'checking the code alone against the original tests…', escalate: `verify failed: handing ${e.from}'s work to ${e.provider}…`, repair: `${e.provider} sent no files: asking once more…`, scored: `${e.pass ? 'PASS' : 'FAIL'} (conductor-ai said: ${e.outcome})` }[e.type];
+          const m = { start: `starting${e.run ? ` (run ${e.run}/${e.of})` : ''}`, wait: `waiting for ${e.provider} (one task at a time on it)…`, try: `trying ${e.provider}…`, fail: `${e.provider} failed: ${e.reason}`, ok: `${e.provider} finished`, verify: 'running verify…', isolate: 'checking the code alone against the original tests…', escalate: `verify failed: handing ${e.from}'s work to ${e.provider}…`, repair: `${e.provider} sent no files: asking once more…`, scored: `${e.pass ? 'PASS' : 'FAIL'} (sanchalak said: ${e.outcome})` }[e.type];
           if (m) process.stderr.write(`eval [${e.task}]: ${m}\n`);
         },
       });
@@ -557,22 +557,22 @@ async function main() {
       const sub = o._[0] || 'list';
       if (sub === 'list') {
         const all = readLessons(root);
-        if (!all.length) { console.log('No lessons yet. conductor-ai records them from failed checks and from your --note on retries; add one with: conductor-ai lessons add "<text>"'); return 0; }
+        if (!all.length) { console.log('No lessons yet. sanchalak records them from failed checks and from your --note on retries; add one with: sanchalak lessons add "<text>"'); return 0; }
         for (const l of all.slice().reverse()) console.log(`${l.id}  ${(l.source === 'auto' ? l.kind : l.source).padEnd(16)} ${String(l.provider || '-').padEnd(16)} ×${String(l.count || 1).padEnd(3)} ${l.promoted ? '[rule] ' : (l.count || 1) >= PROMOTE_AT ? '[promote?] ' : ''}${l.resolvedAt ? '[resolved] ' : ''}${l.dirs?.length ? `[${l.dirs.join(',')}] ` : ''}${l.text || GUIDANCE[l.kind] || ''}`.slice(0, 220));
         console.log(`\n${all.length} lesson(s). Matching ones go into later prompts; a provider with 2+ failures on the same kind of work moves to the back, until it passes that work here again ([resolved]). promote <id> makes one a rule in AGENTS.md.`);
         const pr = promotable(all);
-        if (pr.length) console.log(`Seen ${PROMOTE_AT}+ times, worth a rule: ${pr.map((l) => `conductor-ai lessons promote ${l.id}`).join(' · ')}`);
+        if (pr.length) console.log(`Seen ${PROMOTE_AT}+ times, worth a rule: ${pr.map((l) => `sanchalak lessons promote ${l.id}`).join(' · ')}`);
         return 0;
       }
       if (sub === 'add') {
         const text = o._.slice(1).join(' ').trim();
-        if (!text) throw new UsageError('usage: conductor-ai lessons add "<text>" [--files a,b] [--role build]');
+        if (!text) throw new UsageError('usage: sanchalak lessons add "<text>" [--files a,b] [--role build]');
         const l = addLesson(root, { source: 'manual', text, role: o.role || null, files: o.files ? String(o.files).split(',').map((x) => x.trim()) : [] });
         console.log(`added ${l.id}: ${l.text}`); return 0;
       }
-      if (sub === 'rm' || sub === 'remove') { const g = removeLesson(root, o._[1] || ''); if (!g) throw new UsageError(`no lesson "${o._[1] || ''}" (see conductor-ai lessons)`); console.log(`removed ${g.id}`); return 0; }
-      if (sub === 'promote') { const r = promoteLesson(root, o._[1] || ''); if (!r) throw new UsageError(`no lesson "${o._[1] || ''}" (see conductor-ai lessons)`); console.log(`added to AGENTS.md: ${r.bullet}`); return 0; }
-      throw new UsageError('usage: conductor-ai lessons [list] | add "<text>" | rm <id> | promote <id>');
+      if (sub === 'rm' || sub === 'remove') { const g = removeLesson(root, o._[1] || ''); if (!g) throw new UsageError(`no lesson "${o._[1] || ''}" (see sanchalak lessons)`); console.log(`removed ${g.id}`); return 0; }
+      if (sub === 'promote') { const r = promoteLesson(root, o._[1] || ''); if (!r) throw new UsageError(`no lesson "${o._[1] || ''}" (see sanchalak lessons)`); console.log(`added to AGENTS.md: ${r.bullet}`); return 0; }
+      throw new UsageError('usage: sanchalak lessons [list] | add "<text>" | rm <id> | promote <id>');
     }
     case 'stats': {
       if (!o.failures) {
@@ -617,20 +617,20 @@ async function main() {
       const root = findProjectRoot();
       const controller = o.controller || 'claude-code';
       setupGlobal();
-      if (o.verify === true || (o.verify !== undefined && !String(o.verify).trim())) throw new UsageError('usage: conductor-ai init --verify "<command>" (e.g. --verify "npm test")');
+      if (o.verify === true || (o.verify !== undefined && !String(o.verify).trim())) throw new UsageError('usage: sanchalak init --verify "<command>" (e.g. --verify "npm test")');
       const { lines, notes } = initProject(root, { controller, mcp: !o['no-mcp'], vscode: o.vscode || undefined, share: !!o.share, verify: o.verify ? String(o.verify).trim() : undefined });
       if (o.guards) { const g = setGuards(root, controller, true); lines.push(g.unsupported ? `  skipped  guards (not available for ${controller} yet)` : `  ${g.changed ? 'added' : 'kept'}    ${g.file} (guards: commit blocked while verify fails)`); if (!g.unsupported && !o.share) { const b = readBlock(root); if (b.length && !b.includes(g.file)) writeBlock(root, [...b, g.file]); } }
-      console.log(`conductor-ai init → ${root}  (controller: ${ctrl(controller).label})`);
+      console.log(`sanchalak init → ${root}  (controller: ${ctrl(controller).label})`);
       lines.forEach((l) => console.log(l));
       notes.forEach((n) => console.log('\n' + n));
       console.log(`\nNext:
   1. Fill in section 1 of AGENTS.md (stack; check the Verify command)
-  2. conductor-ai ui         choose providers, models and fallback order
-  3. conductor-ai doctor     check every provider is ready
+  2. sanchalak ui         choose providers, models and fallback order
+  3. sanchalak doctor     check every provider is ready
   4. ${controller === 'claude-code'
-    ? 'In Claude Code: /conduct-status, then /conduct-plan <feature> (approve the "conductor-ai" MCP server when Claude asks)'
-    : `In ${ctrl(controller).label}: use the conduct-* skills (in .agents/skills), e.g. ask it to run conduct-status, then conduct-plan <feature>`}`);
-      if (!which('conductor-ai')) console.log('\nNOTE: "conductor-ai" is not on your PATH. Install globally so controllers can call it: npm install -g .');
+    ? 'In Claude Code: /sanchalak-status, then /sanchalak-plan <feature> (approve the "sanchalak" MCP server when Claude asks)'
+    : `In ${ctrl(controller).label}: use the conduct-* skills (in .agents/skills), e.g. ask it to run sanchalak-status, then sanchalak-plan <feature>`}`);
+      if (!which('sanchalak')) console.log('\nNOTE: "sanchalak" is not on your PATH. Install globally so controllers can call it: npm install -g .');
       return 0;
     }
     case 'ui': {
@@ -650,14 +650,14 @@ async function main() {
     case 'verify': {
       const cfg = loadConfig();
       const v = await runVerify(cfg.root, cfg.settings);
-      recordVerify(cfg.root, v); // the push guard (conductor-ai guard) reads this
+      recordVerify(cfg.root, v); // the push guard (sanchalak guard) reads this
       console.log(`verify: ${v.status}${v.cmd ? ` (${v.cmd})` : ''}${v.note ? `, ${v.note}` : ''}`);
       if (v.tail) console.log(v.tail);
       return v.status === 'FAIL' ? 1 : 0;
     }
     case 'run': {
       const role = o._.shift();
-      if (!role) throw new UsageError('usage: conductor-ai run <role> [task] [--plan f --task T1]');
+      if (!role) throw new UsageError('usage: sanchalak run <role> [task] [--plan f --task T1]');
       const cfg = loadConfig();
       const errs = validateConfig(cfg);
       if (errs.length) throw new UsageError('config problems:\n  ' + errs.join('\n  '));
@@ -676,7 +676,7 @@ async function main() {
       });
       prog.stop();
       // W1: put the waiting run's prompt on the clipboard, ready to paste into a web chat
-      if (s.waiting && !o.json) { const via = copyToClipboard(fs.readFileSync(path.join(findProjectRoot(), s.waiting.prompt), 'utf8')); if (via) process.stderr.write(`conductor-ai: the prompt is on your clipboard (${via})\n`); }
+      if (s.waiting && !o.json) { const via = copyToClipboard(fs.readFileSync(path.join(findProjectRoot(), s.waiting.prompt), 'utf8')); if (via) process.stderr.write(`sanchalak: the prompt is on your clipboard (${via})\n`); }
       console.log(o.json ? JSON.stringify(s, null, 2) : formatSummary(s));
       return s.exitCode;
     }
@@ -689,13 +689,13 @@ async function main() {
         const r = await listProviderModels(p, { freeOnly: !o.all });
         if (r.error) { console.error(`${name}: ${r.error}`); return 1; }
         for (const m of r.models) console.log(`${String(m.id).padEnd(55)} ${m.context ? 'ctx ' + String(m.context).padStart(7) : ''}${m.free ? '  free' : ''}`);
-        console.log(`\n${r.models.length} models${o.all ? '' : ' marked free (use --all for every model; providers with a free tier mark none)'}. Set one in conductor-ai ui → Providers → ${name} → model.`);
+        console.log(`\n${r.models.length} models${o.all ? '' : ' marked free (use --all for every model; providers with a free tier mark none)'}. Set one in sanchalak ui → Providers → ${name} → model.`);
         return 0;
       }
       const models = await listFreeModels({ all: o.all });
       if (!models.length) { console.log('no models returned (network?)'); return 1; }
       for (const m of models) console.log(`${m.id.padEnd(55)} ctx ${String(m.context || '?').padStart(7)}  ${m.tools ? 'tools' : ''}`);
-      console.log(`\n${models.length} models. Use one in conductor-ai ui → Providers → openrouter-free → model.`);
+      console.log(`\n${models.length} models. Use one in sanchalak ui → Providers → openrouter-free → model.`);
       return 0;
     }
     case 'batch': {
@@ -718,23 +718,23 @@ async function main() {
       const sub = o._[0] || 'list';
       if (sub === 'list') {
         const items = listWorktrees(root);
-        if (!items.length) { console.log('no conductor-ai worktrees'); return 0; }
+        if (!items.length) { console.log('no sanchalak worktrees'); return 0; }
         for (const w of items) console.log(`${w.id.padEnd(14)} ${w.merged ? 'merged      ' : `${w.ahead} commit(s)`}${w.dirty ? ' · uncommitted changes' : ''}  ${w.branch}  ${w.dir}`);
         return 0;
       }
       if (sub === 'rm' || sub === 'remove') {
         const ids = o.all ? listWorktrees(root).map((w) => w.id) : o._.slice(1);
-        if (!ids.length) throw new UsageError('usage: conductor-ai worktree rm <id> [<id>…] | --all [--force]');
+        if (!ids.length) throw new UsageError('usage: sanchalak worktree rm <id> [<id>…] | --all [--force]');
         for (const id of ids) removeWorktree(root, id, { force: o.force }).forEach((l) => console.log(`${id}: ${l}`));
         return 0;
       }
-      throw new UsageError('usage: conductor-ai worktree [list] | rm <id>|--all [--force]');
+      throw new UsageError('usage: sanchalak worktree [list] | rm <id>|--all [--force]');
     }
     case 'runs': {
       const root = findProjectRoot();
       if (o._[0] === 'show') {
         const r = o._[1] && readRun(root, o._[1]);
-        if (!r) throw new UsageError(`usage: conductor-ai runs show <run>   (no single run matches "${o._[1] || ''}"; see conductor-ai runs)`);
+        if (!r) throw new UsageError(`usage: sanchalak runs show <run>   (no single run matches "${o._[1] || ''}"; see sanchalak runs)`);
         console.log(o.json ? JSON.stringify(runDetail(root, r.id), null, 2) : `run: ${r.id}${formatSummary(r.summary)}\n\n${formatGates(runGates(r.summary))}`);
         return 0;
       }
@@ -779,7 +779,7 @@ async function main() {
     }
     default:
       const guess = closest(cmd, [...COMMANDS, ...Object.keys(ROLES)]);
-      throw new UsageError(`unknown command "${cmd}".${guess ? ` Did you mean: conductor-ai ${guess}?` : ''} Run: conductor-ai help`);
+      throw new UsageError(`unknown command "${cmd}".${guess ? ` Did you mean: sanchalak ${guess}?` : ''} Run: sanchalak help`);
   }
 }
 
@@ -787,7 +787,7 @@ async function doctor(o) {
   const cfg = loadConfig();
   const { results, errs, ctrlIssues, problems } = await doctorData(cfg, { live: o.live });
   if (o.json) { console.log(JSON.stringify({ version: VERSION, node: process.version, project: cfg.root, notices: cfg.notices, providers: results, configErrors: errs, controllerFiles: ctrlIssues, problems }, null, 2)); return problems ? 1 : 0; }
-  console.log(`conductor-ai ${VERSION} · node ${process.version} · ${os.platform()}`);
+  console.log(`sanchalak ${VERSION} · node ${process.version} · ${os.platform()}`);
   console.log(`project: ${cfg.root}\n`);
   for (const n of cfg.notices || []) console.log(`! ${n}`);
   for (const r of results) {
@@ -807,10 +807,10 @@ async function doctor(o) {
     console.log(`\ncontroller files (${ctrl(cfg.controller || 'claude-code')?.label || cfg.controller}):`);
     for (const c of ctrlIssues) console.log(`${c.level === 'error' ? '✗' : '!'} ${c.file}: ${c.problem}\n    fix: ${c.fix}`);
   }
-  if (!o.details && results.some((r) => r.permissions)) console.log('\nWhat each agent may do: conductor-ai doctor --details');
+  if (!o.details && results.some((r) => r.permissions)) console.log('\nWhat each agent may do: sanchalak doctor --details');
   const weak = results.filter((r) => r.permissions && !r.readOnlyEnforced).map((r) => r.name);
   if (weak.length) console.log(`⚠ read-only not enforced for: ${weak.join(', ')}`);
-  console.log(problems ? `\n${problems} problem(s). Disabled providers are ignored; toggle them in conductor-ai ui.` : '\nAll enabled providers look good.');
+  console.log(problems ? `\n${problems} problem(s). Disabled providers are ignored; toggle them in sanchalak ui.` : '\nAll enabled providers look good.');
   return 0;
 }
 
@@ -820,16 +820,16 @@ async function setup(o) {
   setupGlobal().forEach((l) => console.log(l));
   const root = findProjectRoot();
   const nodeOk = Number(process.versions.node.split('.')[0]) >= 20;
-  console.log(`\nThis machine: node ${process.version} ${nodeOk ? '✓' : '✗ (20+ needed)'} · git ${which('git') ? '✓' : '✗ (needed)'} · conductor-ai on PATH ${which('conductor-ai') ? '✓' : '✗ (add "$(npm prefix -g)/bin" to PATH)'}`);
+  console.log(`\nThis machine: node ${process.version} ${nodeOk ? '✓' : '✗ (20+ needed)'} · git ${which('git') ? '✓' : '✗ (needed)'} · sanchalak on PATH ${which('sanchalak') ? '✓' : '✗ (add "$(npm prefix -g)/bin" to PATH)'}`);
 
   const found = detect(loadConfig(root));
   const installed = found.agents.filter((a) => a.installed);
   console.log(`\nAgents installed: ${installed.length ? installed.map((a) => a.label).join(', ') : 'none (optional: free API providers work without one)'}`);
   console.log(`API keys found:   ${found.keys.length ? found.keys.map((k) => `${k.label} (${k.env})`).join(', ') : 'none yet'}`);
   const own = installed.find((a) => a.controller && !a.enabled);
-  if (own) console.log(`                  ${own.name} stays off: it is your controller, and work sent to it would spend the quota conductor-ai saves (turn it on in conductor-ai ui only as a last resort)`);
+  if (own) console.log(`                  ${own.name} stays off: it is your controller, and work sent to it would spend the quota sanchalak saves (turn it on in sanchalak ui only as a last resort)`);
   const beta = installed.filter((a) => a.beta && !a.enabled && !a.controller);
-  if (beta.length) console.log(`                  beta, left off: ${beta.map((a) => a.name).join(', ')} (newer agents: turn one on in conductor-ai ui → Providers)`);
+  if (beta.length) console.log(`                  beta, left off: ${beta.map((a) => a.name).join(', ')} (newer agents: turn one on in sanchalak ui → Providers)`);
   const off = [...installed.filter((a) => !a.enabled && !a.controller && !a.beta), ...found.keys.filter((k) => !k.enabled)];
   if (off.length && (!ask || await confirm(`Enable ${off.map((x) => x.name).join(', ')}?`))) console.log(`✓ enabled: ${enableDetected(root, found).join(', ')}`);
 
@@ -847,14 +847,14 @@ async function setup(o) {
   }
   if (ask && await confirm('Test the enabled providers now (one-word prompt each)?')) await doctor({ live: true });
   console.log(`\nNext:
-  cd my-project && conductor-ai init       set up a project (CLAUDE.md / AGENTS.md, commands, MCP)
-  conductor-ai providers                   ${Object.keys(CATALOG).length} providers you can add with: conductor-ai add <name>
-  conductor-ai ui                          settings page`);
+  cd my-project && sanchalak init       set up a project (CLAUDE.md / AGENTS.md, commands, MCP)
+  sanchalak providers                   ${Object.keys(CATALOG).length} providers you can add with: sanchalak add <name>
+  sanchalak ui                          settings page`);
   return 0;
 }
 
 async function accounts(o) {
-  if (!accountsEnabled()) throw new UsageError('conductor-ai accounts is not available');
+  if (!accountsEnabled()) throw new UsageError('sanchalak accounts is not available');
   const [sub, provider, ...args] = o._;
   const cfg = loadConfig();
   const listing = (name) => {
@@ -873,28 +873,28 @@ async function accounts(o) {
   }
   if (sub === 'add') {
     const [name, label] = [provider, args[0]];
-    if (!name || !label) throw new UsageError('usage: conductor-ai accounts add <provider> <label>');
+    if (!name || !label) throw new UsageError('usage: sanchalak accounts add <provider> <label>');
     const first = providersWithAccounts(cfg).length === 0;
     addAccount(name, label);
     console.log(`✓ added ${name} ${label}`);
     // shown once: no vendor explicitly allows rotating accounts past usage limits (docs/PROVIDERS.md has the details)
     if (first) {
-      console.log(`Next: conductor-ai accounts login ${name} ${label}   (signs in with ${name}'s own login; conductor-ai never sees the token)`);
-      console.log('Note: conductor-ai moves to your next account when one runs out. Use only your own accounts, and check each vendor\'s terms on usage limits first:');
+      console.log(`Next: sanchalak accounts login ${name} ${label}   (signs in with ${name}'s own login; sanchalak never sees the token)`);
+      console.log('Note: sanchalak moves to your next account when one runs out. Use only your own accounts, and check each vendor\'s terms on usage limits first:');
       console.log('  OpenAI  https://openai.com/policies/terms-of-use/');
       console.log('  Anthropic  https://www.anthropic.com/legal/consumer-terms · https://code.claude.com/docs/en/legal-and-compliance');
       if (cfg.providers?.[name]?.preset === 'antigravity') console.log('  Google  https://policies.google.com/terms · https://antigravity.google/terms');
-    } else console.log(`Next: conductor-ai accounts login ${name} ${label}`);
+    } else console.log(`Next: sanchalak accounts login ${name} ${label}`);
     return 0;
   }
   if (sub === 'login') {
-    if (!provider || !args[0]) throw new UsageError('usage: conductor-ai accounts login <provider> <label> [--device]');
+    if (!provider || !args[0]) throw new UsageError('usage: sanchalak accounts login <provider> <label> [--device]');
     const r = await loginAccount(cfg, provider, args[0], { device: o.device });
     console.log(r.signedIn ? `ready: ${provider} ${args[0]}` : `needs sign-in: ${provider} ${args[0]}${r.reason ? ` (${r.reason})` : ''}`);
     return r.signedIn ? 0 : 1;
   }
   if (sub === 'check') {
-    if (!provider) throw new UsageError('usage: conductor-ai accounts check <provider> [<label>]');
+    if (!provider) throw new UsageError('usage: sanchalak accounts check <provider> [<label>]');
     const targets = args[0] ? [args[0]] : accountStatus(cfg, provider).map((a) => a.label);
     for (const label of targets) {
       const r = await checkAccount(cfg, provider, label);
@@ -903,20 +903,20 @@ async function accounts(o) {
     return 0;
   }
   if (sub === 'rename') {
-    if (!provider || !args[0] || !args[1]) throw new UsageError('usage: conductor-ai accounts rename <provider> <from> <to>');
+    if (!provider || !args[0] || !args[1]) throw new UsageError('usage: sanchalak accounts rename <provider> <from> <to>');
     renameAccount(provider, args[0], args[1]); console.log(`✓ renamed ${provider} ${args[0]} to ${args[1]}`); return 0;
   }
   if (sub === 'rm') {
-    if (!provider || !args[0]) throw new UsageError('usage: conductor-ai accounts rm <provider> <label> [--yes]');
+    if (!provider || !args[0]) throw new UsageError('usage: sanchalak accounts rm <provider> <label> [--yes]');
     if (!o.yes && !await confirm(`Delete ${provider} ${args[0]}? The folder and its login will be deleted.`, false)) { console.log('cancelled'); return 0; }
     removeAccount(provider, args[0]); console.log(`✓ removed ${provider} ${args[0]}`); return 0;
   }
   if (sub === 'order') {
-    if (!provider || !args[0]) throw new UsageError('usage: conductor-ai accounts order <provider> <label,label,…>');
+    if (!provider || !args[0]) throw new UsageError('usage: sanchalak accounts order <provider> <label,label,…>');
     orderAccounts(provider, args[0].split(',').map((x) => x.trim())); console.log(`✓ reordered ${provider}`); return 0;
   }
   if (sub === 'on' || sub === 'off') {
-    if (!provider || !args[0]) throw new UsageError(`usage: conductor-ai accounts ${sub} <provider> <label>`);
+    if (!provider || !args[0]) throw new UsageError(`usage: sanchalak accounts ${sub} <provider> <label>`);
     setAccountEnabled(provider, args[0], sub === 'on'); console.log(`✓ ${provider} ${args[0]} ${sub}`); return 0;
   }
   return 0;
@@ -935,14 +935,14 @@ function providers(o) {
       console.log(`  ${state} ${c.id.padEnd(16)} ${c.label.padEnd(26)} ${key.padEnd(11)} ${c.free ? fit(c.free, termWidth() - 64) : ''}`);
     }
   }
-  console.log(`\nAdd one: conductor-ai add <name>   Guides: docs/providers/<name>.md`);
+  console.log(`\nAdd one: sanchalak add <name>   Guides: docs/providers/<name>.md`);
   return 0;
 }
 
 async function keys(o) {
   const [sub, name] = o._;
   if (sub === 'set' || sub === 'rm') {
-    if (!name || !/^[A-Z_][A-Z0-9_]*$/.test(name)) throw new UsageError(`usage: conductor-ai keys ${sub} NAME   (an env var name, e.g. GROQ_API_KEY)`);
+    if (!name || !/^[A-Z_][A-Z0-9_]*$/.test(name)) throw new UsageError(`usage: sanchalak keys ${sub} NAME   (an env var name, e.g. GROQ_API_KEY)`);
     if (sub === 'rm') { writeSecrets({ [name]: null }); console.log(`removed ${name} from ${GLOBAL_SECRETS}`); return 0; }
     let value = '';
     if (process.stdin.isTTY) value = await askSecret(`${name} (hidden): `);
@@ -955,23 +955,23 @@ async function keys(o) {
   const list = keyList(loadConfig());
   if (o.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
   for (const k of list) console.log(`${k.set ? '✓' : k.placeholder ? '!' : ' '} ${k.name.padEnd(22)} ${k.set ? k.source : k.placeholder ? 'placeholder value, not a real key' : 'not set'}${k.usedBy.length ? `  · ${k.usedBy.join(', ')}` : ''}`);
-  console.log(`\nSet one: conductor-ai keys set NAME   (hidden input, or pipe it: printenv X | conductor-ai keys set NAME)`);
+  console.log(`\nSet one: sanchalak keys set NAME   (hidden input, or pipe it: printenv X | sanchalak keys set NAME)`);
   return 0;
 }
 
 async function update(o) {
   let latest = null;
-  try { latest = await registryLatest(); } catch (e) { console.log(`conductor-ai ${VERSION} (could not reach npm to check: ${e.message})`); return 0; }
-  if (!newer(latest, VERSION)) { console.log(`conductor-ai ${VERSION} is the latest version.`); return 0; }
-  const command = 'npm install -g conductor-ai@latest';
-  console.log(`conductor-ai ${latest} is out (you have ${VERSION}). What changed: https://github.com/KevalParikh22/conductor-ai/blob/main/CHANGELOG.md`);
+  try { latest = await registryLatest(); } catch (e) { console.log(`sanchalak ${VERSION} (could not reach npm to check: ${e.message})`); return 0; }
+  if (!newer(latest, VERSION)) { console.log(`sanchalak ${VERSION} is the latest version.`); return 0; }
+  const command = 'npm install -g sanchalak@latest';
+  console.log(`sanchalak ${latest} is out (you have ${VERSION}). What changed: https://github.com/KevalParikh22/conductor-ai/blob/main/CHANGELOG.md`);
   if (!o.yes && !(interactive() && await confirm('Install it now?', false))) { console.log(`Install it with: ${command}`); return 0; }
-  const r = spawnSync('npm', ['install', '-g', 'conductor-ai@latest'], { stdio: 'inherit', shell: process.platform === 'win32' }); // npm is npm.cmd there
+  const r = spawnSync('npm', ['install', '-g', 'sanchalak@latest'], { stdio: 'inherit', shell: process.platform === 'win32' }); // npm is npm.cmd there
   return r.status ?? 1;
 }
 
 // E4: after a command, one line on stderr when a newer version is out (at most one npm check a day; off in CI, pipes,
-// and with NO_UPDATE_NOTIFIER or CONDUCTOR_AI_NO_UPDATE_CHECK). Never for the MCP server, the UI or --json output.
+// and with NO_UPDATE_NOTIFIER or SANCHALAK_NO_UPDATE_CHECK). Never for the MCP server, the UI or --json output.
 let ranCmd = null;
 const NO_NOTICE = new Set(['mcp', 'ui', 'hook', 'help', 'update']);
 main().then(async (code) => {
@@ -979,4 +979,4 @@ main().then(async (code) => {
   if (!ranCmd || NO_NOTICE.has(ranCmd)) return;
   const line = updateNotice(await checkForUpdate().catch(() => null));
   if (line) process.stderr.write(useColor() ? `\x1b[2m${line}\x1b[0m\n` : `${line}\n`);
-}).catch((e) => { console.error(`conductor-ai: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });
+}).catch((e) => { console.error(`sanchalak: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });

@@ -7,7 +7,7 @@ import { GLOBAL_DIR, readJSON, writeJSON, deepMerge, deepDiff, loadEnvFile, whic
 
 export const GLOBAL_CONFIG = path.join(GLOBAL_DIR, 'config.json');
 export const GLOBAL_SECRETS = path.join(GLOBAL_DIR, 'secrets.env');
-export const PROJECT_DIRNAME = '.conductor-ai';
+export const PROJECT_DIRNAME = '.sanchalak';
 
 // shortcut: one-time move of the pre-rename project folder .conductor; drop this once nobody has the old name
 function migrateProjectDir(root) {
@@ -20,7 +20,7 @@ export function findProjectRoot(cwd = process.cwd()) {
   try {
     return migrateProjectDir(path.resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim())); // C:/x → C:\\x on Windows
   } catch {
-    // not a git repo: walk up looking for .conductor-ai/
+    // not a git repo: walk up looking for .sanchalak/
     let dir = path.resolve(cwd);
     while (true) {
       if (fs.existsSync(path.join(dir, PROJECT_DIRNAME, 'config.json')) || fs.existsSync(path.join(dir, '.conductor', 'config.json'))) return migrateProjectDir(dir);
@@ -56,7 +56,7 @@ export function writeSecrets(updates) {
 
 export function projectConfigPath(root) { return path.join(root, PROJECT_DIRNAME, 'config.json'); }
 
-/** Load secrets: global secrets.env, then project .conductor-ai/.env. Real env vars always win. */
+/** Load secrets: global secrets.env, then project .sanchalak/.env. Real env vars always win. */
 export function loadSecrets(root) {
   loadEnvFile(GLOBAL_SECRETS);
   if (root) loadEnvFile(path.join(root, PROJECT_DIRNAME, '.env'));
@@ -101,7 +101,7 @@ function dropRetired(cfg) {
     notices.push(`${name}: ${RETIRED[p.preset]}. It was left out of your chains; remove it from your config to hide this message`);
   }
   if (RETIRED_CONTROLLERS[cfg.controller]) {
-    notices.push(`controller "${cfg.controller}" was removed; using "${RETIRED_CONTROLLERS[cfg.controller]}". Run: conductor-ai init --controller ${RETIRED_CONTROLLERS[cfg.controller]}`);
+    notices.push(`controller "${cfg.controller}" was removed; using "${RETIRED_CONTROLLERS[cfg.controller]}". Run: sanchalak init --controller ${RETIRED_CONTROLLERS[cfg.controller]}`);
     cfg.controller = RETIRED_CONTROLLERS[cfg.controller];
   }
   return notices;
@@ -161,7 +161,7 @@ export function validateConfig(cfg) {
     if (p.type === 'cli' && !CLI_PRESETS[p.preset] && !(p.bin && p.write)) errors.push(`provider ${name}: unknown preset "${p.preset}" (or give bin + write/read args)`);
     if (p.type !== 'cli' && p.type !== 'manual' && !p.baseUrl) errors.push(`provider ${name}: baseUrl is required`);
     // never echo the value: it is often the key itself, pasted into the wrong field
-    if (p.apiKeyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(p.apiKeyEnv))) errors.push(`provider ${name}: "API key env var" takes the name of a variable (like KILO_API_KEY), not the key itself. Paste the key on the API keys page, or run: conductor-ai keys set <NAME>`);
+    if (p.apiKeyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(p.apiKeyEnv))) errors.push(`provider ${name}: "API key env var" takes the name of a variable (like KILO_API_KEY), not the key itself. Paste the key on the API keys page, or run: sanchalak keys set <NAME>`);
     if (p.fallbackModels !== undefined && !(Array.isArray(p.fallbackModels) && p.fallbackModels.every((m) => typeof m === 'string'))) errors.push(`provider ${name}: fallbackModels must be a list of model names`);
     for (const k of ['timeoutMin', 'idleTimeoutMin']) if (p[k] !== undefined && !(Number(p[k]) > 0 || (k === 'idleTimeoutMin' && Number(p[k]) === 0))) errors.push(`provider ${name}: ${k} must be a number of minutes`);
   }

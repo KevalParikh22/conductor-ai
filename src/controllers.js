@@ -1,13 +1,13 @@
 // Q8: give each controller only what it really reads, in its own format, from one source.
-//   rules     .conductor-ai/rules/<name>.md (description, optional paths) →
+//   rules     .sanchalak/rules/<name>.md (description, optional paths) →
 //               Claude Code  .claude/rules/conductor-<name>.md   (paths: [...])
 //               Antigravity  .agents/rules/conductor-<name>.md   (trigger: glob + globs, or always_on; agy silently
-//                            drops a rule whose frontmatter is wrong, so conductor-ai writes it for you)
+//                            drops a rule whose frontmatter is wrong, so sanchalak writes it for you)
 //               Codex/OpenCode  a block in AGENTS.md (they have no path-scoped rule files)
 //             Workers get the rules matching their files in the prompt.
-//   reviewer  a conductor-reviewer subagent that reviews a worker's diff in a fresh context, so the controller
+//   reviewer  a sanchalak-reviewer subagent that reviews a worker's diff in a fresh context, so the controller
 //             doesn't spend its own context on it.
-// Only files conductor-ai made (named conductor-*) are ever replaced or removed.
+// Only files sanchalak made (named conductor-*) are ever replaced or removed.
 import fs from 'node:fs';
 import { legacyMarkers } from './util.js';
 import os from 'node:os';
@@ -18,7 +18,7 @@ import { globToRegex } from './routing.js';
 
 export const rulesDir = (root) => path.join(root, PROJECT_DIRNAME, 'rules');
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const RULES_START = '<!-- conductor-ai:project-rules:start -->', RULES_END = '<!-- conductor-ai:project-rules:end -->';
+const RULES_START = '<!-- sanchalak:project-rules:start -->', RULES_END = '<!-- sanchalak:project-rules:end -->';
 
 /** Frontmatter (flat key: value, or a YAML/JSON-style list for paths) and body. */
 function parseFront(text) {
@@ -59,13 +59,13 @@ export function rulesPrompt(root, files) {
   return `\n## Project rules for these files\n${hits.map((r) => `### ${r.name}${r.paths.length ? ` (applies to ${r.paths.join(', ')})` : ''}\n${r.body}`).join('\n\n')}\n`;
 }
 
-const REVIEWER_BODY = `You review work that a conductor-ai worker did, in a fresh context, so the controller doesn't spend its own context on it. You never edit files and never commit.
+const REVIEWER_BODY = `You review work that a sanchalak worker did, in a fresh context, so the controller doesn't spend its own context on it. You never edit files and never commit.
 
 1. Read the task the worker had (docs/plan/<plan>.md, the task id you were given) and its acceptance criteria.
-2. Get the change: \`conductor-ai diff\` for the working tree, or \`conductor-ai diff conductor-ai/<id>\` for a worktree task.
+2. Get the change: \`sanchalak diff\` for the working tree, or \`sanchalak diff sanchalak/<id>\` for a worktree task.
 3. Check, against the task: does it do what the acceptance criteria say; bugs and edge cases; missing error handling; security; changes outside the task's files; tests that really prove the behaviour.
 4. Report only real problems, each with \`path:line\`, a concrete failure scenario and a one-line fix. End with \`VERDICT: APPROVE\` or \`VERDICT: CHANGES_REQUESTED\`.`;
-const REVIEWER_DESC = "Reviews a conductor-ai worker's diff against its plan task in a fresh context and returns findings with path:line and a verdict. Use after a conductor-ai run, before committing.";
+const REVIEWER_DESC = "Reviews a sanchalak worker's diff against its plan task in a fresh context and returns findings with path:line and a verdict. Use after a sanchalak run, before committing.";
 
 function writeIfChanged(file, text, log, label) {
   let cur = null; try { cur = fs.readFileSync(file, 'utf8'); } catch { /* new */ }
@@ -99,11 +99,11 @@ export const RULE_FORMATS = {
   agy: (r) => `---\ntrigger: ${r.paths.length ? 'glob' : 'always_on'}\ndescription: ${r.description || r.name}\n${r.paths.length ? `globs: ${r.paths.join(', ')}\n` : ''}---\n\n${r.body}\n`,
 };
 // OpenCode 2: ordered permissions, last match wins, so the catch-all deny comes first
-const OC_PERMS = [['edit', '*', 'deny'], ['shell', '*', 'deny'], ['shell', 'conductor-ai diff*', 'allow'], ['shell', 'git diff*', 'allow'], ['shell', 'git log*', 'allow'], ['shell', 'git show*', 'allow']];
+const OC_PERMS = [['edit', '*', 'deny'], ['shell', '*', 'deny'], ['shell', 'sanchalak diff*', 'allow'], ['shell', 'git diff*', 'allow'], ['shell', 'git log*', 'allow'], ['shell', 'git show*', 'allow']];
 export const REVIEWER_FORMATS = {
-  claude: () => `---\nname: conductor-reviewer\ndescription: ${JSON.stringify(REVIEWER_DESC)}\ntools: Read, Grep, Glob, Bash\nmodel: inherit\n---\n\n${REVIEWER_BODY}\n`,
-  agy: () => `---\nname: conductor-reviewer\ndescription: ${REVIEWER_DESC}\nmodel: inherit\n---\n\n${REVIEWER_BODY}\n`,
-  'codex-toml': () => `name = "conductor-reviewer"\ndescription = ${JSON.stringify(REVIEWER_DESC)}\ndeveloper_instructions = \'\'\'\n${REVIEWER_BODY}\n\'\'\'\n`,
+  claude: () => `---\nname: sanchalak-reviewer\ndescription: ${JSON.stringify(REVIEWER_DESC)}\ntools: Read, Grep, Glob, Bash\nmodel: inherit\n---\n\n${REVIEWER_BODY}\n`,
+  agy: () => `---\nname: sanchalak-reviewer\ndescription: ${REVIEWER_DESC}\nmodel: inherit\n---\n\n${REVIEWER_BODY}\n`,
+  'codex-toml': () => `name = "sanchalak-reviewer"\ndescription = ${JSON.stringify(REVIEWER_DESC)}\ndeveloper_instructions = \'\'\'\n${REVIEWER_BODY}\n\'\'\'\n`,
   opencode: () => `---\ndescription: ${JSON.stringify(REVIEWER_DESC)}\nmode: subagent\npermissions:\n${OC_PERMS.map(([a, r, e]) => `  - action: ${a}\n    resource: ${JSON.stringify(r)}\n    effect: ${e}`).join('\n')}\n---\n\n${REVIEWER_BODY}\n`,
 };
 export const MCP_FORMATS = ['mcpServers', 'opencode'];
@@ -194,7 +194,7 @@ export function checkControllerFiles(root, controller) {
   }
   const agents = read('AGENTS.md');
   const cap = me.limits?.agentsMdBytes;
-  if (agents !== null && cap && Buffer.byteLength(agents) > cap) add('warn', 'AGENTS.md', `${Buffer.byteLength(agents)} bytes: ${me.label} reads at most ${cap.toLocaleString('en-US')} bytes of it`, 'move topics into .conductor-ai/rules or skills');
+  if (agents !== null && cap && Buffer.byteLength(agents) > cap) add('warn', 'AGENTS.md', `${Buffer.byteLength(agents)} bytes: ${me.label} reads at most ${cap.toLocaleString('en-US')} bytes of it`, 'move topics into .sanchalak/rules or skills');
   for (const rel of [...new Set([...all.map((c) => c.mcp?.file).filter(Boolean), '.vscode/mcp.json'])]) {
     const text = read(rel);
     if (text === null) continue;
@@ -215,21 +215,21 @@ export function checkControllerFiles(root, controller) {
 export function controllersMarkdown() {
   const c = (v) => (v ? `\`${v}\`` : '—');
   const L = ['# Controllers', '', 'Generated from `CONTROLLERS` in `src/presets.js` by `node scripts/gen-controller-docs.mjs`; a test keeps it in step.', '',
-    'The controller is the tool you talk to (it plans and reviews); conductor-ai writes its files in the format each one reads.', '',
+    'The controller is the tool you talk to (it plans and reviews); sanchalak writes its files in the format each one reads.', '',
     '| Controller | Instructions | Commands | Skills | Rules | Reviewer subagent | MCP | Push guard |', '|---|---|---|---|---|---|---|---|'];
   for (const [n, d] of Object.entries(CONTROLLERS)) {
     L.push(`| **${d.label}** (\`${n}\`) | ${c(d.file)}${d.import ? ` imports ${c(d.import)}` : ''} | ${d.commands ? `${d.commands.as} in ${c(d.commands.dir)}` : '—'} | ${c(d.skills)} | ${d.rules?.dir ? `${c(d.rules.dir)} (${d.rules.format})` : d.rules?.block ? `a block in ${c(d.rules.block)}` : '—'} | ${d.reviewer ? `${c(d.reviewer.file)}` : '—'} | ${d.mcp?.file ? c(d.mcp.file) : d.mcp?.register ? `register once with \`${d.mcp.register} mcp add …\`` : '—'} | ${d.hooks ? c(d.hooks.file) : 'not yet'} |`);
   }
   L.push('', '## Adding a controller', '',
     'Most coding agents read the same files as one of these (AGENTS.md, `.agents/skills`, an `mcpServers` JSON file). Then a new controller is a data entry, no code:', '',
-    '```bash', 'conductor-ai controller add copilot --like codex-cli --label "Copilot CLI"', 'conductor-ai controller check', 'conductor-ai init --controller copilot', '```', '',
-    'It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `conductor-ai doctor` reports an entry that names a format conductor-ai cannot write.', '',
-    '**Formats conductor-ai can write:**', '',
+    '```bash', 'sanchalak controller add copilot --like codex-cli --label "Copilot CLI"', 'sanchalak controller check', 'sanchalak init --controller copilot', '```', '',
+    'It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `sanchalak doctor` reports an entry that names a format sanchalak cannot write.', '',
+    '**Formats sanchalak can write:**', '',
     `- rules: ${Object.keys(RULE_FORMATS).map((x) => `\`${x}\``).join(', ')}, or \`{ "block": "AGENTS.md" }\``,
     `- reviewer: ${Object.keys(REVIEWER_FORMATS).map((x) => `\`${x}\``).join(', ')}`,
     `- mcp: ${MCP_FORMATS.map((x) => `\`${x}\``).join(', ')}, or a \`register\` note for tools that keep MCP servers in their own config`,
     `- hooks (the push guard): ${HOOK_FORMATS.map((x) => `\`${x}\``).join(', ')}`,
     `- commands: as ${COMMAND_KINDS.map((x) => `\`${x}\``).join(' or ')}`, '',
-    'A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before conductor-ai claims it works: hook and permission formats are where tools differ most.', '');
+    'A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before sanchalak claims it works: hook and permission formats are where tools differ most.', '');
   return L.join('\n');
 }
