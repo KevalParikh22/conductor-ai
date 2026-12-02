@@ -22,6 +22,7 @@ import { readRules } from './controllers.js';
 import { recordVerify } from './guard.js';
 import { ROLES } from './presets.js';
 import { VERSION } from './version.js';
+import { CLI, LEGACY_TOOL_PREFIX, LEGACY_URI_SCHEMES } from './brand.js';
 
 const SUPPORTED = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
@@ -157,6 +158,7 @@ const fail = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, me
 const text = (t, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
 
 async function callTool(name, args, startRoot) {
+  if (typeof name === 'string' && name.startsWith(LEGACY_TOOL_PREFIX)) name = `${CLI}_${name.slice(LEGACY_TOOL_PREFIX.length)}`;
   const root = args.project ? findProjectRoot(path.resolve(args.project)) : startRoot;
   const cfg = loadConfig(root);
   if (name === 'sanchalak_retry') {
@@ -275,7 +277,8 @@ async function callTool(name, args, startRoot) {
 }
 
 // ---------------- resources: run reports ----------------
-const RUN_URI = /^sanchalak:\/\/runs\/(latest|[\w.-]+)$/;
+const URI_SCHEMES = [CLI, ...LEGACY_URI_SCHEMES].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const RUN_URI = new RegExp(`^(?:${URI_SCHEMES}):\\/\\/runs\\/(latest|[\\w.-]+)$`);
 
 /** The recent runs as MCP resources (newest first), plus sanchalak://runs/latest. */
 export function listRunResources(root, { limit = 20 } = {}) {

@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { DEFAULT_CONFIG } from './presets.js';
 import { GLOBAL_CONFIG, GLOBAL_SECRETS, PROJECT_DIRNAME, projectConfigPath } from './config.js';
+import { CLI, LEGACY_CLI, LEGACY_MCP_KEYS } from './brand.js';
 import { readJSON, writeJSON, legacyMarkers } from './util.js';
 import { detectVerify } from './verify.js';
 import { syncSkills } from './skills.js';
@@ -84,14 +85,17 @@ function parseCommand(md) {
 }
 
 
+const MCP_KEYS = [CLI, ...LEGACY_MCP_KEYS];
+const CODEX_MCP_RE = new RegExp(`^\\s*\\[mcp_servers\\.(?:${MCP_KEYS.map((k) => `${k}|"${k}"|'${k}'`).join('|')})\\]`, 'm');
+
 /** Is sanchalak registered in Codex's own config (~/.codex/config.toml)? */
 export function codexHasConductor(file = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml')) {
-  try { return /^\s*\[mcp_servers\.(sanchalak|"sanchalak"|conductor|"conductor")\]/m.test(fs.readFileSync(file, 'utf8')); } catch { return false; }
+  try { return CODEX_MCP_RE.test(fs.readFileSync(file, 'utf8')); } catch { return false; }
 }
 
 /** Is sanchalak registered as an MCP server in agy's own config (~/.gemini/config/mcp_config.json)? */
 export function agyHasConductor(file = path.join(os.homedir(), '.gemini', 'config', 'mcp_config.json')) {
-  try { const m = JSON.parse(fs.readFileSync(file, 'utf8'))?.mcpServers; return !!(m?.['sanchalak'] || m?.sanchalak); } catch { return false; }
+  try { const m = JSON.parse(fs.readFileSync(file, 'utf8'))?.mcpServers; return !!(m && MCP_KEYS.some((k) => m[k])); } catch { return false; }
 }
 
 export function initProject(root, { controller = 'claude-code', mcp = true, vscode, share = false, verify: verifyCmd } = {}) {
@@ -145,14 +149,23 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // 4. MCP registration (optional second interface next to the CLI)
   if (mcp) {
-    const server = { command: 'sanchalak', args: ['mcp'] };
-    const KEY = 'sanchalak';
-    // earlier inits registered the server as `conductor` (command `conductor` or `sanchalak`): move it, keep one you changed yourself
-    const old = (e) => e && ['conductor', 'sanchalak'].includes(e.command) && JSON.stringify(e.args) === '["mcp"]';
-    const put = (o, entry) => { if (old(o.conductor)) delete o.conductor; o[KEY] ||= entry; };
+    const server = { command: CLI, args: ['mcp'] };
+    const cmds = [CLI, ...LEGACY_CLI];
+    // earlier inits registered the server under a legacy key: replace untouched defaults, keep one you changed yourself
+    const old = (e) => e && typeof e === 'object' && cmds.includes(e.command) && JSON.stringify(e.args) === '["mcp"]';
+    const oldOc = (e) => Array.isArray(e?.command) && e.command.length === 2 && cmds.includes(e.command[0]) && e.command[1] === 'mcp';
+    const put = (o, entry) => {
+      for (const k of LEGACY_MCP_KEYS) if (old(o[k])) delete o[k];
+      o[CLI] ||= entry;
+    };
     const m = def.mcp || {};
     if (m.format === 'mcpServers') mergeJsonFile(root, m.file, (d) => { d.mcpServers ||= {}; put(d.mcpServers, server); }, log);
-    if (m.format === 'opencode') mergeJsonFile(root, m.file, (d) => { d.$schema ||= 'https://opencode.ai/config.json'; d.mcp ||= {}; if (['conductor mcp', 'sanchalak mcp'].includes(d.mcp.conductor?.command?.join?.(' '))) delete d.mcp.conductor; d.mcp[KEY] ||= { type: 'local', command: ['sanchalak', 'mcp'], enabled: true }; }, log);
+    if (m.format === 'opencode') mergeJsonFile(root, m.file, (d) => {
+      d.$schema ||= 'https://opencode.ai/config.json';
+      d.mcp ||= {};
+      for (const k of LEGACY_MCP_KEYS) if (oldOc(d.mcp[k])) delete d.mcp[k];
+      d.mcp[CLI] ||= { type: 'local', command: [CLI, 'mcp'], enabled: true };
+    }, log);
     // agy CLI reads MCP servers only from its own config (agy mcp add), not from the project: say how, don't edit it for the user
     if (m.register === 'agy' && !agyHasConductor()) notes.push('Antigravity: agy loads MCP servers from its own config, not from this project. Register sanchalak once (for all projects):\n    agy mcp add sanchalak sanchalak mcp\n  Then check with: agy mcp list');
     // Codex reads MCP servers only from ~/.codex/config.toml: say how, don't edit it for the user
