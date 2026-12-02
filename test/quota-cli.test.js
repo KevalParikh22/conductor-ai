@@ -44,7 +44,8 @@ test('conductor-ai free lists free providers with limits, bonus, data use and th
   assert.match(r.stdout, /e\.g\. 30 requests a minute/, 'a sentence is not cut at "e.g."');
   const rows = JSON.parse(cli('free', '--json').stdout);
   assert.ok(rows.findIndex((x) => x.enabled) < rows.findIndex((x) => !x.added), 'enabled routes first');
-  assert.equal(rows.at(-1).category, 'local', 'local servers last');
+  const catalogRows = rows.filter((x) => x.category !== 'directory');
+  assert.equal(catalogRows.at(-1).category, 'local', 'local servers last among catalog providers; hand-checked directory entries follow them');
 });
 
 test('status carries each provider\'s tightest limit, or null without limits', () => {
