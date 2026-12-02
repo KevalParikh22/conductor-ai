@@ -24,6 +24,8 @@ export const ACTIONS = [
   { id: 'skills', title: 'Skill library: list, turn on/off, edit', cli: 'conductor-ai skills', mcp: 'conductor_ai_skills', ui: 'GET /api/skills' },
   // ---- setup and health
   { id: 'status', title: 'Providers, chains, controller and repo state', cli: 'conductor-ai status', mcp: 'conductor_ai_status', ui: 'GET /api/state', skill: '/conduct-status' },
+  { id: 'quota', title: 'See how much of each free limit you have used, when it resets, and a forecast', cli: 'conductor-ai quota', mcp: { na: 'conductor_ai_status gives each provider\'s tightest limit' }, ui: { na: 'the Quota page comes with the redesigned UI (phase 2)' } },
+  { id: 'free', title: 'List every free provider: limits, sign-up bonus, data use, how to add it', cli: 'conductor-ai free', mcp: { na: 'a list for people choosing providers, not for a controller' }, ui: { na: 'the Free page comes with the redesigned UI (phase 2)' } },
   { id: 'update', title: 'See whether a newer conductor-ai is out, and install it', cli: 'conductor-ai update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'conductor-ai doctor [--live]', mcp: 'conductor_ai_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'conductor-ai guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },

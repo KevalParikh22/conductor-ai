@@ -128,6 +128,8 @@ Notes:
 
 **Check:** `conductor-ai doctor --live` sends one tiny prompt to each enabled provider.
 
+**Free providers and quota:** `conductor-ai free` lists every free provider with its limits, sign-up bonus, whether it may use your prompts for training, and the command to add it. `conductor-ai quota` shows how much of each enabled provider's free limits you have used, when each resets and, at your recent pace, when it runs out. A provider's own "remaining" count (from its rate-limit headers) wins over conductor-ai's count. When a route is out, routing skips it before it fails (never the last one in the chain). Set `"limits"` on a provider in the config to use your account's real limits instead of the defaults.
+
 **Updates:** when a newer version is on npm, conductor-ai prints one line after a command (it asks npm at most once a day, never in CI or when output isn't a terminal). `conductor-ai update` checks and installs it. Turn the notice off with `CONDUCTOR_AI_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1`.
 - ✓ ready.
 - ○ optional (add a key to use it).

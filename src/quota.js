@@ -65,3 +65,84 @@ export function headroom(cfg, name, { tokens = 0, now, usage } = {}) {
   }
   return null;
 }
+
+// ---- views: conductor-ai quota, conductor-ai free, and the quota field in status (Q4)
+
+const UNIT = { requests: 'requests', tokens: 'tokens' };
+const human = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : String(n));
+/** "34m", "5h", "2 days": how long until a reset or until a limit runs out. */
+export function inWords(ms) {
+  if (!(ms > 0)) return 'now';
+  const m = Math.ceil(ms / 60000);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h}h` : `${Math.round(h / 24)} days`;
+}
+const perText = (per) => (per === 'month' ? 'month (about 30 days)' : per);
+const TRAINS = { true: 'uses prompts for training', may: 'may use prompts for training', false: 'says it does not train on prompts' };
+export const trainsText = (t) => (t === undefined ? 'data use: unknown' : TRAINS[String(t)]);
+
+/** The limit closest to running out, for status: { per, unit, left, limit, resetsInMs }, or null. */
+export function tightest(q) {
+  let best = null;
+  for (const l of q?.limits || []) {
+    for (const unit of ['requests', 'tokens']) {
+      if (!l[unit]) continue;
+      const left = unit === 'requests' ? (l.reported?.requestsLeft ?? l.requests.left) : (l.reported?.tokensLeft ?? l.tokens.left);
+      const share = left / l[unit].limit;
+      if (!best || share < best.share) best = { share, per: l.per, unit, left, limit: l[unit].limit, resetsInMs: l.resetsInMs };
+    }
+  }
+  if (!best) return null;
+  const { share, ...out } = best;
+  return out;
+}
+
+/** Text for `conductor-ai quota`. */
+export function formatQuota(q) {
+  const names = Object.keys(q);
+  if (!names.length) return 'No enabled provider has known free limits yet. See the free ones you can add: conductor-ai free';
+  const L = [];
+  for (const name of names) {
+    const s = q[name];
+    L.push(`${name}   ${trainsText(s.trains)}${s.bonus ? ` · bonus: ${s.bonus}` : ''}`);
+    for (const l of s.limits) {
+      for (const unit of ['requests', 'tokens']) {
+        if (!l[unit]) continue;
+        const left = unit === 'requests' ? (l.reported?.requestsLeft ?? l[unit].left) : (l.reported?.tokensLeft ?? l[unit].left);
+        L.push(`  per ${perText(l.per).padEnd(22)} ${`${human(l[unit].used)} / ${human(l[unit].limit)} ${UNIT[unit]}`.padEnd(24)} ${human(left)} left${l.resetsInMs ? `, resets in ${inWords(l.resetsInMs)}` : ''}${l.reported ? ' (reported by the provider)' : ''}${l.scope === 'model' ? ' · per model' : ''}${l.when ? ` · ${l.when}` : ''}`);
+      }
+    }
+    if (s.forecast) L.push(`  at your pace (last 7 days) this runs out in about ${inWords(s.forecast.runsOutInMs)}`);
+  }
+  L.push('', 'Counts are what conductor-ai sent from this machine; a provider\'s own count wins when it reports one. Your limits: "limits" on a provider in the config.');
+  return L.join('\n');
+}
+
+/** Every free route you could use: { id, name, label, category, added, enabled, key, limits, free, bonus, trains, add }. */
+export function freeProviders(cfg, catalogRows) {
+  const rows = catalogRows.filter((c) => c.category === 'free' || c.category === 'local' || c.free || CATALOG[c.id]?.bonus).map((c) => {
+    const e = CATALOG[c.id];
+    return { id: c.id, name: c.name, label: c.label, category: c.category, added: c.added, enabled: c.enabled,
+      key: !c.apiKeyEnv || c.apiKeyOptional ? 'not needed' : c.keySet ? 'set' : 'needed',
+      limits: e.limits || [], free: c.free || '', bonus: e.bonus || null, trains: e.trains, add: c.added ? null : `conductor-ai add ${c.id}` };
+  });
+  const rank = (r) => (r.category === 'local' ? 3 : r.enabled ? 0 : r.added ? 1 : 2);
+  return rows.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+}
+
+const limitShort = (l) => `${l.requests ? `${human(l.requests)} requests` : `${human(l.tokens)} tokens`} ${l.per === '5h' ? 'per 5 hours' : l.per === 'hour' ? 'an hour' : `a ${l.per}`}${l.when ? ` (${l.when})` : ''}`;
+/** Text for `conductor-ai free`. */
+export function formatFree(rows) {
+  const L = [];
+  for (const r of rows) {
+    const state = r.enabled ? '✓ on ' : r.added ? '· off' : '     ';
+    // the first sentence, but not cut at an abbreviation such as "e.g."
+    const what = r.limits.length ? r.limits.map(limitShort).join(', ') : (r.free.split(/(?<=\w{3}\.)\s/)[0] || '');
+    L.push(`  ${state} ${(r.added ? r.name : r.id).padEnd(16)} key ${r.key.padEnd(10)} ${what}`);
+    const extra = [r.bonus && `bonus: ${r.bonus}`, r.trains !== undefined && trainsText(r.trains), r.add].filter(Boolean);
+    if (extra.length) L.push(`         ${''.padEnd(16)} ${extra.join(' · ')}`);
+  }
+  L.push('', 'Limits and bonuses come from each provider\'s own pages (checked dates in docs/providers/). Your use against them: conductor-ai quota');
+  return L.join('\n');
+}
