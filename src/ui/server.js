@@ -27,7 +27,7 @@ import { clearCooldowns, getCooldowns, chooseChain } from '../core.js';
 import { deepMerge, isPlainObject, which, loadEnvFile } from '../util.js';
 import { VERSION } from '../version.js';
 import * as git from '../git.js';
-import { ACCOUNT_KINDS, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
+import { ACCOUNT_KINDS, accountsEnabled, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
 import { UsageError } from '../core.js';
 
 /** Minimal override: only what differs from `base`. */
@@ -62,7 +62,7 @@ function stateFor(root) {
     notices: cfg.notices || [], // kept out of `effective`: that object is sent back on save
     bases: { global: DEFAULT_CONFIG, project: deepMerge(DEFAULT_CONFIG, globalScope) },
     builtinProviders: Object.keys(DEFAULT_CONFIG.providers),
-    accountKinds: Object.keys(ACCOUNT_KINDS),
+    accountKinds: accountsEnabled() ? Object.keys(ACCOUNT_KINDS) : [],
     status: statusData(cfg), secrets: secretsState(cfg), cooldowns: getCooldowns(), errors: validateConfig(cfg),
     controllerPreset: cfg.providers[controllerWorker(cfg.controller)]?.preset || null, // the controller's own CLI: never suggested as a worker
     presets: Object.fromEntries(Object.entries(CLI_PRESETS).map(([k, v]) => [k, { label: v.label, bin: v.bin, install: v.install, login: v.login, docs: v.docs, permissions: v.permissions || null, takesModel: !!v.modelArgs?.length, installed: !!which(v.bin), beta: !!v.beta }])),
@@ -137,6 +137,7 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
     }
     try {
       loadSecrets(root);
+      if (url.pathname.startsWith('/api/accounts') && !accountsEnabled()) return send(404, { error: 'not available' });
       const route = `${req.method} ${url.pathname}`;
       switch (route) {
         case 'GET /api/state': return send(200, stateFor(root));

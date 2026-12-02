@@ -24,10 +24,11 @@ export const ACTIONS = [
   { id: 'skills', title: 'Skill library: list, turn on/off, edit', cli: 'conductor-ai skills', mcp: 'conductor_ai_skills', ui: 'GET /api/skills' },
   // ---- setup and health
   { id: 'status', title: 'Providers, chains, controller and repo state', cli: 'conductor-ai status', mcp: 'conductor_ai_status', ui: 'GET /api/state', skill: '/conduct-status' },
+  { id: 'update', title: 'See whether a newer conductor-ai is out, and install it', cli: 'conductor-ai update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'conductor-ai doctor [--live]', mcp: 'conductor_ai_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'conductor-ai guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },
   { id: 'providers', title: 'Add a provider from the catalog', cli: 'conductor-ai add <id> · conductor-ai providers', mcp: { na: 'needs an API key: never through a model' }, ui: 'POST /api/providers/add' },
-  { id: 'accounts', title: 'Several signed-in accounts for one CLI (Codex, Claude Code): add, sign in, check, order', cli: 'conductor-ai accounts [add|login|check|rename|rm|order|on|off]', mcp: { na: 'accounts are your own logins: conductor_ai_status shows them, only you change them' }, ui: 'GET /api/accounts' },
+  { id: 'accounts', internal: true, title: 'Several signed-in accounts for one CLI (Codex, Claude Code): add, sign in, check, order', cli: 'conductor-ai accounts [add|login|check|rename|rm|order|on|off]', mcp: { na: 'accounts are your own logins: conductor_ai_status shows them, only you change them' }, ui: 'GET /api/accounts' },
   { id: 'keys', title: 'Set or remove API keys', cli: 'conductor-ai keys', mcp: { na: 'secrets never pass through a model' }, ui: 'PUT /api/secrets' },
   { id: 'models', title: "A provider's current models", cli: 'conductor-ai models <provider>', mcp: { na: 'part of setup, not of a task' }, ui: 'POST /api/provider-models' },
   { id: 'local', title: 'Find local model servers', cli: 'conductor-ai local', mcp: { na: 'part of setup, not of a task' }, ui: 'GET /api/local' },
@@ -46,13 +47,13 @@ export const CLI_INTERNAL = ['ui', 'mcp', 'help', 'hook', 'worktrees', 'evals', 
 
 export const na = (v) => (v && typeof v === 'object' ? v.na : null);
 
-/** The table for docs/SURFACES.md. */
+/** The table for docs/SURFACES.md. Internal actions (the experimental account pool) are left out. */
 export function surfacesMarkdown() {
   const cell = (v) => (na(v) ? `— *${na(v)}*` : v ? `\`${v}\`` : '').replace(/\|/g, '\\|'); // a | would end the table cell
   const L = ['# Features in every surface', '', 'Generated from `src/surfaces.js` by `node scripts/gen-surfaces.mjs`; a test keeps it in step with the code.',
     'A dash means the action is left out of that surface on purpose, with the reason.', '',
     '| Action | CLI | MCP (controller) | UI (route) |', '|---|---|---|---|'];
-  for (const a of ACTIONS) L.push(`| ${a.title} | ${cell(a.cli)} | ${cell(a.mcp)} | ${cell(a.ui)} |`);
+  for (const a of ACTIONS.filter((x) => !x.internal)) L.push(`| ${a.title} | ${cell(a.cli)} | ${cell(a.mcp)} | ${cell(a.ui)} |`);
   L.push('', 'Controller skills and commands (`/conduct-…`) call the MCP tools or the CLI; see `templates/commands/`.', '');
   return L.join('\n');
 }

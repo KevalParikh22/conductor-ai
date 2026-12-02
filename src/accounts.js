@@ -80,8 +80,11 @@ function writeAccounts(provider, accounts) {
 }
 function mustExist(entries, label) { if (!entries.some((a) => a.label === label)) throw new UsageError(`no account "${label}"`); }
 
+export const accountsEnabled = (env = process.env) => String(env.CONDUCTOR_AI_EXPERIMENTAL || '').split(',').map((s) => s.trim()).includes('accounts');
+
 /** Accounts of a provider in rotation order; [] when it has none (then it runs exactly as before). */
 export function listAccounts(cfg, provider) {
+  if (!accountsEnabled()) return [];
   return (cfg.providers?.[provider]?.accounts || []).filter((a) => validLabel(a?.label))
     .map((a) => ({ label: a.label, enabled: a.enabled !== false, dir: accountDir(provider, a.label), key: accountKey(provider, a.label) }));
 }
@@ -214,6 +217,7 @@ export async function loginAccount(cfg, provider, label, { device = false } = {}
 
 /** Each account's state, from config, cooldowns and the last check (no process is started). */
 export function accountStatus(cfg, provider) {
+  if (!accountsEnabled()) return [];
   const cooldowns = getCooldowns(), saved = readState().accounts || {};
   return listAccounts(cfg, provider).map((a) => {
     const base = { label: a.label, enabled: a.enabled, key: a.key };
@@ -226,5 +230,6 @@ export function accountStatus(cfg, provider) {
 
 /** Providers that have accounts, for status pages. */
 export function providersWithAccounts(cfg) {
+  if (!accountsEnabled()) return [];
   return Object.keys(cfg.providers || {}).filter((n) => listAccounts(cfg, n).length);
 }

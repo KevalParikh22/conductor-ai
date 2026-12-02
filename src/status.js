@@ -5,7 +5,7 @@ import * as git from './git.js';
 import { detectVerify } from './verify.js';
 import { untilText } from './util.js';
 import { allControllers } from './controllers.js';
-import { accountStatus } from './accounts.js';
+import { accountsEnabled, accountStatus } from './accounts.js';
 
 /** Structured status, used by the CLI, the MCP server and the UI. */
 export function statusData(cfg) {
@@ -18,7 +18,7 @@ export function statusData(cfg) {
       optional, // on by default, no key yet: not broken
       cooling: c ? { until: c.until, reason: c.reason } : null, // paused by a rate limit: not broken either
       name, type: p.type, preset: p.preset, model: p.model || '', enabled: !!p.enabled,
-      accounts: accountStatus(cfg, name),
+      accounts: accountsEnabled() ? accountStatus(cfg, name) : [],
       location: providerLocation(p), kind: providerKind(p), ready: r.ready && !c, reason: c ? `cooling down until ${untilText(c.until)} (${c.reason}): conductor-ai cooldown --clear ${name}` : optional ? `optional: add ${p.apiKeyEnv} to use it` : r.reason,
       label: p.type === 'cli' ? (CLI_PRESETS[p.preset]?.label || p.bin) : name, notes: p.notes || '',
     };

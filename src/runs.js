@@ -10,6 +10,7 @@ import { runGates, gatesPass, formatGates } from './rungates.js';
 import { compactDiff } from './diffview.js';
 import { runVerify } from './verify.js';
 import { failureLines } from './gates.js';
+import { isAncestor, branch as currentBranch } from './git.js';
 import { withCommitCheckout, commitExists } from './worktree.js';
 
 export const runsDir = (root) => path.join(root, PROJECT_DIRNAME, 'runs');
@@ -126,12 +127,16 @@ export function runDetail(root, id) {
   if (wt?.commit && wt.branch && wt.base) {
     try { const d = compactDiff(root, { range: `${wt.base}...${wt.branch}`, maxFileLines: 200 }); diff = d.empty ? '' : d.text; } catch { diff = null; }
   }
+  // a batch --merge (or your own merge) already took it: nothing left to merge or remove
+  const merged = !!(wt?.commit && isAncestor(root, wt.commit));
   return {
     id: r.id, role: s.role, task: s.task, plan: s.plan, startedAt: s.startedAt, mode: s.mode || null,
     state: outcome(s), validated: gatesPass(gates), gates,
     winner: s.winner, model: s.model, status: s.status, changed: s.changed || [], warnings: s.warnings || [],
     attempts: (s.attempts || []).map((a) => ({ provider: a.provider, model: a.model, ok: a.ok, reason: a.reason, next: a.next || '', seconds: a.seconds, tokens: a.tokens || null, skipped: !!a.skipped, edits: a.edits || null })),
     fixes: fixLines(s.attempts || [], { won: !!s.winner }),
+    // a batch --merge (or your own merge) already took it: nothing left to merge or remove
+    merged, mergedInto: merged ? currentBranch(root) : null,
     branch: wt?.commit ? wt.branch : null, worktreeId: wt?.id || null, canRecheck: !!(wt?.commit && s.verify?.cmd),
     report: tail(root, s.report, 20_000),
     waiting: s.waiting ? { ...s.waiting, importedAs: s.importedAs || null, promptText: s.importedAs ? null : tail(root, s.waiting.prompt, 400_000) } : null,
