@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isolateHome } from './helpers.js';
 
+process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 const { resolveChain } = await import('../src/core.js');
 const { workerEnv } = await import('../src/providers.js');

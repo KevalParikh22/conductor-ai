@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { isolateHome, tmpdir, fakeBins } from './helpers.js';
 
+process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 const { createUiServer } = await import('../src/ui/server.js');
 const { accountDir, accountKey } = await import('../src/accounts.js');

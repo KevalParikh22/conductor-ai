@@ -4,8 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isolateHome, fakeBins } from './helpers.js';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { isolateHome, fakeBins, makeRepo, tmpdir } from './helpers.js';
 
+process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 fakeBins({
   codex: `if (args[0]==='login' && args[1]==='status') { if (process.env.SLOW) setTimeout(()=>{}, 60000); else process.exit(fs.existsSync(require('path').join(process.env.CODEX_HOME||'/nonexistent','ok'))?0:1); }
@@ -14,11 +17,13 @@ else if (args[0]==='login') { fs.writeFileSync(require('path').join(process.env.
   agy: `if (args[0]==='-p' && args[1]==='/usage') process.exit(fs.existsSync(require('path').join(process.env.HOME||'/nonexistent','ok'))?0:1);`,
 });
 const acc = await import('../src/accounts.js');
-const { validLabel, accountDir, addAccount, listAccounts, accountEnv, envFor, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount, loginAccount, accountStatus } = acc;
+const { accountsEnabled, validLabel, accountDir, addAccount, listAccounts, accountEnv, envFor, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount, loginAccount, accountStatus, providersWithAccounts } = acc;
 const config = await import('../src/config.js');
 const { GLOBAL_DIR } = await import('../src/util.js');
-const { UsageError } = await import('../src/core.js');
+const { UsageError, dispatch } = await import('../src/core.js');
 const { setCooldown, getCooldowns } = await import('../src/cooldowns.js');
+const { statusData } = await import('../src/status.js');
+const { createUiServer } = await import('../src/ui/server.js');
 
 const state = () => JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8'));
 const labels = (p = 'codex-cli') => listAccounts(config.loadConfig(), p).map((a) => a.label);
@@ -176,4 +181,72 @@ test('rename moves the folder, its cooldowns and its saved state; remove deletes
 test('the module never names a credential file', () => {
   const source = fs.readFileSync(new URL('../src/accounts.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /auth\.json|\.credentials\.json|readFileSync/);
+});
+
+test('accounts are off unless CONDUCTOR_AI_EXPERIMENTAL=accounts', async () => {
+  assert.equal(accountsEnabled({}), false);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: '' }), false);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: ',' }), false);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'other,accounts-v2' }), false);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'accounts' }), true);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: 'x,accounts' }), true);
+  assert.equal(accountsEnabled({ CONDUCTOR_AI_EXPERIMENTAL: ' x , accounts , y ' }), true);
+
+  reset();
+  addAccount('codex-cli', 'work2');
+  const prev = process.env.CONDUCTOR_AI_EXPERIMENTAL;
+  delete process.env.CONDUCTOR_AI_EXPERIMENTAL;
+  const CLI = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+  const offEnv = { ...process.env };
+  delete offEnv.CONDUCTOR_AI_EXPERIMENTAL;
+  try {
+    const cfg = config.loadConfig();
+    assert.ok(cfg.providers['codex-cli'].accounts.length > 0);
+    assert.deepEqual(listAccounts(cfg, 'codex-cli'), []);
+    assert.deepEqual(providersWithAccounts(cfg), []);
+    assert.deepEqual(accountStatus(cfg, 'codex-cli'), []);
+    assert.deepEqual(statusData(cfg).providers.find((p) => p.name === 'codex-cli').accounts, []);
+
+    const accCmd = spawnSync(process.execPath, [CLI, 'accounts'], { cwd: home, env: offEnv, encoding: 'utf8' });
+    assert.notEqual(accCmd.status, 0);
+    assert.match(accCmd.stderr, /conductor-ai accounts is not available/);
+    for (const args of [['help'], ['help', 'all']]) {
+      const h = spawnSync(process.execPath, [CLI, ...args], { cwd: home, env: offEnv, encoding: 'utf8' });
+      assert.equal(h.status, 0);
+      assert.equal(h.stdout.includes('accounts [<provider>]'), false);
+    }
+    const helpOn = spawnSync(process.execPath, [CLI, 'help', 'all'], { cwd: home, env: { ...offEnv, CONDUCTOR_AI_EXPERIMENTAL: 'accounts' }, encoding: 'utf8' });
+    assert.equal(helpOn.stdout.includes('accounts [<provider>]'), true);
+
+    const uiDir = tmpdir('conductor-ui-accounts-off-');
+    const ui = createUiServer({ cwd: uiDir, token: 'tok' });
+    const port = await ui.listen(0);
+    const call = async (method, route, body) => {
+      const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-conductor-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      return { status: r.status, json: await r.json() };
+    };
+    try {
+      const st = await call('GET', '/api/state');
+      assert.equal(st.status, 200);
+      assert.deepEqual(st.json.accountKinds, []);
+      assert.deepEqual(await call('GET', '/api/accounts'), { status: 404, json: { error: 'not available' } });
+      assert.deepEqual(await call('POST', '/api/accounts/add', { provider: 'codex-cli', label: 'w3' }), { status: 404, json: { error: 'not available' } });
+    } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
+
+    fakeBins({
+      'codex-noacct': `if (args[0]==='exec') { const out = args[args.indexOf('-o') + 1]; fs.writeFileSync(out, 'plain codex run. RESULT: DONE'); }`,
+    });
+    const { dir } = makeRepo();
+    const runCfg = config.loadConfig(dir);
+    runCfg.providers['codex-cli'] = { ...runCfg.providers['codex-cli'], enabled: true, bin: 'codex-noacct', accounts: [{ label: 'default' }, { label: 'work2' }] };
+    const s = await dispatch(runCfg, { role: 'ask', task: 'what?', chain: ['codex-cli'] });
+    assert.equal(s.winner, 'codex-cli');
+    assert.equal(s.account, undefined);
+    assert.equal(s.attempts.length, 1);
+    assert.equal(s.attempts[0].provider, 'codex-cli');
+    assert.equal(s.attempts[0].account, undefined);
+  } finally {
+    if (prev === undefined) delete process.env.CONDUCTOR_AI_EXPERIMENTAL;
+    else process.env.CONDUCTOR_AI_EXPERIMENTAL = prev;
+  }
 });

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isolateHome, fakeBins } from './helpers.js';
 
+process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 fakeBins({
   codex: `if (args[0]==='login' && args[1]==='status') process.exit(fs.existsSync(require('path').join(process.env.CODEX_HOME||'/nonexistent','ok'))?0:1);`,
