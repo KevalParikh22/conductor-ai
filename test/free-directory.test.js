@@ -49,3 +49,14 @@ test('candidates filters unsafe and down pages, matches catalog domain and sorts
   assert.equal(result.counts.pages, 6);
   assert.deepEqual(result.counts.byType, { official: 3, aggregator: 1, relay: 1, product: 1 });
 });
+
+test('the provider URL comes from the review block even when another JSON-LD block is first', async () => {
+  const { parsePage } = await import('../scripts/free-directory.mjs');
+  const html = `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">not json</script>
+<script type="application/ld+json">{"@type":"Review","itemReviewed":{"url":"https://example.ai"},"reviewRating":{"ratingValue":4}}</script>
+<div><span class="flabel">Type</span><span class="fval">Official (free tier)</span></div><div><span class="flabel">Status</span><span class="fval">Up</span></div>`;
+  const p = parsePage(html, 'https://freeairouter.com/s/example.ai');
+  assert.equal(p.url, 'https://example.ai');
+  assert.equal(p.rating, 4);
+  assert.equal(p.type, 'official');
+});

@@ -1,3 +1,6 @@
+// Development only (scripts/ is not published): finds free AI providers listed on freeairouter.com and writes them as
+// candidates (data/free-candidates.json). Facts only, never the site's text; a person checks each one on the provider's
+// own page before it goes into src/data/free-directory.json. See docs/plan/phase2-step3b-directory.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,10 +41,10 @@ function normaliseType(value) {
 export function parsePage(html, pageUrl) {
   const rawType = field(html, 'Type');
   if (rawType === null) return null;
+  // a page has several JSON-LD blocks (review, breadcrumbs, FAQ): the review names the provider's own site
   let jsonLd = {};
-  const block = html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
-  if (block) {
-    try { jsonLd = JSON.parse(block[1]); } catch { jsonLd = {}; }
+  for (const [, text] of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { const j = JSON.parse(text); if (j?.itemReviewed) { jsonLd = j; break; } } catch { /* not JSON: try the next block */ }
   }
   let domain;
   try { domain = new URL(pageUrl).pathname.split('/').filter(Boolean).at(-1) ?? ''; } catch { domain = ''; }
@@ -107,14 +110,17 @@ async function run() {
   const cacheDir = path.join(root, '.cache/free-directory');
   fs.mkdirSync(cacheDir, { recursive: true });
   const pages = [];
+  let fetched = 0;
   for (let i = 0; i < urls.length; i++) {
-    if (i) await delay(2000);
     const pageUrl = urls[i];
     const file = path.join(cacheDir, `${encodeURIComponent(new URL(pageUrl).pathname.split('/').at(-1))}.html`);
     let html;
     try {
       if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 6 * 24 * 60 * 60 * 1000) html = fs.readFileSync(file, 'utf8');
-      else { html = await request(pageUrl); fs.writeFileSync(file, html); }
+      else {
+        if (fetched++) await delay(2000); // polite: one request every 2 seconds; cached pages cost the site nothing
+        html = await request(pageUrl); fs.writeFileSync(file, html);
+      }
       const parsed = parsePage(html, pageUrl);
       if (parsed) pages.push(parsed);
     } catch (error) { console.warn(`Skipping ${pageUrl}: ${error.message}`); }
