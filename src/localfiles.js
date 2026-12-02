@@ -5,9 +5,14 @@ import fs from 'node:fs';
 import { legacyMarkers } from './util.js';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { LEGACY_DIRS } from './brand.js';
 
 export const BLOCK_START = '# >>> sanchalak: local files, not committed (sanchalak init --share keeps them in git)';
 export const BLOCK_END = '# <<< sanchalak';
+
+function currentMarkers(text) {
+  return legacyMarkers(text).replace(/# >>> conductor-ai[^\n]*/g, BLOCK_START).replace(/# <<< conductor-ai/g, BLOCK_END);
+}
 
 // always ignored when sanchalak manages a project; created files are added on top of these
 export const BASE_ENTRIES = ['.sanchalak/', 'docs/plan/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
@@ -21,17 +26,26 @@ const NOT_IN_WORKTREES = ['.sanchalak/', 'docs/plan/', '.mcp.json', 'opencode.js
 /** Entries in the sanchalak block of .gitignore ([] when there is none). */
 export function readBlock(root) {
   let text = '';
-  try { text = legacyMarkers(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')); } catch { return []; }
+  try { text = currentMarkers(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')); } catch { return []; }
   const i = text.indexOf(BLOCK_START), j = text.indexOf(BLOCK_END);
   if (i < 0 || j < i) return [];
-  return text.slice(i + BLOCK_START.length, j).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  return text.slice(i + BLOCK_START.length, j).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((entry) => {
+    for (const old of LEGACY_DIRS) if (entry === `${old}/` || entry.startsWith(`${old}/`)) return `.sanchalak${entry.slice(old.length)}`;
+    return entry;
+  });
 }
 
 /** Write (or replace) the sanchalak block. Creates .gitignore when missing. Returns 'added' | 'updated' | 'kept'. */
 export function writeBlock(root, entries) {
   const file = path.join(root, '.gitignore');
   const existed = fs.existsSync(file);
-  const cur = existed ? legacyMarkers(fs.readFileSync(file, 'utf8')) : '';
+  let cur = existed ? currentMarkers(fs.readFileSync(file, 'utf8')) : '';
+  // Collapse any additional managed blocks before replacing the first one.
+  let first = true;
+  cur = cur.replace(new RegExp(`${BLOCK_START}[^]*?${BLOCK_END}`, 'g'), (match) => {
+    if (first) { first = false; return match; }
+    return '';
+  });
   const block = [BLOCK_START, ...[...new Set(entries)], BLOCK_END].join('\n');
   const i = cur.indexOf(BLOCK_START), j = cur.indexOf(BLOCK_END);
   const next = i >= 0 && j > i ? cur.slice(0, i) + block + cur.slice(j + BLOCK_END.length) : `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}${cur ? '\n' : ''}${block}\n`;
@@ -43,7 +57,7 @@ export function writeBlock(root, entries) {
 /** Remove the sanchalak block (init --share). */
 export function removeBlock(root) {
   const file = path.join(root, '.gitignore');
-  let cur; try { cur = legacyMarkers(fs.readFileSync(file, 'utf8')); } catch { return false; }
+  let cur; try { cur = currentMarkers(fs.readFileSync(file, 'utf8')); } catch { return false; }
   const i = cur.indexOf(BLOCK_START), j = cur.indexOf(BLOCK_END);
   if (i < 0 || j < i) return false;
   fs.writeFileSync(file, (cur.slice(0, i) + cur.slice(j + BLOCK_END.length)).replace(/\n{3,}/g, '\n\n'));
