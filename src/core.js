@@ -589,167 +589,179 @@ async function dispatchOnce(cfg, opts) {
     }
     // two accounts of one provider each keep their own log (codex-cli.work2.log), so a quota hit stays readable
     const logStem = c.account && c.account.label !== 'default' ? `${c.name}.${c.account.label}` : c.name;
-    for (let mi = 0; mi < models.length; mi++) {
-      if (opts.signal?.aborted) { summary.cancelled = true; break providers; }
+    modelsLoop: for (let mi = 0; mi < models.length; mi++) {
       const model = models[mi];
-      emit({ type: 'try', provider: c.name, kind, model: mi ? model : undefined, limitMs: limitFor(c.p, kind).timeoutMs });
-      const before = inRepo ? git.stateHash(work) : null;
-      const t0 = Date.now();
-      lastPromptChars = userPrompt.length;
-      const p = model === (c.p.model || '') ? c.p : { ...c.p, model };
-      // V13: a local server cuts a prompt longer than its window without an error: check it fits before sending
-      const promptTokens = estimateTokens(`${chatSystem}\n${userPrompt}`);
-      const win = local && p.model && settings.localContextCheck !== false ? await localWindow(p) : null;
-      const tooBig = win && promptTokens + (p.maxTokens || 2048) > win.window;
-      // one call at a time per local server (it shares one machine); a provider's own maxParallel wins
-      // a CLI worker's output as it arrives, for the running run's page (src/runs.js runDetail)
-      const liveLog = path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.live.log`);
-      const slotKey = local ? `local:${(() => { try { return new URL(c.p.baseUrl).host; } catch { return c.name; } })()}` : (c.key || c.name);
-      let res = kind === 'chat' && !p.model
-        ? { ok: false, text: '', reason: 'no model set, and its model list could not be fetched', log: '' }
-        : tooBig ? { ok: false, text: '', reason: `context too small: the prompt needs ~${promptTokens + (p.maxTokens || 2048)} tokens with the answer, ${p.model} runs with ${win.window} (${win.server})`, log: '' }
-        : await withSlot(slotKey, c.p.maxParallel ?? CLI_PRESETS[c.p.preset]?.maxParallel ?? (local ? 1 : undefined), () => runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, account: c.account,
-          allowCommands: buildCommands(settings), ...limitFor(c.p, kind), signal: opts.signal, manualAnswer: opts.manualAnswer, liveLog }), () => emit({ type: 'wait', provider: c.name }));
-      if (p !== c.p && p.model && !res.model) res.model = p.model;
-      // V13: the server counted far fewer prompt tokens than were sent: it cut the prompt (any server, window known or not)
-      if (local && res.ok && res.tokens?.input && res.tokens.input < promptTokens * 0.5) {
-        summary.warnings.push(`${c.name} (${p.model}) saw only ${res.tokens.input} prompt tokens of about ${promptTokens}: the local server cut the prompt, so the answer may ignore the task's files. Raise the model's context (OLLAMA_CONTEXT_LENGTH, or num_ctx)`);
-      }
-      const tampered = control ? git.restoreControl(control) : [];
-      const putBack = restoreLocal();
-      if (putBack.length) summary.warnings.push(`${c.name} changed conductor-ai's own files, which workers must not edit. conductor-ai put them back: ${putBack.join(', ')}`);
-      if (tampered.length) summary.warnings.push(`${c.name} changed git hooks or config, which can run programs. conductor-ai put them back: ${tampered.join(', ')}`);
-      if (headBefore && git.head(work) !== headBefore) summary.warnings.push(`${c.name} made git commits itself (HEAD moved from ${headBefore.slice(0, 8)}). Check them with git log before merging`);
-      fs.writeFileSync(path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`), res.log || '');
-      fs.rmSync(liveLog, { force: true }); // the full log above replaces it
+      for (let retry = false; ; retry = true) {
+        if (opts.signal?.aborted) { summary.cancelled = true; break providers; }
+        emit({ type: 'try', provider: c.name, kind, model: mi ? model : undefined, limitMs: limitFor(c.p, kind).timeoutMs });
+        const before = inRepo ? git.stateHash(work) : null;
+        const t0 = Date.now();
+        lastPromptChars = userPrompt.length;
+        const p = model === (c.p.model || '') ? c.p : { ...c.p, model };
+        // V13: a local server cuts a prompt longer than its window without an error: check it fits before sending
+        const promptTokens = estimateTokens(`${chatSystem}\n${userPrompt}`);
+        const win = local && p.model && settings.localContextCheck !== false ? await localWindow(p) : null;
+        const tooBig = win && promptTokens + (p.maxTokens || 2048) > win.window;
+        // one call at a time per local server (it shares one machine); a provider's own maxParallel wins
+        // a CLI worker's output as it arrives, for the running run's page (src/runs.js runDetail)
+        const logBase = `${logStem}${mi ? `.${mi + 1}` : ''}${retry ? '.retry' : ''}`;
+        const liveLog = path.join(runDir, `${logBase}.live.log`);
+        const slotKey = local ? `local:${(() => { try { return new URL(c.p.baseUrl).host; } catch { return c.name; } })()}` : (c.key || c.name);
+        let res = kind === 'chat' && !p.model
+          ? { ok: false, text: '', reason: 'no model set, and its model list could not be fetched', log: '' }
+          : tooBig ? { ok: false, text: '', reason: `context too small: the prompt needs ~${promptTokens + (p.maxTokens || 2048)} tokens with the answer, ${p.model} runs with ${win.window} (${win.server})`, log: '' }
+          : await withSlot(slotKey, c.p.maxParallel ?? CLI_PRESETS[c.p.preset]?.maxParallel ?? (local ? 1 : undefined), () => runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, account: c.account,
+            allowCommands: buildCommands(settings), ...limitFor(c.p, kind), signal: opts.signal, manualAnswer: opts.manualAnswer, liveLog }), () => emit({ type: 'wait', provider: c.name }));
+        if (p !== c.p && p.model && !res.model) res.model = p.model;
+        // V13: the server counted far fewer prompt tokens than were sent: it cut the prompt (any server, window known or not)
+        if (local && res.ok && res.tokens?.input && res.tokens.input < promptTokens * 0.5) {
+          summary.warnings.push(`${c.name} (${p.model}) saw only ${res.tokens.input} prompt tokens of about ${promptTokens}: the local server cut the prompt, so the answer may ignore the task's files. Raise the model's context (OLLAMA_CONTEXT_LENGTH, or num_ctx)`);
+        }
+        const tampered = control ? git.restoreControl(control) : [];
+        const putBack = restoreLocal();
+        if (putBack.length) summary.warnings.push(`${c.name} changed conductor-ai's own files, which workers must not edit. conductor-ai put them back: ${putBack.join(', ')}`);
+        if (tampered.length) summary.warnings.push(`${c.name} changed git hooks or config, which can run programs. conductor-ai put them back: ${tampered.join(', ')}`);
+        if (headBefore && git.head(work) !== headBefore) summary.warnings.push(`${c.name} made git commits itself (HEAD moved from ${headBefore.slice(0, 8)}). Check them with git log before merging`);
+        fs.writeFileSync(path.join(runDir, `${logBase}.log`), res.log || '');
+        fs.rmSync(liveLog, { force: true }); // the full log above replaces it
 
-      if (res.ok && kind === 'chat' && mode === 'write') {
-        let { applied, rejected, edits } = applyFileBlocks(work, parseFileBlocks(res.text), protectedExtra);
-        // H7: a reply without file blocks, or with an EDIT whose SEARCH didn't match, gets one repair turn
-        const failedEdits = rejected.filter((r) => /\((SEARCH \d|EDIT )/.test(r));
-        if ((!parseFileBlocks(res.text).length || failedEdits.length) && settings.chatRepair !== false && c.p.type !== 'manual') {
-          emit({ type: 'repair', provider: c.name });
-          const again = await runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, ...limitFor(c.p, kind), signal: opts.signal,
-            history: [{ role: 'assistant', content: res.text.slice(0, 8000) }, { role: 'user', content: failedEdits.length ? chatEditRepair(failedEdits) : CHAT_REPAIR }] });
-          const sum = (a, b) => (a || b ? Object.fromEntries([...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map((k) => [k, (a?.[k] || 0) + (b?.[k] || 0)])) : undefined);
-          res = { ...(again.ok ? again : { ...res, text: res.text }), tokens: sum(res.tokens, again.tokens), log: `${res.log}\n\n==== repair turn ====\n${again.log || ''}`, repaired: true };
-          fs.writeFileSync(path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`), res.log || '');
-          if (again.ok) {
-            const r2 = applyFileBlocks(work, parseFileBlocks(again.text), protectedExtra);
-            applied = [...new Set([...applied, ...r2.applied])];
-            rejected = [...rejected.filter((r) => !r2.applied.some((a) => r.startsWith(`${a} (`))), ...r2.rejected];
-            edits = [...edits, ...r2.edits];
+        if (res.ok && kind === 'chat' && mode === 'write') {
+          let { applied, rejected, edits } = applyFileBlocks(work, parseFileBlocks(res.text), protectedExtra);
+          // H7: a reply without file blocks, or with an EDIT whose SEARCH didn't match, gets one repair turn
+          const failedEdits = rejected.filter((r) => /\((SEARCH \d|EDIT )/.test(r));
+          if ((!parseFileBlocks(res.text).length || failedEdits.length) && settings.chatRepair !== false && c.p.type !== 'manual') {
+            emit({ type: 'repair', provider: c.name });
+            const again = await runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, ...limitFor(c.p, kind), signal: opts.signal,
+              history: [{ role: 'assistant', content: res.text.slice(0, 8000) }, { role: 'user', content: failedEdits.length ? chatEditRepair(failedEdits) : CHAT_REPAIR }] });
+            const sum = (a, b) => (a || b ? Object.fromEntries([...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map((k) => [k, (a?.[k] || 0) + (b?.[k] || 0)])) : undefined);
+            res = { ...(again.ok ? again : { ...res, text: res.text }), tokens: sum(res.tokens, again.tokens), log: `${res.log}\n\n==== repair turn ====\n${again.log || ''}`, repaired: true };
+            fs.writeFileSync(path.join(runDir, `${logBase}.log`), res.log || '');
+            if (again.ok) {
+              const r2 = applyFileBlocks(work, parseFileBlocks(again.text), protectedExtra);
+              applied = [...new Set([...applied, ...r2.applied])];
+              rejected = [...rejected.filter((r) => !r2.applied.some((a) => r.startsWith(`${a} (`))), ...r2.rejected];
+              edits = [...edits, ...r2.edits];
+            }
+          }
+          summary.rejected.push(...rejected);
+          if (edits.length) res.edits = edits;
+          if (!applied.length) res = { ...res, ok: false, reason: failedEdits.length && rejected.length ? `edit not applied: ${rejected[0]}` : rejected.length ? 'only protected/outside files returned' : 'no file blocks in reply' };
+          else summary.applied = applied;
+        }
+        // H6: the edit guard. Broken syntax, or a function/class the task names that still doesn't exist anywhere,
+        // rejects the attempt before verify (its edits are stashed and the next provider or model runs)
+        let guard = null;
+        if (res.ok && mode === 'write' && inRepo) {
+          const edited = git.changedFiles(work).filter((f) => !preDirty.has(f));
+          const syntax = settings.syntaxCheck === false ? [] : timed('guard', () => syntaxErrors(work, edited));
+          const missing = settings.contractCheck === false || !section ? [] : missingContract(work, section);
+          // the export check: names the acceptance checks call, or the plan says to export, need a NAMED export (JS/TS)
+          const noExport = settings.contractCheck === false || !section || !['build', 'fix'].includes(role) ? []
+            : unexported(work, `${notesForFiles(extractSection(planText, 'Design notes'), taskFiles(section).flatMap(expandBraces))}\n${section}`, taskFiles(section).flatMap(expandBraces), parseChecks(criteria).map((x) => x.expr)).filter((n) => !missing.includes(n));
+          if (syntax.length || missing.length || noExport.length) {
+            guard = { syntax, missing, unexported: noExport };
+            res = { ...res, ok: false, reason: syntax.length ? `syntax error in ${syntax.map((x) => x.file).join(', ')}`
+              : missing.length ? `missing from the code: ${missing.join(', ')} (the task names ${missing.length > 1 ? 'them' : 'it'})`
+                : `not exported by name: ${noExport.join(', ')} (the task needs \`export\` under exactly that name)` };
+            summary.warnings.push(`${c.name}: ${syntax.length ? syntax.map((x) => `${x.file}: ${x.error}`).join('; ')
+              : missing.length ? `the task names ${missing.join(', ')}, but the code doesn't define ${missing.length > 1 ? 'them' : 'it'}`
+                : `${noExport.join(', ')} ${noExport.length > 1 ? 'are' : 'is'} not exported under that name (an \`export default\` or an unexported function doesn't count)`}`);
           }
         }
-        summary.rejected.push(...rejected);
-        if (edits.length) res.edits = edits;
-        if (!applied.length) res = { ...res, ok: false, reason: failedEdits.length && rejected.length ? `edit not applied: ${rejected[0]}` : rejected.length ? 'only protected/outside files returned' : 'no file blocks in reply' };
-        else summary.applied = applied;
-      }
-      // H6: the edit guard. Broken syntax, or a function/class the task names that still doesn't exist anywhere,
-      // rejects the attempt before verify (its edits are stashed and the next provider or model runs)
-      let guard = null;
-      if (res.ok && mode === 'write' && inRepo) {
-        const edited = git.changedFiles(work).filter((f) => !preDirty.has(f));
-        const syntax = settings.syntaxCheck === false ? [] : timed('guard', () => syntaxErrors(work, edited));
-        const missing = settings.contractCheck === false || !section ? [] : missingContract(work, section);
-        // the export check: names the acceptance checks call, or the plan says to export, need a NAMED export (JS/TS)
-        const noExport = settings.contractCheck === false || !section || !['build', 'fix'].includes(role) ? []
-          : unexported(work, `${notesForFiles(extractSection(planText, 'Design notes'), taskFiles(section).flatMap(expandBraces))}\n${section}`, taskFiles(section).flatMap(expandBraces), parseChecks(criteria).map((x) => x.expr)).filter((n) => !missing.includes(n));
-        if (syntax.length || missing.length || noExport.length) {
-          guard = { syntax, missing, unexported: noExport };
-          res = { ...res, ok: false, reason: syntax.length ? `syntax error in ${syntax.map((x) => x.file).join(', ')}`
-            : missing.length ? `missing from the code: ${missing.join(', ')} (the task names ${missing.length > 1 ? 'them' : 'it'})`
-              : `not exported by name: ${noExport.join(', ')} (the task needs \`export\` under exactly that name)` };
-          summary.warnings.push(`${c.name}: ${syntax.length ? syntax.map((x) => `${x.file}: ${x.error}`).join('; ')
-            : missing.length ? `the task names ${missing.join(', ')}, but the code doesn't define ${missing.length > 1 ? 'them' : 'it'}`
-              : `${noExport.join(', ')} ${noExport.length > 1 ? 'are' : 'is'} not exported under that name (an \`export default\` or an unexported function doesn't count)`}`);
+        const attempt = { provider: c.name, kind, ok: res.ok, reason: res.ok ? 'ok' : res.reason, seconds: Math.round((Date.now() - t0) / 100) / 10 };
+        if (retry) attempt.retryOf = 'idle';
+        if (c.account) attempt.account = c.account.label;
+        if (p.model) attempt.model = p.model;
+        if (res.repaired) attempt.repaired = true;
+        if (res.edits) attempt.edits = { files: res.edits.length, hunks: res.edits.reduce((t, e) => t + e.hunks, 0), savedChars: res.edits.reduce((t, e) => t + e.savedChars, 0) };
+        if (guard) attempt.guard = guard;
+        if (res.tokens) { attempt.tokens = res.tokens; attempt.cost = estimateCost(c.p, res.tokens); }
+        if (res.denied?.length) attempt.denied = res.denied;
+        if (res.ok && res.warnings?.length) summary.warnings.push(...res.warnings);
+        // W1: the prompt is ready for you to paste into a web chat; the run waits for `conductor-ai import`
+        if (res.waiting) {
+          fs.copyFileSync(res.promptFile, path.join(runDir, 'prompt.md'));
+          const keep = ['role', 'task', 'planPath', 'taskId', 'files', 'note', 'base', 'focus', 'save', 'worktree', 'worktreeId', 'noVerify', 'allowUnverified', 'allowScope', 'allowWeakPlan', 'allowNoRepro', 'allowDirty', 'allowOpenQuestions', 'noReview', 'review', 'timeoutMs', 'priority'];
+          writeJSON(path.join(runDir, 'request.json'), Object.fromEntries(keep.filter((k) => opts[k] !== undefined).map((k) => [k, opts[k]])));
+          summary.waiting = { provider: c.name, prompt: rel(root, path.join(runDir, 'prompt.md')), chars: fs.statSync(res.promptFile).size };
+          attempt.next = nextStep(attempt.reason, { name: c.name, run: path.basename(runDir), prompt: summary.waiting.prompt });
+          summary.attempts.push(attempt);
+          emit({ type: 'waiting', provider: c.name, prompt: summary.waiting.prompt });
+          break providers;
         }
-      }
-      const attempt = { provider: c.name, kind, ok: res.ok, reason: res.ok ? 'ok' : res.reason, seconds: Math.round((Date.now() - t0) / 100) / 10 };
-      if (c.account) attempt.account = c.account.label;
-      if (p.model) attempt.model = p.model;
-      if (res.repaired) attempt.repaired = true;
-      if (res.edits) attempt.edits = { files: res.edits.length, hunks: res.edits.reduce((t, e) => t + e.hunks, 0), savedChars: res.edits.reduce((t, e) => t + e.savedChars, 0) };
-      if (guard) attempt.guard = guard;
-      if (res.tokens) { attempt.tokens = res.tokens; attempt.cost = estimateCost(c.p, res.tokens); }
-      if (res.denied?.length) attempt.denied = res.denied;
-      if (res.ok && res.warnings?.length) summary.warnings.push(...res.warnings);
-      // W1: the prompt is ready for you to paste into a web chat; the run waits for `conductor-ai import`
-      if (res.waiting) {
-        fs.copyFileSync(res.promptFile, path.join(runDir, 'prompt.md'));
-        const keep = ['role', 'task', 'planPath', 'taskId', 'files', 'note', 'base', 'focus', 'save', 'worktree', 'worktreeId', 'noVerify', 'allowUnverified', 'allowScope', 'allowWeakPlan', 'allowNoRepro', 'allowDirty', 'allowOpenQuestions', 'noReview', 'review', 'timeoutMs', 'priority'];
-        writeJSON(path.join(runDir, 'request.json'), Object.fromEntries(keep.filter((k) => opts[k] !== undefined).map((k) => [k, opts[k]])));
-        summary.waiting = { provider: c.name, prompt: rel(root, path.join(runDir, 'prompt.md')), chars: fs.statSync(res.promptFile).size };
-        attempt.next = nextStep(attempt.reason, { name: c.name, run: path.basename(runDir), prompt: summary.waiting.prompt });
-        summary.attempts.push(attempt);
-        emit({ type: 'waiting', provider: c.name, prompt: summary.waiting.prompt });
-        break providers;
-      }
-      // W1: you chose a web chat; if it can't go (the prompt is too long), stop here rather than spend an agent's quota
-      if (c.p.type === 'manual' && !res.ok) {
-        attempt.next = nextStep(attempt.reason, { name: c.name });
-        summary.attempts.push(attempt);
-        emit({ type: 'fail', provider: c.name, reason: attempt.reason });
-        break providers;
-      }
-      // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
-      if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
-        const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
-          ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null };
-        // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
-        if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
-      }
-      const changedDuringRead = mode === 'read' && inRepo && before !== git.stateHash(work);
-      if (changedDuringRead) summary.warnings.push(`${c.name} changed files during a read-only run. Check git status.`);
+        // W1: you chose a web chat; if it can't go (the prompt is too long), stop here rather than spend an agent's quota
+        if (c.p.type === 'manual' && !res.ok) {
+          attempt.next = nextStep(attempt.reason, { name: c.name });
+          summary.attempts.push(attempt);
+          emit({ type: 'fail', provider: c.name, reason: attempt.reason });
+          break providers;
+        }
+        // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
+        if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
+          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
+            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null };
+          // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
+          if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
+        }
+        const changedDuringRead = mode === 'read' && inRepo && before !== git.stateHash(work);
+        if (changedDuringRead) summary.warnings.push(`${c.name} changed files during a read-only run. Check git status.`);
 
-      if (res.ok) {
+        if (res.ok) {
+          summary.attempts.push(attempt);
+          summary.winner = c.name; summary.account = c.account?.label; summary.model = res.model || p.model || '(default)';
+          winnerText = res.text;
+          emit({ type: 'ok', provider: c.name });
+          break providers;
+        }
+        const quota = res.reason === 'quota';
+        if (res.reason === 'needs sign-in' && c.account) {
+          markSignedIn(c.key, false);
+          attempt.next = nextStep(attempt.reason, { name: c.name, account: c.account.label });
+          summary.attempts.push(attempt);
+          emit({ type: 'fail', provider: c.name, reason: attempt.reason });
+          continue providers;
+        }
+        // a CLI worker that went silent gets one immediate restart with the same provider, model and account
+        const idleRestart = kind === 'agent' && !retry && String(res.reason || '').startsWith('idle') && !opts.signal?.aborted;
+        // another model can help when this one is rate-limited, or (for APIs) when it stalled or answered nothing
+        const timedOut = /^timeout/.test(res.reason || '');
+        if (timedOut) timeouts++;
+        // a free route that hung twice is cooled down, so the next call (the next task, a review) doesn't wait on it again
+        if (timedOut && timeouts === 2 && kind === 'chat' && settings.hangCooldownMin !== 0) setCooldown(c.key || c.name, settings.hangCooldownMin ?? 15, 'timed out twice');
+        // one more model after a timeout; a second timeout means the provider itself is hanging, so move on
+        // V8: two models whose quotas reset at the same moment share one quota (the account's): stop trying models
+        // …but only once no family is left untried: agy's Claude and GPT-OSS models share one quota and reset together,
+        // while its Gemini models have their own (found 2026-11-14: conductor-ai called the account empty, Gemini had 93%)
+        if (quota) quotaFams.add(famOf(model));
+        if (quota && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
+        const untried = models.slice(mi + 1).some((m) => !quotaFams.has(famOf(m)));
+        const accountWide = quota && res.retryAfterSec > 0 && resets.some((r) => Math.abs(r - res.retryAfterSec) <= 120) && !untried;
+        if (quota && res.retryAfterSec > 0) resets.push(res.retryAfterSec);
+        const modelProblem = !accountWide && (quota || (kind === 'chat' && /^(timeout|empty output|server 5|model not available)/.test(res.reason || '') && timeouts < 2));
+        if (modelProblem && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
+        const nextModel = models[mi + 1];
+        const tryNext = nextModel !== undefined && modelProblem;
+        if (quota) {
+          const mins = res.retryAfterSec ? Math.max(1, Math.ceil(res.retryAfterSec / 60)) : (settings.cooldownMinutes || 30);
+          if (models.length > 1 || mi) setCooldown(modelKey(c.key || c.name, p.model), mins, 'rate limited');
+          // the provider itself cools down only when it has no other model left to try
+          if (!tryNext) setCooldown(c.key || c.name, mins, accountWide ? 'quota used up for the whole account' : 'rate limited');
+          attempt.reason += ` (cooldown ${mins}m)`;
+        }
+        attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logBase}.log`)) });
+        if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
+          if (git.stashPush(work, `conductor-ai: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) attempt.stashed = true;
+        }
         summary.attempts.push(attempt);
-        summary.winner = c.name; summary.account = c.account?.label; summary.model = res.model || p.model || '(default)';
-        winnerText = res.text;
-        emit({ type: 'ok', provider: c.name });
-        break providers;
+        if (idleRestart) {
+          summary.warnings.push(`${c.name} went silent; restarted it once`);
+          emit({ type: 'fail', provider: c.name, reason: `${attempt.reason}, restarting once` });
+          continue;
+        }
+        emit({ type: 'fail', provider: c.name, reason: attempt.reason + (tryNext ? `, trying model ${nextModel}` : '') });
+        if (!tryNext) break modelsLoop;
+        break;
       }
-      const quota = res.reason === 'quota';
-      if (res.reason === 'needs sign-in' && c.account) {
-        markSignedIn(c.key, false);
-        attempt.next = nextStep(attempt.reason, { name: c.name, account: c.account.label });
-        summary.attempts.push(attempt);
-        emit({ type: 'fail', provider: c.name, reason: attempt.reason });
-        continue providers;
-      }
-      // another model can help when this one is rate-limited, or (for APIs) when it stalled or answered nothing
-      const timedOut = /^timeout/.test(res.reason || '');
-      if (timedOut) timeouts++;
-      // a free route that hung twice is cooled down, so the next call (the next task, a review) doesn't wait on it again
-      if (timedOut && timeouts === 2 && kind === 'chat' && settings.hangCooldownMin !== 0) setCooldown(c.key || c.name, settings.hangCooldownMin ?? 15, 'timed out twice');
-      // one more model after a timeout; a second timeout means the provider itself is hanging, so move on
-      // V8: two models whose quotas reset at the same moment share one quota (the account's): stop trying models
-      // …but only once no family is left untried: agy's Claude and GPT-OSS models share one quota and reset together,
-      // while its Gemini models have their own (found 2026-11-14: conductor-ai called the account empty, Gemini had 93%)
-      if (quota) quotaFams.add(famOf(model));
-      if (quota && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
-      const untried = models.slice(mi + 1).some((m) => !quotaFams.has(famOf(m)));
-      const accountWide = quota && res.retryAfterSec > 0 && resets.some((r) => Math.abs(r - res.retryAfterSec) <= 120) && !untried;
-      if (quota && res.retryAfterSec > 0) resets.push(res.retryAfterSec);
-      const modelProblem = !accountWide && (quota || (kind === 'chat' && /^(timeout|empty output|server 5|model not available)/.test(res.reason || '') && timeouts < 2));
-      if (modelProblem && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
-      const nextModel = models[mi + 1];
-      const tryNext = nextModel !== undefined && modelProblem;
-      if (quota) {
-        const mins = res.retryAfterSec ? Math.max(1, Math.ceil(res.retryAfterSec / 60)) : (settings.cooldownMinutes || 30);
-        if (models.length > 1 || mi) setCooldown(modelKey(c.key || c.name, p.model), mins, 'rate limited');
-        // the provider itself cools down only when it has no other model left to try
-        if (!tryNext) setCooldown(c.key || c.name, mins, accountWide ? 'quota used up for the whole account' : 'rate limited');
-        attempt.reason += ` (cooldown ${mins}m)`;
-      }
-      attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`)) });
-      if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
-        if (git.stashPush(work, `conductor-ai: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) attempt.stashed = true;
-      }
-      summary.attempts.push(attempt);
-      emit({ type: 'fail', provider: c.name, reason: attempt.reason + (tryNext ? `, trying model ${nextModel}` : '') });
-      if (!tryNext) break;
     }
   }
 
