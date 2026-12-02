@@ -3,7 +3,7 @@
 Thanks for helping! Sanchalak has **no runtime dependencies**. Please keep it that way.
 
 ```bash
-git clone https://github.com/KevalParikh22/conductor-ai && cd sanchalak
+git clone https://github.com/KevalParikh22/conductor-ai sanchalak && cd sanchalak
 npm test                 # node:test, no network: CLIs and APIs are mocked
 node bin/sanchalak.js ui # try the settings page against the current folder
 ```
