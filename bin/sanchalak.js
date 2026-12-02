@@ -26,7 +26,7 @@ import { CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../src/preset
 import { VERSION } from '../src/version.js';
 import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
 import { quotaStatus, formatQuota, freeProviders, formatFree } from '../src/quota.js';
-import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard } from '../src/util.js';
+import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR } from '../src/util.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
 import { CATALOG, CATEGORIES, urlFields } from '../src/catalog.js';
@@ -316,6 +316,9 @@ function parseArgs(argv) {
 }
 
 async function main() {
+  // 0.13 and older kept settings in ~/.config/conductor-ai: move them once, here at start-up and never on import
+  const moved = migrateGlobalDir();
+  if (moved) console.error(`sanchalak: moved your settings from ${moved} to ${GLOBAL_DIR}`);
   const argv = process.argv.slice(2).filter((a) => a !== '--no-color');
   let cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
   const o = parseArgs(argv);

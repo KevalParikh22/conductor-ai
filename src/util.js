@@ -2,12 +2,12 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { LEGACY_GLOBAL_DIRS } from './brand.js';
 
+export const envOf = (name, env = process.env) => env[`SANCHALAK_${name}`] ?? env[`CONDUCTOR_AI_${name}`];
 const CONFIG_ROOT = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-export const GLOBAL_DIR = process.env.SANCHALAK_HOME || path.join(CONFIG_ROOT, 'sanchalak');
-// shortcut: one-time move of the pre-rename folder ~/.config/conductor; drop this once nobody has the old name
-// Other tools are called "conductor" too (the reason for the rename), so ~/.config/conductor moves only when it holds
-// our own files: a config.json shaped like ours, or our secrets.env.
+export const GLOBAL_DIR = process.env.SANCHALAK_HOME ?? process.env.CONDUCTOR_HOME ?? path.join(CONFIG_ROOT, 'sanchalak');
+// One-time moves of the pre-rename folders under ~/.config; only folders with config.json belong to this app.
 export function isOurOldDir(dir) {
   try {
     if (fs.existsSync(path.join(dir, 'secrets.env'))) return true;
@@ -15,14 +15,30 @@ export function isOurOldDir(dir) {
     return c !== null && typeof c === 'object' && typeof c.version === 'number' && ['providers', 'roles', 'settings', 'controller', 'routes'].some((k) => k in c);
   } catch { return false; }
 }
-if (!process.env.SANCHALAK_HOME) {
-  const old = path.join(CONFIG_ROOT, 'conductor');
-  try { if (!fs.existsSync(GLOBAL_DIR) && isOurOldDir(old)) fs.renameSync(old, GLOBAL_DIR); } catch { /* keep going without the old settings */ }
+/**
+ * Move a pre-rename settings folder (~/.config/conductor-ai, else ~/.config/conductor) to GLOBAL_DIR, once.
+ * Only the CLI calls this, at start-up: never on import, so loading a module (a test, a library user) can't move a real
+ * home folder. Nothing moves when a home folder is set explicitly, when GLOBAL_DIR already exists, or when the old
+ * folder isn't ours. Returns the folder that was moved, or null.
+ */
+export function migrateGlobalDir({ env = process.env, configRoot = CONFIG_ROOT, target = GLOBAL_DIR } = {}) {
+  if (env.SANCHALAK_HOME !== undefined || env.CONDUCTOR_HOME !== undefined || fs.existsSync(target)) return null;
+  for (const name of LEGACY_GLOBAL_DIRS) {
+    const old = path.join(configRoot, name);
+    if (!isOurOldDir(old)) continue;
+    try { fs.renameSync(old, target); return old; } catch { return null; } // keep going with fresh settings
+  }
+  return null;
 }
 
 /** Marker lines older versions wrote into user files (.gitignore, AGENTS.md, CLAUDE.md, .git/info/exclude), in the new spelling. */
 export const legacyMarkers = (t) => t
   .replace(/<!-- conductor:/g, '<!-- sanchalak:')
+  .replace(/<!-- conductor-ai:/g, '<!-- sanchalak:')
+  .replace(/# >>> conductor-ai:/g, '# >>> sanchalak:')
+  .replace(/# <<< conductor-ai\b/g, '# <<< sanchalak')
+  .replace(/# >>> conductor-ai skills/g, '# >>> sanchalak skills').replace(/# <<< conductor-ai skills/g, '# <<< sanchalak skills')
+  .replace(/conductor-ai init --share/g, 'sanchalak init --share')
   .replace('# >>> conductor: local files, not committed (conductor init --share', '# >>> sanchalak: local files, not committed (sanchalak init --share')
   .replace('# <<< conductor\n', '# <<< sanchalak\n')
   .replace('# >>> conductor skills', '# >>> sanchalak skills').replace('# <<< conductor skills', '# <<< sanchalak skills');

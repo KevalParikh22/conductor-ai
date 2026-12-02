@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { CLI_PRESETS, DEFAULT_PROVIDERS } from './presets.js';
-import { GLOBAL_DIR, readJSON, writeJSON, run, which } from './util.js';
+import { GLOBAL_DIR, readJSON, writeJSON, run, which, envOf } from './util.js';
 import { readScope, writeScope } from './config.js';
 import { getCooldowns } from './cooldowns.js';
 import { UsageError } from './core.js';
@@ -80,7 +80,7 @@ function writeAccounts(provider, accounts) {
 }
 function mustExist(entries, label) { if (!entries.some((a) => a.label === label)) throw new UsageError(`no account "${label}"`); }
 
-export const accountsEnabled = (env = process.env) => String(env.SANCHALAK_EXPERIMENTAL || '').split(',').map((s) => s.trim()).includes('accounts');
+export const accountsEnabled = (env = process.env) => String(envOf('EXPERIMENTAL', env) || '').split(',').map((s) => s.trim()).includes('accounts');
 
 /** Accounts of a provider in rotation order; [] when it has none (then it runs exactly as before). */
 export function listAccounts(cfg, provider) {

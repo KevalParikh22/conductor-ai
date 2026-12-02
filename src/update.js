@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
-import { GLOBAL_DIR } from './util.js';
+import { GLOBAL_DIR, envOf } from './util.js';
 import { VERSION } from './version.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,7 +34,7 @@ export function registryLatest({ timeoutMs = 1500 } = {}) {
 
 /** { latest, current, newer }, or null when the check is off or failed. */
 export async function checkForUpdate({ now = Date.now(), current = VERSION, fetchLatest = registryLatest, file = path.join(GLOBAL_DIR, 'update.json'), env = process.env, isTTY = process.stdout.isTTY } = {}) {
-  if (env.CI || env.NO_UPDATE_NOTIFIER || env.SANCHALAK_NO_UPDATE_CHECK || !isTTY) return null;
+  if (env.CI || env.NO_UPDATE_NOTIFIER || envOf('NO_UPDATE_CHECK', env) || !isTTY) return null;
   let cache = {};
   try { cache = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { /* first check */ }
   const result = (latest) => (latest ? { latest, current, newer: newer(latest, current) } : null);
