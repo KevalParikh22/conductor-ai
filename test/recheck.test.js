@@ -86,3 +86,29 @@ test('live worker output: a CLI worker\'s output reaches <provider>.live.log whi
   assert.match(res.log, /RESULT: DONE/);
   assert.match(fs.readFileSync(liveLog, 'utf8'), /RESULT: DONE/);
 });
+
+test('the run page knows a run was already merged, and a race loser is not shown as failed', async () => {
+  const { runDetail } = await import('../src/runs.js');
+  const { dir, git } = makeRepo({ files: { '.gitignore': '.conductor-ai/\n' } }); // run folders are never committed
+  const kept = (id, branch) => {
+    git('switch', '-qc', branch); fs.writeFileSync(path.join(dir, `${id}.js`), 'x'); git('add', '-A'); git('commit', '-qm', id);
+    const commit = git('rev-parse', 'HEAD').trim(); git('switch', '-q', 'feat/x');
+    const d = path.join(dir, '.conductor-ai', 'runs', id); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'summary.json'), JSON.stringify({ role: 'build', mode: 'write', winner: 'a', changed: [`${id}.js`],
+      attempts: [{ provider: 'a', ok: true }, { provider: 'b', ok: false, reason: 'cancelled' }], worktree: { id, branch, base: 'feat/x', commit } }));
+  };
+  kept('20261202-1-build-T1', 'conductor-ai/T1');
+  kept('20261202-2-build-T2', 'conductor-ai/T2');
+  git('merge', '-q', '--no-ff', '-m', 'merge', 'conductor-ai/T1'); git('branch', '-qd', 'conductor-ai/T1'); // like batch --merge
+
+  const merged = runDetail(dir, '20261202-1-build-T1');
+  assert.equal(merged.merged, true);
+  assert.equal(merged.mergedInto, 'feat/x');
+  const open = runDetail(dir, '20261202-2-build-T2');
+  assert.equal(open.merged, false, 'a kept branch that is not merged yet still offers merge');
+  assert.equal(open.mergedInto, null);
+  assert.equal(open.attempts[1].reason, 'cancelled');
+  const page = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  assert.match(page, /a\.reason === 'cancelled' \? '<span class="pill"[^>]*>stopped<\/span><div class="note">another attempt won<\/div>'/);
+  assert.match(page, /const next = d\.branch && !d\.merged \?/);
+});

@@ -18,6 +18,8 @@ export const branch = (root) => git(root, ['symbolic-ref', '--short', '-q', 'HEA
 export const status = (root) => git(root, ['status', '--porcelain']).trimEnd();
 export const isDirty = (root) => status(root).length > 0;
 export const head = (root) => git(root, ['rev-parse', '-q', '--verify', 'HEAD'], { allowFail: true }).trim();
+/** True when `commit` is already part of HEAD (merged), false on any error. */
+export const isAncestor = (root, commit) => { try { git(root, ['merge-base', '--is-ancestor', commit, 'HEAD']); return true; } catch { return false; } };
 export const hasCommits = (root) => { try { git(root, ['rev-parse', '-q', '--verify', 'HEAD']); return true; } catch { return false; } };
 
 /** Hash of the working tree state, used to detect changes made by read-only runs. */
