@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { loadConfig, findProjectRoot, validateConfig, GLOBAL_CONFIG, GLOBAL_SECRETS, projectConfigPath, readScope, providerPermissions, readOnlyEnforced, readOverrideMissing, optionalNoKey } from '../src/config.js';
 import { dispatch, formatSummary, UsageError, clearCooldowns, getCooldowns, chooseChain, extractTask, taskFiles, parseDuration } from '../src/core.js';
 import { runBatch, formatBatch, planBatch } from '../src/batch.js';
@@ -23,6 +24,7 @@ import { doctorData } from '../src/doctor.js';
 import { listFreeModels, listProviderModels } from '../src/models.js';
 import { CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../src/presets.js';
 import { VERSION } from '../src/version.js';
+import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
 import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard } from '../src/util.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
@@ -46,6 +48,7 @@ Start
   conductor-ai ui                    settings page
   conductor-ai demo                  see it work end to end on a throwaway project (about 2 minutes)
   conductor-ai doctor [--live]       check everything
+  conductor-ai update                is a newer version out? install it
 
 Work
   conductor-ai <role> "task"         roles: ${Object.keys(ROLES).join(', ')}
@@ -72,6 +75,7 @@ Setup
                                        --free: free models only, none of your own quota
   conductor-ai ui [--port 4545] [--no-open]   settings page
   conductor-ai doctor [--live] [--details] [--json]   check installs and keys (--live sends a test prompt)
+  conductor-ai update [--yes]             check npm for a newer conductor-ai and install it (asks first unless --yes)
 
 Work (normally called by the controller)
   conductor-ai run <role> [task text] [options]      (or just: conductor-ai <role> ...)
@@ -238,7 +242,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
+const COMMANDS = ['import', 'update', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
 /** The command closest to a typo (edit distance ≤ 2), or null. */
 function closest(word, options) {
   // edit distance where swapping two neighbouring letters (stauts → status) counts as one edit
@@ -316,6 +320,7 @@ async function main() {
   const cols = process.stdout.isTTY ? process.stdout.columns : Number(process.env.COLUMNS) || 0;
   if (cols && cmd !== 'mcp' && cmd !== 'hook' && !o.json) { const log = console.log; console.log = (...a) => log(...a.map((x) => (typeof x === 'string' ? wrapForTerminal(x, cols) : x))); }
   if (useColor() && cmd !== 'mcp' && !o.json) { const log = console.log; console.log = (...a) => log(...a.map((x) => (typeof x === 'string' ? colorize(x) : x))); }
+  ranCmd = o.json ? null : cmd;
   if (o.version) { console.log(VERSION); return 0; }
   if (o.help || cmd === 'help') { console.log(o._[0] === 'all' || o.all ? HELP_ALL : HELP); return 0; }
   if (ROLES[cmd]) { o._.unshift(cmd); cmd = 'run'; }
@@ -332,6 +337,7 @@ async function main() {
   }
 
   switch (cmd) {
+    case 'update': return update(o);
     case 'setup': return setup(o);
     case 'providers': return providers(o);
     case 'add': {
@@ -937,5 +943,24 @@ async function keys(o) {
   return 0;
 }
 
-main().then((code) => { if (code !== null) process.exitCode = code; })
-  .catch((e) => { console.error(`conductor-ai: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });
+async function update(o) {
+  let latest = null;
+  try { latest = await registryLatest(); } catch (e) { console.log(`conductor-ai ${VERSION} (could not reach npm to check: ${e.message})`); return 0; }
+  if (!newer(latest, VERSION)) { console.log(`conductor-ai ${VERSION} is the latest version.`); return 0; }
+  const command = 'npm install -g conductor-ai@latest';
+  console.log(`conductor-ai ${latest} is out (you have ${VERSION}). What changed: https://github.com/KevalParikh22/conductor-ai/blob/main/CHANGELOG.md`);
+  if (!o.yes && !(interactive() && await confirm('Install it now?', false))) { console.log(`Install it with: ${command}`); return 0; }
+  const r = spawnSync('npm', ['install', '-g', 'conductor-ai@latest'], { stdio: 'inherit', shell: process.platform === 'win32' }); // npm is npm.cmd there
+  return r.status ?? 1;
+}
+
+// E4: after a command, one line on stderr when a newer version is out (at most one npm check a day; off in CI, pipes,
+// and with NO_UPDATE_NOTIFIER or CONDUCTOR_AI_NO_UPDATE_CHECK). Never for the MCP server, the UI or --json output.
+let ranCmd = null;
+const NO_NOTICE = new Set(['mcp', 'ui', 'hook', 'help', 'update']);
+main().then(async (code) => {
+  if (code !== null) process.exitCode = code;
+  if (!ranCmd || NO_NOTICE.has(ranCmd)) return;
+  const line = updateNotice(await checkForUpdate().catch(() => null));
+  if (line) process.stderr.write(useColor() ? `\x1b[2m${line}\x1b[0m\n` : `${line}\n`);
+}).catch((e) => { console.error(`conductor-ai: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });

@@ -127,6 +127,8 @@ Notes:
 - The startup check tells you when the CLI is missing or the project isn't set up.
 
 **Check:** `conductor-ai doctor --live` sends one tiny prompt to each enabled provider.
+
+**Updates:** when a newer version is on npm, conductor-ai prints one line after a command (it asks npm at most once a day, never in CI or when output isn't a terminal). `conductor-ai update` checks and installs it. Turn the notice off with `CONDUCTOR_AI_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1`.
 - ✓ ready.
 - ○ optional (add a key to use it).
 - ✗ needs a fix, and the line says how.

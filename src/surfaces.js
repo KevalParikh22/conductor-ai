@@ -24,6 +24,7 @@ export const ACTIONS = [
   { id: 'skills', title: 'Skill library: list, turn on/off, edit', cli: 'conductor-ai skills', mcp: 'conductor_ai_skills', ui: 'GET /api/skills' },
   // ---- setup and health
   { id: 'status', title: 'Providers, chains, controller and repo state', cli: 'conductor-ai status', mcp: 'conductor_ai_status', ui: 'GET /api/state', skill: '/conduct-status' },
+  { id: 'update', title: 'See whether a newer conductor-ai is out, and install it', cli: 'conductor-ai update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'conductor-ai doctor [--live]', mcp: 'conductor_ai_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'conductor-ai guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },
   { id: 'providers', title: 'Add a provider from the catalog', cli: 'conductor-ai add <id> · conductor-ai providers', mcp: { na: 'needs an API key: never through a model' }, ui: 'POST /api/providers/add' },
