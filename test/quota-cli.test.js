@@ -67,3 +67,15 @@ test('views: tightest picks the limit closest to running out; empty and wording 
   const rows = freeProviders(loadConfig(), catalogStatus(loadConfig()));
   assert.match(formatFree(rows), /200 requests an hour \(without a key\)/);
 });
+
+test('free also lists hand-checked providers that are not in the catalog yet, once', () => {
+  const rows = freeProviders(loadConfig(), catalogStatus(loadConfig()), { providers: [
+    { id: 'acme', name: 'Acme AI', signupUrl: 'https://acme.example/signup', free: '100 requests a day' },
+    { id: 'groq', name: 'Groq again', signupUrl: 'https://console.groq.com', free: 'already in the catalog' },
+  ] });
+  const text = formatFree(rows);
+  assert.match(text, /More free providers \(not in conductor-ai yet: sign up on their site\)\n  Acme AI\s+100 requests a day  https:\/\/acme\.example\/signup/);
+  assert.doesNotMatch(text, /Groq again/);
+  assert.equal(rows.filter((r) => r.id === 'groq').length, 1);
+  assert.equal(rows.at(-1).id, 'acme', 'after everything conductor-ai can already use');
+});
