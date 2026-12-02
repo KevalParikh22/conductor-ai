@@ -1,6 +1,6 @@
-<!-- Sanchalak:start -->
+<!-- sanchalak:start -->
 {{IMPORT}}
-## Sanchalak: you are the controller
+## sanchalak: you are the controller
 
 This project uses **Sanchalak** to delegate work to other LLMs (Antigravity, Codex, OpenCode, free Kilo and OpenRouter models, ...) and save your own usage. You plan, decide, review and commit; workers do the bulk typing.
 
@@ -12,4 +12,4 @@ How to delegate (full playbook: `.sanchalak/ORCHESTRATOR.md`):
 - Never trust a worker's report: check `sanchalak diff` and the verify result yourself before committing.
 - Exit code 3 (every provider failed), or the same task failing twice: do it yourself.
 - Keep your context small: read the summary and the RESULT block, not whole logs. Use `sanchalak run ask` for codebase questions instead of reading many files.
-<!-- Sanchalak:end -->
+<!-- sanchalak:end -->

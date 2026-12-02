@@ -63,7 +63,7 @@ To check one task's work without spending your own context, ask the **sanchalak-
 `sanchalak run review --plan docs/plan/<slug>.md`. Triage every finding yourself (reviewers produce false positives). Fix the real ones.
 
 ### 4b. Guards
-If `git push` is refused with "Sanchalak: the last verify failed", don't work around it: fix the failures and run `sanchalak verify` (a pass unblocks it). Use `sanchalak guard allow` only when the user agrees to push failing work.
+If `git push` is refused with "sanchalak: the last verify failed", don't work around it: fix the failures and run `sanchalak verify` (a pass unblocks it). Use `sanchalak guard allow` only when the user agrees to push failing work.
 
 ### 5. Handoff
 Keep `HANDOFF.md` current, especially when any tool is close to its limit.

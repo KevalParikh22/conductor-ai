@@ -2,7 +2,7 @@
 description: Execute a whole plan with worker LLMs in one call (tasks in parallel by their depends, merged and verified by Sanchalak), then review
 argument-hint: <plan-file> [from-task-id]
 disable-model-invocation: true
-allowed-tools: Read, Edit, Bash(Sanchalak:*), Bash(git status:*), Bash(git diff:*), Bash(git add:*), Bash(git commit:*), Bash(git log:*), Bash(git merge:*), Bash(git stash push:*), Bash(git stash list), Bash(git switch -c:*)
+allowed-tools: Read, Edit, Bash(sanchalak:*), Bash(git status:*), Bash(git diff:*), Bash(git add:*), Bash(git commit:*), Bash(git log:*), Bash(git merge:*), Bash(git stash push:*), Bash(git stash list), Bash(git switch -c:*)
 ---
 
 You are the controller (see `.sanchalak/ORCHESTRATOR.md`). Execute `$ARGUMENTS` (from the given task id, if one is given).

@@ -3,7 +3,7 @@ name: sanchalak-plan
 description: "Controller plans a feature into small delegable tasks (writes docs/plan/<slug>.md)"
 argument-hint: "<what to build>"
 disable-model-invocation: true
-allowed-tools: "Read, Write, Edit, Glob, Grep, Bash(Sanchalak run ask:*), Bash(Sanchalak status:*), Bash(Sanchalak plan check:*), Bash(git status:*), Bash(git switch -c:*), Bash(git branch:*)"
+allowed-tools: "Read, Write, Edit, Glob, Grep, Bash(sanchalak run ask:*), Bash(sanchalak status:*), Bash(sanchalak plan check:*), Bash(git status:*), Bash(git switch -c:*), Bash(git branch:*)"
 ---
 
 You are the controller (see `.sanchalak/ORCHESTRATOR.md`). Plan: **the arguments the user gave**

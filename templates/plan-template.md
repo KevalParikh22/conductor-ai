@@ -14,7 +14,7 @@
 
 ## Tasks
 
-<!-- Tasks with no unmet `depends on` and no shared files can run in parallel (Sanchalak batch). -->
+<!-- Tasks with no unmet `depends on` and no shared files can run in parallel (sanchalak batch). -->
 
 ### T1: <title>
 - **role:** build | fix | test | docs | controller

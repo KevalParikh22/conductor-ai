@@ -3,7 +3,7 @@ name: sanchalak-ask
 description: "Ask a worker LLM (big-context Gemini first) a read-only question about the code, saving controller tokens"
 argument-hint: "<question> [--save path.md]"
 disable-model-invocation: true
-allowed-tools: "Read, Bash(Sanchalak run ask:*), Bash(git status:*)"
+allowed-tools: "Read, Bash(sanchalak run ask:*), Bash(git status:*)"
 ---
 
 Run in the background: `sanchalak run ask the arguments the user gave`
