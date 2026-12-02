@@ -1,0 +1,54 @@
+# Weekly: refresh the free-provider candidates found on freeairouter.com (scripts/free-directory.mjs) and open a PR,
+# so a person checks every change on the provider's own page before anything reaches users (src/data/free-directory.json
+# is edited by hand only).
+name: free-directory
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: free-directory
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: phase2 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: .cache/free-directory
+          key: free-directory-${{ github.run_id }}
+          restore-keys: free-directory-
+      - run: node scripts/free-directory.mjs
+      - name: Summarise the change
+        id: diff
+        run: |
+          node -e '
+            const fs = require("fs"), { execSync } = require("child_process");
+            const now = JSON.parse(fs.readFileSync("data/free-candidates.json", "utf8"));
+            let before = { candidates: [] };
+            try { before = JSON.parse(execSync("git show HEAD:data/free-candidates.json", { encoding: "utf8" })); } catch {}
+            const ids = (x) => new Set(x.candidates.map((c) => c.domain));
+            const a = ids(before), b = ids(now);
+            const added = [...b].filter((d) => !a.has(d)), removed = [...a].filter((d) => !b.has(d));
+            const body = [`Pages read: ${now.counts.pages}. Candidates: ${now.candidates.length}.`, "",
+              added.length ? `New (check each on the provider’s own page before adding it to src/data/free-directory.json):\n${added.map((d) => `- ${d}`).join("\n")}` : "No new candidates.",
+              removed.length ? `\nNo longer listed or no longer up:\n${removed.map((d) => `- ${d}`).join("\n")}` : ""].join("\n");
+            fs.writeFileSync(process.env.GITHUB_OUTPUT, `body<<EOF\n${body}\nEOF\n`, { flag: "a" });
+          '
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/free-candidates
+          base: phase2
+          add-paths: data/free-candidates.json
+          commit-message: 'Free providers: refresh candidates from freeairouter.com'
+          title: 'Free providers: new candidates to check'
+          body: ${{ steps.diff.outputs.body }}
+          delete-branch: true
