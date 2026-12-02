@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`agy`) |
-| sanchalak name | `antigravity-cli` |
+| Sanchalak name | `antigravity-cli` |
 | Docs | https://antigravity.google/docs/permissions?tab=cli |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** edits inside the project only; shell commands sandboxed (no network, nothing outside the project and temp folders); git push/commit/reset and sudo denied
 - **Read roles:** no file writes in the project; read-only shell commands in the sandbox
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

@@ -2,7 +2,7 @@
 
 # Provider setup guides
 
-sanchalak can use **47 chat APIs** and **10 coding agents**. Each has a guide below. The quickest way to add any of them:
+Sanchalak can use **47 chat APIs** and **10 coding agents**. Each has a guide below. The quickest way to add any of them:
 
 ```bash
 sanchalak setup            # finds what you have, adds a free provider, tests

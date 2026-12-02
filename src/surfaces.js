@@ -26,7 +26,7 @@ export const ACTIONS = [
   { id: 'status', title: 'Providers, chains, controller and repo state', cli: 'sanchalak status', mcp: 'sanchalak_status', ui: 'GET /api/state', skill: '/sanchalak-status' },
   { id: 'quota', title: 'See how much of each free limit you have used, when it resets, and a forecast', cli: 'sanchalak quota', mcp: { na: 'sanchalak_status gives each provider\'s tightest limit' }, ui: { na: 'the Quota page comes with the redesigned UI (phase 2)' } },
   { id: 'free', title: 'List every free provider: limits, sign-up bonus, data use, how to add it', cli: 'sanchalak free', mcp: { na: 'a list for people choosing providers, not for a controller' }, ui: { na: 'the Free page comes with the redesigned UI (phase 2)' } },
-  { id: 'update', title: 'See whether a newer sanchalak is out, and install it', cli: 'sanchalak update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
+  { id: 'update', title: 'See whether a newer Sanchalak is out, and install it', cli: 'sanchalak update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'sanchalak doctor [--live]', mcp: 'sanchalak_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'sanchalak guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },
   { id: 'providers', title: 'Add a provider from the catalog', cli: 'sanchalak add <id> · sanchalak providers', mcp: { na: 'needs an API key: never through a model' }, ui: 'POST /api/providers/add' },
@@ -40,7 +40,7 @@ export const ACTIONS = [
   { id: 'init', title: 'Set up a project for a controller', cli: 'sanchalak init', mcp: { na: 'runs once, before the controller can use MCP' }, ui: 'POST /api/init' },
   { id: 'setup', title: 'First-time setup', cli: 'sanchalak setup', mcp: { na: 'runs before any controller is connected' }, ui: 'GET /api/state' },
   { id: 'worktree', title: 'List or remove task worktrees', cli: 'sanchalak worktree [rm]', mcp: { na: 'merging and removing branches is your call: the run page shows the commands' }, ui: { na: 'shown as commands on the run page' } },
-  { id: 'demo', title: 'See sanchalak work end to end on a throwaway project', cli: 'sanchalak demo [--keep]', mcp: { na: 'a first look for a person, not a task for a controller' }, ui: { na: 'runs in the terminal, with a live table; --keep leaves the project to open in sanchalak ui' } },
+  { id: 'demo', title: 'See Sanchalak work end to end on a throwaway project', cli: 'sanchalak demo [--keep]', mcp: { na: 'a first look for a person, not a task for a controller' }, ui: { na: 'runs in the terminal, with a live table; --keep leaves the project to open in sanchalak ui' } },
   { id: 'eval', title: 'Score sanchalak on tasks with hidden tests', cli: 'sanchalak eval [run]', mcp: { na: 'long and spends provider quota: run it yourself' }, ui: { na: 'long-running: use the terminal' } },
 ];
 
@@ -56,6 +56,6 @@ export function surfacesMarkdown() {
     'A dash means the action is left out of that surface on purpose, with the reason.', '',
     '| Action | CLI | MCP (controller) | UI (route) |', '|---|---|---|---|'];
   for (const a of ACTIONS.filter((x) => !x.internal)) L.push(`| ${a.title} | ${cell(a.cli)} | ${cell(a.mcp)} | ${cell(a.ui)} |`);
-  L.push('', 'Controller skills and commands (`/conduct-…`) call the MCP tools or the CLI; see `templates/commands/`.', '');
+  L.push('', 'Controller skills and commands (`/sanchalak-…`) call the MCP tools or the CLI; see `templates/commands/`.', '');
   return L.join('\n');
 }

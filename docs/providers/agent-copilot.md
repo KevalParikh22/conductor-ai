@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`copilot`) |
-| sanchalak name | `copilot-cli` |
+| Sanchalak name | `copilot-cli` |
 | Docs | https://docs.github.com/en/copilot/how-tos/copilot-cli |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** file tools limited to the project; git push/commit/reset and sudo denied; web and the built-in GitHub MCP tools off; shell commands are not OS-sandboxed (Copilot's --sandbox needs bubblewrap on Linux, so sanchalak leaves it to your Copilot settings)
 - **Read roles:** write tools, shell, web and memory denied; only its read and search tools run
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

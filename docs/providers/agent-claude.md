@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`claude`) |
-| sanchalak name | `claude-cli` |
+| Sanchalak name | `claude-cli` |
 | Docs | https://code.claude.com/docs/en/permissions |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** file edits auto-approved; shell commands that would ask are refused; git push/commit/reset and sudo denied
 - **Read roles:** edit tools disabled; shell commands that would ask are refused
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

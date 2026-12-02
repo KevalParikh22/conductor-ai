@@ -10,7 +10,7 @@ Everything you need to use Sanchalak, in the order you'll need it.
 - [How it works](ARCHITECTURE.md).
 
 **Contents:**
-1. [What Sanchalak is](#1-what-conductor-is)
+1. [What Sanchalak is](#1-what-sanchalak-is)
 2. [Global or project: what lives where](#2-global-or-project-what-lives-where)
 3. [Install (once per machine)](#3-install-once-per-machine)
 4. [Set up a project (once per project)](#4-set-up-a-project-once-per-project)
@@ -18,7 +18,7 @@ Everything you need to use Sanchalak, in the order you'll need it.
 6. [Controllers](#6-controllers)
 7. [Skills: one library for every controller and worker](#7-skills-one-library-for-every-controller-and-worker)
 8. [CLI and UI side by side](#8-cli-and-ui-side-by-side)
-9. [sanchalak's files and git](#9-conductors-files-and-git)
+9. [Sanchalak's files and git](#9-sanchalaks-files-and-git)
 10. [Limits, time limits and fallback](#10-limits-time-limits-and-fallback)
 11. [tmux and editors](#11-tmux-and-editors)
 12. [Cloud, CI and servers](#12-cloud-ci-and-servers)
@@ -114,7 +114,7 @@ Setup does the following:
 
 **API providers (optional):** `sanchalak providers --free` lists 45. `sanchalak add groq` then asks for the key (hidden input), lets you pick a model, tests it and adds it to the roles. To manage keys: `sanchalak keys`, or the UI's **API keys** page.
 
-**Plugin (recommended for Claude Code and Antigravity):** it brings the `conduct-*` skills, Sanchalak's MCP tools and a startup check, in one install per machine. You still need the CLI installed, since the plugin calls it.
+**Plugin (recommended for Claude Code and Antigravity):** it brings the `sanchalak-*` skills, Sanchalak's MCP tools and a startup check, in one install per machine. You still need the CLI installed, since the plugin calls it.
 
 | Tool | Install |
 |---|---|
@@ -194,10 +194,10 @@ In your controller, inside the project:
 
 | Controller | Commands | Sanchalak's MCP tools | One-time step |
 |---|---|---|---|
-| **Claude Code** | `/conduct-*` in `.claude/commands` (or the plugin's skills) | from `.mcp.json` or the plugin | Approve the "Sanchalak" server when Claude asks, or install the plugin |
-| **Antigravity** (Gemini) | `conduct-*` skills in `.agents/skills` (or the plugin's skills) | only from agy's own config or a plugin | Install the plugin (section 3), or `agy mcp add sanchalak sanchalak mcp` |
-| **Codex** | `conduct-*` skills in `.agents/skills` | only from `~/.codex/config.toml` | `codex mcp add sanchalak -- sanchalak mcp` |
-| **OpenCode** | `conduct-*` skills in `.agents/skills` | from `opencode.json` | none |
+| **Claude Code** | `/sanchalak-*` in `.claude/commands` (or the plugin's skills) | from `.mcp.json` or the plugin | Approve the "Sanchalak" server when Claude asks, or install the plugin |
+| **Antigravity** (Gemini) | `sanchalak-*` skills in `.agents/skills` (or the plugin's skills) | only from agy's own config or a plugin | Install the plugin (section 3), or `agy mcp add sanchalak sanchalak mcp` |
+| **Codex** | `sanchalak-*` skills in `.agents/skills` | only from `~/.codex/config.toml` | `codex mcp add sanchalak -- sanchalak mcp` |
+| **OpenCode** | `sanchalak-*` skills in `.agents/skills` | from `opencode.json` | none |
 
 **To switch a project's controller:**
 - CLI: `sanchalak init --controller <name>`.
@@ -277,8 +277,8 @@ metadata:
 # >>> sanchalak: local files, not committed (sanchalak init --share keeps them in git)
 .sanchalak/
 docs/plan/
-.claude/commands/conduct-*
-.agents/skills/conduct-*/
+.claude/commands/sanchalak-*
+.agents/skills/sanchalak-*/
 AGENTS.md
 …
 # <<< sanchalak
@@ -338,7 +338,7 @@ tmux new-session -d -s sanchalak -c "$PWD" 'claude' \; split-window -h -c "$PWD"
 - Run the UI in a pane with `sanchalak ui --no-open`. On a server, tunnel it first: `ssh -L 4545:127.0.0.1:4545 host`.
 
 **VS Code:**
-- **Claude Code extension:** it reads the same `.mcp.json` and `/conduct-*` commands as the terminal.
+- **Claude Code extension:** it reads the same `.mcp.json` and `/sanchalak-*` commands as the terminal.
 - **Copilot agent mode** (and other MCP extensions): `sanchalak init --vscode` writes `.vscode/mcp.json`. It does this automatically when the project already has a `.vscode/` folder. Then ask the agent, e.g. *"use sanchalak_run with role test to add tests for src/auth"*.
 - **Cursor:** reads `.cursor/mcp.json` in the `.mcp.json` shape.
 - **Review as you go:** keep Source Control open. Workers never commit on your branch, and parallel tasks appear as `sanchalak/<id>` branches.
@@ -387,7 +387,7 @@ sanchalak init
 **Remove from a project:**
 1. Delete Sanchalak's files:
    ```bash
-   rm -rf .sanchalak .claude/commands/conduct-*.md .agents/skills/conduct-*
+   rm -rf .sanchalak .claude/commands/sanchalak-*.md .agents/skills/sanchalak-*
    ```
 2. Remove the `<!-- sanchalak:… -->` blocks from `CLAUDE.md`, `GEMINI.md` and `AGENTS.md`.
 3. Remove the `sanchalak` MCP entry and the Sanchalak block in `.gitignore`.
@@ -407,7 +407,7 @@ Your settings, keys and skill library are kept in `~/.config/sanchalak`; delete 
 | `working tree is dirty` | Commit or stash first; that's what makes stash-on-failure safe. After `init`, commit `.gitignore` |
 | `on protected branch "main"` | `git switch -c feat/<name>`. Workers never write on main |
 | Controller doesn't see Sanchalak's tools | Section 6: approve it (Claude), or register it once (Antigravity, Codex) |
-| `/conduct-*` or `conduct-*` skills missing | Open the controller in the project folder, or run `sanchalak init` again |
+| `/sanchalak-*` or `sanchalak-*` skills missing | Open the controller in the project folder, or run `sanchalak init` again |
 | Antigravity attempt `denied: command`, or the warning "refused N action(s)" | agy needed a shell command that has no allow rule; headless runs can't ask. Add it to `allowCommands` in Settings (the verify command and common build/test commands are allowed already) |
 | `sanchalak: command not found` inside the controller | Install globally so its shell finds it (`which sanchalak`) |
 | A worker always fails | Its log is `.sanchalak/runs/<run>/<provider>.log`: usually a login, or changed CLI flags |

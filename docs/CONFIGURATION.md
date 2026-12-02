@@ -39,7 +39,7 @@ Merge rules: `providers` and `settings` merge field by field; each role's chain 
 
 ## Controller
 
-`claude-code` (default) · `antigravity` · `codex-cli` · `opencode`. (`gemini-cli` was removed; configs that name it switch to `antigravity`.) Change it in the UI (Controller → Apply to this project) or with `sanchalak init --controller <name>`. Applying writes that agent's instruction file, its `/conduct-*` commands and an MCP entry.
+`claude-code` (default) · `antigravity` · `codex-cli` · `opencode`. (`gemini-cli` was removed; configs that name it switch to `antigravity`.) Change it in the UI (Controller → Apply to this project) or with `sanchalak init --controller <name>`. Applying writes that agent's instruction file, its `/sanchalak-*` commands and an MCP entry.
 
 ## Roles
 
@@ -208,7 +208,7 @@ Your controller's context is the expensive part, so Sanchalak keeps what it read
 - **Smart selector** (`smartSelect`). Each run's summary shows a `selector:` line when it reorders a chain, e.g. `small task (1 file): free API models first`.
 - **Compact diffs.** `sanchalak diff` (working tree, new files included), `sanchalak diff sanchalak/T3` (a parallel task's branch) or `sanchalak diff A..B`. Whitespace-only changes, lockfiles, build output and source maps are listed but not shown, with 2 lines of context and long files cut (`--lines`). It prints how much of the full diff it showed. Review workers get the same compact diff.
 - **Trimmed reports.** `report.md` starts at the worker's `## RESULT` line, so tool transcripts printed before it never reach the controller.
-- **The `/conduct-*` commands** tell the controller to read only the summary, `report.md` and `sanchalak diff`.
+- **The `/sanchalak-*` commands** tell the controller to read only the summary, `report.md` and `sanchalak diff`.
 - **What it adds up to.** Each run's summary has a `context:` line, `sanchalak diff` prints how much it kept out, and `sanchalak usage` and the Runs page total them. These are estimates of context kept out of each model (about 4 characters per token), not measured Claude usage:
   - **Controller tokens:** diff and report text kept out of Claude's context.
   - **Worker tokens:** compacted review diffs.

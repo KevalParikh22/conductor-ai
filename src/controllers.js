@@ -215,7 +215,7 @@ export function checkControllerFiles(root, controller) {
 export function controllersMarkdown() {
   const c = (v) => (v ? `\`${v}\`` : '—');
   const L = ['# Controllers', '', 'Generated from `CONTROLLERS` in `src/presets.js` by `node scripts/gen-controller-docs.mjs`; a test keeps it in step.', '',
-    'The controller is the tool you talk to (it plans and reviews); sanchalak writes its files in the format each one reads.', '',
+    'The controller is the tool you talk to (it plans and reviews); Sanchalak writes its files in the format each one reads.', '',
     '| Controller | Instructions | Commands | Skills | Rules | Reviewer subagent | MCP | Push guard |', '|---|---|---|---|---|---|---|---|'];
   for (const [n, d] of Object.entries(CONTROLLERS)) {
     L.push(`| **${d.label}** (\`${n}\`) | ${c(d.file)}${d.import ? ` imports ${c(d.import)}` : ''} | ${d.commands ? `${d.commands.as} in ${c(d.commands.dir)}` : '—'} | ${c(d.skills)} | ${d.rules?.dir ? `${c(d.rules.dir)} (${d.rules.format})` : d.rules?.block ? `a block in ${c(d.rules.block)}` : '—'} | ${d.reviewer ? `${c(d.reviewer.file)}` : '—'} | ${d.mcp?.file ? c(d.mcp.file) : d.mcp?.register ? `register once with \`${d.mcp.register} mcp add …\`` : '—'} | ${d.hooks ? c(d.hooks.file) : 'not yet'} |`);
@@ -223,13 +223,13 @@ export function controllersMarkdown() {
   L.push('', '## Adding a controller', '',
     'Most coding agents read the same files as one of these (AGENTS.md, `.agents/skills`, an `mcpServers` JSON file). Then a new controller is a data entry, no code:', '',
     '```bash', 'sanchalak controller add copilot --like codex-cli --label "Copilot CLI"', 'sanchalak controller check', 'sanchalak init --controller copilot', '```', '',
-    'It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `sanchalak doctor` reports an entry that names a format sanchalak cannot write.', '',
-    '**Formats sanchalak can write:**', '',
+    'It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `sanchalak doctor` reports an entry that names a format Sanchalak cannot write.', '',
+    '**Formats Sanchalak can write:**', '',
     `- rules: ${Object.keys(RULE_FORMATS).map((x) => `\`${x}\``).join(', ')}, or \`{ "block": "AGENTS.md" }\``,
     `- reviewer: ${Object.keys(REVIEWER_FORMATS).map((x) => `\`${x}\``).join(', ')}`,
     `- mcp: ${MCP_FORMATS.map((x) => `\`${x}\``).join(', ')}, or a \`register\` note for tools that keep MCP servers in their own config`,
     `- hooks (the push guard): ${HOOK_FORMATS.map((x) => `\`${x}\``).join(', ')}`,
     `- commands: as ${COMMAND_KINDS.map((x) => `\`${x}\``).join(' or ')}`, '',
-    'A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before sanchalak claims it works: hook and permission formats are where tools differ most.', '');
+    'A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before Sanchalak claims it works: hook and permission formats are where tools differ most.', '');
   return L.join('\n');
 }
