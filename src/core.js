@@ -184,6 +184,9 @@ const CHAT_REPORT = `After the file blocks, end with this report:
 - not run (no tool access)
 ## Notes
 - assumptions, open questions, problems you noticed`;
+// read roles (review, ask) on a chat API: the role prompts say "open files for context", which a model with no tools
+// answers with tool-call JSON instead of a review
+const CHAT_READ = 'You are answering through a chat API: you have NO tools. You cannot open files, search or run commands, and nobody will run them for you. Everything you get is in the user message (the diff, and file contents where given). Do not ask to read anything: answer now, in this reply, in the output format above.';
 const CHAT_CLOSE = '\n---\nReply now, in this message: a <<<FILE block (whole file) or <<<EDIT block (SEARCH/REPLACE hunks, for an existing file over ~100 lines) for every file the task needs, then the report. You cannot read files or run commands; everything you need is above.\n';
 const CHAT_REPAIR = 'Your reply had no <<<FILE blocks, so nothing was applied. You have no tools: you cannot read files, search or run commands, and nobody will do it for you. Everything you need is in my first message. Reply now with the complete <<<FILE blocks for every file the task needs (exact format: a line "<<<FILE path", the whole file, then a line "FILE>>>"), then the report.';
 const chatEditRepair = (failed) => `These EDIT blocks were not applied, and nothing in those files changed: ${failed.join('; ')}. Your other files were applied. Each SEARCH must copy the current lines of the file exactly (same spaces and indentation) and match exactly one place: add surrounding lines to make it unique. Reply now with corrected blocks for only those files (<<<EDIT, or the whole file as <<<FILE), then the report.`;
@@ -413,7 +416,7 @@ async function dispatchOnce(cfg, opts) {
   // Fixed text only, so providers can cache it (H8); the task goes in the user message.
   const chatSystem = mode === 'write'
     ? `${loadPrompt('_chat_worker')}\n## Your job\n${CHAT_JOB[role] || CHAT_JOB.build}\n\n${loadPrompt('_chat_write')}\n\n${CHAT_REPORT}`
-    : `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}`;
+    : `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}\n\n${CHAT_READ}`;
   let work = root; // where the worker runs: the repo, or its own worktree
   // V12: seconds spent in each step of this run (context, base, guard, verify, checks, repro, isolate, review)
   const timings = {};

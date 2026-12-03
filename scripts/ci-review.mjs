@@ -1,94 +1,125 @@
+// C6: Sanchalak on pull requests (action.yml runs this). Reviews the PR's diff with your chosen providers, runs the
+// project's verify command, and keeps one comment on the PR up to date. Never pushes. On a fork's PR GitHub gives no
+// secrets and a read-only token: only keyless providers run, and the result goes to the job summary instead.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { DEFAULT_PROVIDERS } from '../src/presets.js';
+import { CATALOG, BUILTIN_ALIASES, providerFromCatalog } from '../src/catalog.js';
+import { parseFindings } from '../src/review.js';
 
-export const COMMENT_MARKER = '<!-- sanchalak-ci-review -->';
+export const COMMENT_MARKER = '<!-- sanchalak-review -->';
+const MAX_FINDINGS = 15;
 
-export function ciConfig({ providers = {}, env = {}, sandbox = 'off', verify = true } = {}) {
-  const entries = Array.isArray(providers) ? providers.map((p) => [p.name, p]) : Object.entries(providers);
-  const configured = {};
-  for (const [name, provider] of entries) {
-    const key = provider.apiKeyEnv;
-    const enabled = name === 'kilo-free' || !key || Boolean(env[key]);
-    configured[name] = { ...provider, enabled };
-  }
-  if (!configured['kilo-free']) configured['kilo-free'] = { type: 'openai', enabled: true, apiKeyEnv: '', model: '' };
-  return { version: 1, providers: configured, settings: { sandbox, verify } };
+/** A provider entry for a catalog id or built-in alias; enabled only when it needs no key or its key is in env. */
+function providerFor(name, env) {
+  const alias = BUILTIN_ALIASES[name];
+  const p = alias ? providerFromCatalog(alias[0], alias[1]) : CATALOG[name] ? providerFromCatalog(name) : null;
+  if (!p) return null;
+  const keyless = !p.apiKeyEnv || p.apiKeyOptional;
+  return { ...p, enabled: keyless || !!env[p.apiKeyEnv] };
 }
 
-function summaryText(summary) {
-  if (typeof summary === 'string') {
-    try { return summaryText(JSON.parse(summary)); } catch { return summary; }
+/** The CI config: the providers asked for (unknown names reported), the review chain, sandbox and verify. */
+export function ciConfig({ providers = 'kilo-free', env = {}, sandbox = 'auto', verify = '' } = {}) {
+  const names = String(providers).split(',').map((s) => s.trim()).filter(Boolean);
+  const out = { providers: {}, roles: { review: [] }, settings: { sandbox, autoVerify: false } };
+  const unknown = [], noKey = [];
+  for (const name of names) {
+    const p = providerFor(name, env);
+    if (!p) { unknown.push(name); continue; }
+    out.providers[name] = p;
+    if (p.enabled) out.roles.review.push(name); else noKey.push(`${name} (set ${p.apiKeyEnv})`);
   }
-  if (summary == null) return 'No review summary was produced.';
-  if (Array.isArray(summary.findings)) {
-    const heading = summary.verdict ? `## ${summary.verdict}` : '## Findings';
-    return [heading, ...summary.findings.map((f) => typeof f === 'string' ? `- ${f}` : `- ${f.severity ? `[${f.severity}] ` : ''}${f.file || ''}${f.line ? `:${f.line}` : ''}${f.file ? ': ' : ''}${f.message || f.title || JSON.stringify(f)}`)].join('\n');
-  }
-  return typeof summary.summary === 'string' ? summary.summary : JSON.stringify(summary, null, 2);
+  if (verify && verify !== 'false' && verify !== 'true') out.settings.verify = verify;
+  return { config: out, unknown, noKey };
 }
 
-export function prComment({ summary, verify, provider, env = process.env } = {}) {
-  let text = summaryText(summary);
-  const secrets = Object.values(env).filter((v) => typeof v === 'string' && v.length > 0).sort((a, b) => b.length - a.length);
-  for (const secret of secrets) text = text.split(secret).join('[redacted]');
-  const findings = text.split('\n').filter((line) => /^\s*(?:[-*+]\s+|\d+[.)]\s+|\[[^]]+])/.test(line));
-  const shown = findings.slice(0, 15);
-  if (findings.length > 15) shown.push(`- ${findings.length - 15} more finding(s) omitted.`);
-  const body = findings.length ? shown.join('\n') : text;
-  return `${COMMENT_MARKER}\n## Sanchalak CI review\n\n${body}\n\n${verify === false ? 'Verification was skipped.' : 'Verification completed.'}${provider ? `\n\nProvider: ${provider}` : ''}`;
+/** The verdict word from a summary's status line ("## VERDICT: CHANGES_REQUESTED" → CHANGES_REQUESTED). */
+export const verdictOf = (status) => (String(status || '').match(/VERDICT:\s*\**\s*(APPROVE|CHANGES_REQUESTED)/i) || [])[1]?.toUpperCase() || null;
+
+/** The PR comment: marker, verdict, findings (at most 15), verify, who reviewed. No env, keys or the full report. */
+export function prComment({ verdict, findings = [], provider, verify, error, notes = [] }) {
+  const L = [COMMENT_MARKER, '## Sanchalak review', ''];
+  if (error) L.push(`Review did not finish: ${String(error).split('\n')[0].slice(0, 300)}`, '');
+  else L.push(`**${verdict === 'CHANGES_REQUESTED' ? 'Changes requested' : verdict === 'APPROVE' ? 'Approved' : 'No verdict'}**${provider ? ` (reviewed by ${provider})` : ''}`, '');
+  if (findings.length) {
+    L.push(`### Findings (${findings.length})`);
+    for (const f of findings.slice(0, MAX_FINDINGS)) L.push(`- **${f.severity || 'unknown'}** \`${f.file || '?'}${f.line ? `:${f.line}` : ''}\`: ${String(f.text || '').split('\n')[0].replace(/^`?[\w./@-]+:\d+(?:-\d+)?`?:?\s*/, '').slice(0, 300)}`);
+    if (findings.length > MAX_FINDINGS) L.push(`- …and ${findings.length - MAX_FINDINGS} more`);
+    L.push('');
+  } else if (!error) L.push('No findings.', '');
+  if (verify) L.push(`**Verify:** ${verify.status}${verify.cmd ? ` (\`${verify.cmd}\`)` : ''}${verify.sandbox && verify.sandbox !== 'none' ? `, sandbox: ${verify.sandbox}` : ', not sandboxed'}`, '');
+  for (const n of notes) L.push(`> ${n}`);
+  L.push('', '_Advisory: a model reviewed this diff. Check the findings before acting on them._');
+  return L.join('\n') + '\n';
 }
 
-export async function upsertComment({ repo, pr, token, body, fetch: fetchImpl = globalThis.fetch }) {
+/** Edit the PR's marker comment, or post one. */
+export async function upsertComment({ repo, pr, token, body, fetch: f = globalThis.fetch }) {
   const base = `https://api.github.com/repos/${repo}/issues/${pr}/comments`;
   const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'x-github-api-version': '2022-11-28' };
-  const response = await fetchImpl(`${base}?per_page=100`, { headers });
-  if (!response.ok) throw new Error(`GitHub comment lookup failed (${response.status})`);
-  const comments = await response.json();
-  const old = comments.find((comment) => comment.body?.includes(COMMENT_MARKER));
-  const result = await fetchImpl(old ? `${base}/${old.id}` : base, {
-    method: old ? 'PATCH' : 'POST', headers, body: JSON.stringify({ body }),
-  });
-  if (!result.ok) throw new Error(`GitHub comment update failed (${result.status})`);
-  return result.json();
+  // shortcut: reads the first 100 comments only; on a PR with more, an older marker comment may be missed (a second one is posted)
+  const list = await f(`${base}?per_page=100`, { headers });
+  if (!list.ok) throw new Error(`listing comments failed (${list.status})`);
+  const old = (await list.json()).find((c) => typeof c.body === 'string' && c.body.startsWith(COMMENT_MARKER));
+  const res = await f(old ? `https://api.github.com/repos/${repo}/issues/comments/${old.id}` : base, { method: old ? 'PATCH' : 'POST', headers, body: JSON.stringify({ body }) });
+  if (!res.ok) throw new Error(`${old ? 'updating' : 'posting'} the comment failed (${res.status})`);
+  return old ? 'updated' : 'posted';
 }
 
-export async function main(env = process.env) {
+/** Exit code: 0 unless fail-on asks for more. */
+export function exitCode(failOn, { verdict, verify }) {
+  const on = String(failOn || '').split(',').map((s) => s.trim());
+  if (on.includes('changes') && verdict === 'CHANGES_REQUESTED') return 1;
+  if (on.includes('verify') && verify?.status === 'FAIL') return 1;
+  return 0;
+}
+
+export async function main(env = process.env, { exec = execFileSync, fetch: f = globalThis.fetch } = {}) {
   const event = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
   const pr = event.pull_request;
-  if (!pr?.number || !pr.base?.ref) throw new Error('GitHub event is missing pull request details');
-  const workspace = env.GITHUB_WORKSPACE || process.cwd();
-  const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-  const binary = path.resolve(scriptDir, '../bin/sanchalak.js');
-  const home = env.SANCHALAK_HOME || path.join(workspace, '.sanchalak-ci');
+  if (!pr?.number || !pr.base?.ref) { console.error('sanchalak: this action runs on pull_request events'); return 1; }
+  const fork = !!pr.head?.repo?.fork;
+  const work = env.GITHUB_WORKSPACE || process.cwd();
+  const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'sanchalak.js');
+  // settings live outside the repository, in the runner's temp folder, and are gone with the runner
+  const home = path.join(env.RUNNER_TEMP || fs.mkdtempSync(path.join(os.tmpdir(), 'sanchalak-ci-')), 'sanchalak-home');
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(ciConfig({ providers: DEFAULT_PROVIDERS, env, sandbox: env.SANCHALAK_CI_SANDBOX || 'off', verify: env.SANCHALAK_CI_VERIFY !== 'false' }), null, 2));
-  const runEnv = { ...env, SANCHALAK_HOME: home, SANCHALAK_NO_LIVE_CATALOG: '1', SANCHALAK_NO_UPDATE_CHECK: '1' };
-  let review;
-  let verified = false;
-  try {
-    review = execFileSync(process.execPath, [binary, 'review', '--base', `origin/${pr.base.ref}`, '--json'], { cwd: workspace, env: runEnv, encoding: 'utf8' });
-    if (env.SANCHALAK_CI_VERIFY !== 'false') {
-      execFileSync(process.execPath, [binary, 'verify', '--json'], { cwd: workspace, env: runEnv, encoding: 'utf8' });
-      verified = true;
+  const { config, unknown, noKey } = ciConfig({ providers: env.INPUT_PROVIDERS || 'kilo-free', env, sandbox: env.INPUT_SANDBOX || 'auto', verify: env.INPUT_VERIFY || '' });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config, null, 2));
+  const notes = [];
+  if (unknown.length) notes.push(`Unknown providers ignored: ${unknown.join(', ')}.`);
+  if (noKey.length) notes.push(`Not used (no key${fork ? ': a fork\'s PR gets no secrets' : ''}): ${noKey.join(', ')}.`);
+  const runEnv = { ...env, SANCHALAK_HOME: home, SANCHALAK_NO_LIVE_CATALOG: '1', SANCHALAK_NO_UPDATE_CHECK: '1', NO_COLOR: '1' };
+  const json = (args) => {
+    try { return JSON.parse(exec(process.execPath, [bin, ...args, '--json'], { cwd: work, env: runEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })); }
+    catch (e) { try { return JSON.parse(String(e.stdout || '')); } catch { return { error: String(e.stderr || e.message || e).trim() } } }
+  };
+  let verdict = null, findings = [], provider = null, error = null;
+  if (!config.roles.review.length) error = 'no provider could run (none keyless, and no key set)';
+  else {
+    const s = json(['review', '--base', `origin/${pr.base.ref}`]);
+    if (s.error || !s.winner) error = s.error || 'every provider failed';
+    else {
+      verdict = verdictOf(s.status);
+      provider = s.winner;
+      if (!verdict) error = `${s.winner}'s answer had no review in it (no VERDICT line); try another provider`;
+      try { findings = parseFindings(fs.readFileSync(path.resolve(work, s.report), 'utf8')); } catch { /* no report: no findings */ }
     }
-  } catch (error) {
-    review = error.stdout?.toString() || error.stderr?.toString() || error.message;
   }
-  const body = prComment({ summary: review, verify: verified, provider: env.SANCHALAK_CI_PROVIDER, env });
-  const writeSummary = () => { if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${body}\n`); };
-  if (pr.head?.repo?.fork) { writeSummary(); return 0; }
-  try {
-    await upsertComment({ repo: env.GITHUB_REPOSITORY, pr: pr.number, token: env.GITHUB_TOKEN, body });
-    return 0;
-  } catch {
-    writeSummary();
-    return 1;
+  const verify = env.INPUT_VERIFY === 'false' ? null : json(['verify']);
+  const body = prComment({ verdict, findings, provider, verify: verify && !verify.error ? verify : verify ? { status: 'ERROR', cmd: '' } : null, error, notes });
+  const summary = () => { if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, body); };
+  if (fork) summary();
+  else {
+    try { console.log(`sanchalak: comment ${await upsertComment({ repo: env.GITHUB_REPOSITORY, pr: pr.number, token: env.INPUT_GITHUB_TOKEN || env.GITHUB_TOKEN, body, fetch: f })}`); }
+    catch (e) { console.error(`sanchalak: ${e.message}; the result is in the job summary`); summary(); }
   }
+  return exitCode(env.INPUT_FAIL_ON, { verdict, verify });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error.message); process.exitCode = 1; });
+  main().then((code) => { process.exitCode = code; }, (e) => { console.error(`sanchalak: ${e.message}`); process.exitCode = 1; });
 }
