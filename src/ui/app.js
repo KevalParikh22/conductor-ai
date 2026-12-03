@@ -8,6 +8,7 @@ function go(page) {
   const h = new URLSearchParams(location.hash.slice(1)); h.set('p', page); h.delete('run'); runOpen = null; runDet = null;
   history.pushState(null, '', `#${h}`);
   if (page === 'providers') loadAccounts(true);
+  if (page === 'playground') api('GET', '/api/playground').then((d) => { playgroundData = d; if (tab === 'playground') render(); }, (e) => toast(e.message));
   render(); setNav(false);
   scrollTo(0, 0); $('#main').focus({ preventScroll: true }); // a new page starts at its top, and keyboard and screen-reader users land in it
 }
@@ -15,6 +16,7 @@ addEventListener('popstate', () => { tab = pageFromHash(); const r = new URLSear
 // small stroke icons (24x24 paths), drawn for this page
 const ICONS = {
   overview: 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',
+  playground: 'M12 2v10l7 4M4.9 4.9a10 10 0 1 0 14.2 0',
   runs: 'M22 12h-4l-3 8L9 4l-3 8H2', batches: 'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
   roles: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   routing: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
@@ -42,7 +44,7 @@ const icon = (n, t = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
 // The sidebar, by group. A new page is one [id, label] line here, an icon in ICONS and a function in views;
 // the command palette and the address (#p=<id>) pick it up from this list.
 const NAV = [
-  ['Work', [['overview', 'Overview'], ['runs', 'Runs'], ['batches', 'Batches']]],
+  ['Work', [['overview', 'Overview'], ['runs', 'Runs'], ['batches', 'Batches'], ['playground', 'Playground']]],
   ['Workers', [['providers', 'Providers'], ['roles', 'Roles'], ['routing', 'Routing rules'], ['quota', 'Quota'], ['free', 'Free models']]],
   ['Knowledge', [['skills', 'Skills'], ['lessons', 'Lessons & rules']]],
   ['Configure', [['keys', 'API keys'], ['settings', 'Settings'], ['setup', 'Setup']]],
@@ -544,6 +546,11 @@ function planBoards(runs) {
   }).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 }
 const views = {
+  playground() {
+    const head = '<div class="head"><h1>Playground</h1><p class="sub">Run one task with several providers and compare the results.</p></div>';
+    const plays = playgroundData?.plays || [];
+    return `${head}<div class="card"><h2>Start a comparison</h2><label class="f">Task <textarea id="pg-task" rows="3"></textarea></label><div class="row"><label class="f">Providers (comma separated) <input id="pg-providers" value="${esc(Object.keys(W.providers).filter((n) => W.providers[n].enabled).slice(0, 2).join(','))}"></label><label class="f">Role <input id="pg-role" value="build"></label></div><label class="f">Files (comma separated) <input id="pg-files"></label><button class="btn primary" id="pg-start">Start playground</button></div><div class="card"><h2>Recent playgrounds</h2>${plays.length ? `<table><tr><th>Task</th><th>Providers</th><th>State</th><th>ID</th></tr>${plays.map((p) => `<tr><td>${esc(p.task)}</td><td>${esc(p.providers.map((x) => x.provider).join(', '))}</td><td>${esc(p.state)}</td><td class="mono">${esc(p.id)}</td></tr>`).join('')}</table>` : '<p class="note">No playground runs yet.</p>'}</div>`;
+  },
   quota() {
     const head = '<div class="head"><h1>Quota</h1><p class="sub">How much of each enabled provider\'s free limits you have used, and when they reset. Same as <span class="mono">sanchalak quota</span>.</p></div>';
     if (!quotaData) { loadQuota(); return head + '<div class="skel t" aria-busy="true"></div>'; }
@@ -904,7 +911,13 @@ const views = {
   },
 };
 
+let playgroundData = null;
+let playgroundLoading = false;
 function render() {
+  if (tab === 'playground' && !playgroundData && !playgroundLoading) {
+    playgroundLoading = true;
+    api('GET', '/api/playground').then((d) => { playgroundData = d; }, (e) => { playgroundData = { plays: [] }; toast(e.message); }).finally(() => { playgroundLoading = false; if (tab === 'playground') render(); });
+  }
   renderNav();
   // a redraw (a live refresh) keeps the sections you opened open
   const page = `${tab}|${runOpen || ''}`, same = page === render.page; render.page = page; // only within the same page
@@ -918,6 +931,7 @@ function render() {
 }
 
 function bind() {
+  const pg = $('#pg-start'); if (pg) pg.onclick = async () => { try { await api('POST', '/api/playground', { task: $('#pg-task').value, providers: $('#pg-providers').value, role: $('#pg-role').value, files: $('#pg-files').value.split(',').map((x) => x.trim()).filter(Boolean) }); playgroundData = await api('GET', '/api/playground'); render(); toast('Playground started'); } catch (e) { toast(e.message); } };
   const la = $('#ls-add'); if (la) la.onclick = async () => { try { lessonsData = await api('POST', '/api/lessons/add', { text: $('#ls-text').value.trim(), files: $('#ls-files').value.split(',').map((x) => x.trim()).filter(Boolean) }); render(); toast('Lesson added'); } catch (e) { toast(e.message); } };
   document.querySelectorAll('[data-lsrm]').forEach((b) => b.onclick = async () => { try { lessonsData = await api('POST', '/api/lessons/remove', { id: b.dataset.lsrm }); render(); toast('Removed'); } catch (e) { toast(e.message); } });
   document.querySelectorAll('[data-lspromote]').forEach((b) => b.onclick = async () => { try { const r = await api('POST', '/api/lessons/promote', { id: b.dataset.lspromote }); lessonsData = r; render(); toast(`Added to AGENTS.md: ${r.bullet}`); } catch (e) { toast(e.message); } });

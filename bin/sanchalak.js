@@ -424,7 +424,8 @@ async function main() {
       const task = [sub, ...rest].filter(Boolean).join(' ');
       if (!task || !o.provider) throw new UsageError('usage: sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]');
       const cfg = loadConfig();
-      const play = startPlay(root, { task, role: o.role || 'build', files: String(o.files || '').split(',').filter(Boolean), providers: String(o.provider).split(',').map((x) => x.trim()).filter(Boolean) });
+      const play = o.id ? readPlay(root, String(o.id)) : startPlay(root, { task, role: o.role || 'build', files: String(o.files || '').split(',').filter(Boolean), providers: String(o.provider).split(',').map((x) => x.trim()).filter(Boolean) });
+      if (!play) throw new UsageError(`no playground run matches "${o.id || ''}"`);
       await runPlay(cfg, play, { dispatch, concurrency: Number(o.concurrency) || cfg.settings?.playgroundConcurrency || 2,
         compactDiff: (_root, summary) => summary?.worktree?.base && summary?.worktree?.branch
           ? (({ text, chars, fullChars, files }) => ({ files, fullChars, text: chars > 20000 ? `${text.slice(0, 20000)}\n… (diff cut at 20,000 characters; see sanchalak diff ${summary.worktree.branch})` : text }))(compactDiff(_root, { range: `${summary.worktree.base}...${summary.worktree.branch}` })) : null });

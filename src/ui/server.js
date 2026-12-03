@@ -30,6 +30,7 @@ import { VERSION } from '../version.js';
 import * as git from '../git.js';
 import { ACCOUNT_KINDS, accountsEnabled, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
 import { UsageError } from '../core.js';
+import { startPlay, listPlays, readPlay } from '../playground.js';
 
 /** Minimal override: only what differs from `base`. */
 export { deepDiff } from '../util.js';
@@ -111,7 +112,7 @@ function guardState(root) {
 }
 
 let rechecking = false; // POST /api/recheck runs one at a time
-export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex') } = {}) {
+export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex'), spawnFn = spawn } = {}) {
   const root = findProjectRoot(cwd);
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   // the page's own stylesheet and script: a fixed list, read once, so no path from the URL ever reaches the disk
@@ -146,6 +147,29 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
       const route = `${req.method} ${url.pathname}`;
       switch (route) {
         case 'GET /api/state': return send(200, stateFor(root));
+        case 'GET /api/playground': return send(200, { plays: listPlays(root) });
+        case 'POST /api/playground': {
+          const task = typeof body.task === 'string' ? body.task : '';
+          const providers = Array.isArray(body.providers) ? body.providers.map(String) : String(body.providers || '').split(',').map((x) => x.trim()).filter(Boolean);
+          if (!task.trim()) throw new UsageError('playground needs a task');
+          if (providers.length < 2 || providers.length > 6) throw new UsageError('playground needs 2 to 6 providers');
+          const cfg = loadConfig(root);
+          const unknown = providers.find((name) => !cfg.providers[name]);
+          if (unknown) throw new UsageError(`unknown provider: ${unknown}`);
+          const play = startPlay(root, { task, role: String(body.role || 'build'), files: Array.isArray(body.files) ? body.files.map(String) : [], providers });
+          const args = ['playground', task, '--provider', providers.join(','), '--role', play.role, '--files', play.files.join(','), '--id', play.id];
+          const child = spawnFn(process.execPath, [process.argv[1], ...args], { cwd: root, detached: true, stdio: 'ignore' });
+          child.unref?.();
+          return send(200, { id: play.id });
+        }
+        default: break;
+      }
+      const playMatch = url.pathname.match(/^\/api\/playground\/([^/]+)$/);
+      if (req.method === 'GET' && playMatch) {
+        const play = readPlay(root, decodeURIComponent(playMatch[1]));
+        return play ? send(200, play) : send(404, { error: 'no such play' });
+      }
+      switch (route) {
         case 'GET /api/accounts': {
           const cfg = loadConfig(root);
           // every CLI provider that can have accounts, so the page can offer "Add account" before there are any
