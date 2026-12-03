@@ -116,13 +116,36 @@ test('CLI skills commands and addSkill', () => {
   assert.equal(parseSkill(fs.readFileSync(path.join(home, 'skills/from-folder/SKILL.md'), 'utf8')).description, 'Imported');
 });
 
-test('UI keeps a Skills page (coming soon, points to the CLI) and the server keeps the skills API', () => {
+test('UI Skills page uses every skills endpoint the server has', () => {
   const html = uiSource();
   assert.match(html, /\['skills', 'Skills'\]/);
-  assert.match(html, /Coming soon/);
-  assert.ok(html.includes("cmd('sanchalak skills')"));
+  assert.doesNotMatch(html, /Coming soon/);
   const server = fs.readFileSync(new URL('../src/ui/server.js', import.meta.url), 'utf8');
-  for (const r of ["'GET /api/skills'", "'POST /api/skills/toggle'"]) assert.ok(server.includes(r), r);
+  for (const r of ['GET /api/skills', 'POST /api/skills/toggle', 'POST /api/skills/new', 'POST /api/skills/save', 'POST /api/skills/remove', 'POST /api/skills/sync']) {
+    assert.ok(server.includes(`'${r}'`), `server: ${r}`);
+    const [m, p] = r.split(' ');
+    assert.ok(m === 'GET' ? html.includes(`api('GET', '${p}')`) : html.includes(`'${p}'`), `page: ${r}`);
+  }
+});
+
+test('the skills API behind the UI: create, edit, switch off, delete; built-in skills stay read-only', async () => {
+  const { createUiServer } = await import('../src/ui/server.js');
+  const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
+  const ui = createUiServer({ cwd: dir, token: 'tok' });
+  const port = await ui.listen(0);
+  const call = async (p, body) => { const r = await fetch(`http://127.0.0.1:${port}${p}`, { method: body ? 'POST' : 'GET', headers: { 'x-sanchalak-token': 'tok', 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
+  try {
+    const made = await call('/api/skills/new', { name: 'ui-made', scope: 'project', description: 'From the page', files: '**/*.php' });
+    const s = made.skills.find((x) => x.name === 'ui-made');
+    assert.deepEqual([s.scope, s.on, s.when.files, s.description], ['project', true, '**/*.php', 'From the page']);
+    const text = s.text.replace('Write the instructions here', 'Use PSR-12');
+    assert.match((await call('/api/skills/save', { name: 'ui-made', text })).skills.find((x) => x.name === 'ui-made').text, /PSR-12/);
+    assert.equal((await call('/api/skills/toggle', { name: 'ui-made', on: false })).skills.find((x) => x.name === 'ui-made').on, false);
+    const builtin = made.skills.find((x) => x.scope === 'builtin');
+    if (builtin) assert.notEqual((await call('/api/skills/save', { name: builtin.name, text: builtin.text })).status, 200, 'built-in skills are read-only');
+    assert.equal((await call('/api/skills/new', { name: 'Bad Name' })).status === 200, false, 'names are checked on the server too');
+    assert.ok(!(await call('/api/skills/remove', { name: 'ui-made', scope: 'project' })).skills.some((x) => x.name === 'ui-made'));
+  } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });
 
 test('synced skills reach the worker inside a worktree too', async () => {
