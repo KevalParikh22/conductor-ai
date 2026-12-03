@@ -367,6 +367,29 @@ export const CONTROLLERS = {
     hooks: null,
     limits: {}, docs: 'https://opencode.ai/docs',
   },
+  'copilot-cli': {
+    label: 'GitHub Copilot CLI', file: 'AGENTS.md', import: '', worker: 'copilot-cli',
+    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    rules: { block: 'AGENTS.md' },
+    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    mcp: { file: '.mcp.json', format: 'mcpServers' },
+    hooks: null, limits: {}, docs: 'https://docs.github.com/en/copilot/how-tos/copilot-cli',
+  },
+  goose: {
+    label: 'Goose', file: 'AGENTS.md', import: '', worker: 'goose',
+    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    rules: { block: 'AGENTS.md' },
+    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    mcp: { register: 'goose' }, hooks: null, limits: {}, docs: 'https://block.github.io/goose/docs/',
+  },
+  kiro: {
+    label: 'Kiro', file: 'AGENTS.md', import: '', worker: 'kiro-cli',
+    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    rules: { dir: '.kiro/steering', format: 'kiro' },
+    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    mcp: { file: '.kiro/settings/mcp.json', format: 'mcpServers' },
+    hooks: null, limits: {}, docs: 'https://kiro.dev/docs/cli/',
+  },
 };
 
 /**

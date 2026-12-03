@@ -36,7 +36,7 @@ test('every file sanchalak generates for a built-in controller is kept out of gi
 test('bad entries are caught: unknown formats, absolute or escaping paths', () => {
   const ok = { ...CONTROLLERS['codex-cli'], label: 'X' };
   assert.deepEqual(controllerErrors('copilot', ok), []);
-  assert.match(controllerErrors('copilot', { ...ok, rules: { dir: '.x', format: 'yaml' } })[0], /rules: \{ dir, format: claude \| agy \}/);
+  assert.match(controllerErrors('copilot', { ...ok, rules: { dir: '.x', format: 'yaml' } })[0], /rules: \{ dir, format: claude \| agy \| kiro \}/);
   assert.match(controllerErrors('copilot', { ...ok, reviewer: { file: '/etc/x', format: 'claude' } })[0], /reviewer/);
   assert.match(controllerErrors('copilot', { ...ok, mcp: { file: '../x.json', format: 'mcpServers' } })[0], /mcp/);
   assert.match(controllerErrors('copilot', { ...ok, hooks: { file: '.x/h.json', format: 'bash' } })[0], /hooks/);

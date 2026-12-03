@@ -97,6 +97,7 @@ export const RULE_FORMATS = {
   claude: (r) => `---\ndescription: ${JSON.stringify(r.description || r.name)}\n${r.paths.length ? `paths: ${yamlList(r.paths)}\n` : ''}---\n\n${r.body}\n`,
   // agy: trigger must be always_on | model_decision | glob | manual, and glob needs globs; anything else is dropped silently
   agy: (r) => `---\ntrigger: ${r.paths.length ? 'glob' : 'always_on'}\ndescription: ${r.description || r.name}\n${r.paths.length ? `globs: ${r.paths.join(', ')}\n` : ''}---\n\n${r.body}\n`,
+  kiro: (r) => `---\ninclusion: ${r.paths.length === 1 ? 'fileMatch' : 'always'}\n${r.paths.length === 1 ? `fileMatchPattern: ${JSON.stringify(r.paths[0])}\n` : ''}---\n\n${r.paths.length > 1 ? `Applies to: ${r.paths.join(', ')}\n\n` : ''}${r.body}\n`,
 };
 // OpenCode 2: ordered permissions, last match wins, so the catch-all deny comes first
 const OC_PERMS = [['edit', '*', 'deny'], ['shell', '*', 'deny'], ['shell', 'sanchalak diff*', 'allow'], ['shell', 'git diff*', 'allow'], ['shell', 'git log*', 'allow'], ['shell', 'git show*', 'allow']];
