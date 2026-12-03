@@ -33,7 +33,7 @@ test('replay refuses runs without a plan task and missing plan tasks', () => {
 
 test('comparison rows fill columns and table columns align', () => {
   const row = compareRow('', { role: 'build', attempts: [], changed: [] }, { label: 'original' });
-  assert.deepEqual(row, { label: 'original', outcome: 'failed', winner: '-', model: '-', verify: '-', files: 0, seconds: 0, cost: '-', branch: '-' });
+  assert.deepEqual(row, { label: 'original', outcome: 'failed', verify: '-', accept: '-', files: 0, lines: '-', seconds: '-', tokens: '-', cost: '-', branch: '-' });
   const formatted = formatCompare([row, { ...row, label: 'provider', outcome: 'done' }]);
   const lines = formatted.split('\n');
   assert.equal(lines[1].indexOf('failed'), lines[2].indexOf('done'));
@@ -53,4 +53,15 @@ test('replay dispatches each provider in order with isolated replacement worktre
       ['build', 'docs/plan.md', 'T1', 'beta', ['beta'], true, 'T1-replay-beta', true, 'abc123'],
     ]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a run that did not record its starting commit is not replayed from today\'s code', async () => {
+  const { makeRepo } = await import('./helpers.js');
+  const { dir } = makeRepo({ files: { 'docs/plan/p.md': '# Plan\n\n### T1: x\n- **role:** build\n' } });
+  const runs = path.join(dir, '.sanchalak', 'runs', '20261203-000000-build-T1');
+  fs.mkdirSync(runs, { recursive: true });
+  fs.writeFileSync(path.join(runs, 'summary.json'), JSON.stringify({ role: 'build', plan: 'docs/plan/p.md', task: 'T1' }));
+  assert.throws(() => replaySpec(dir, '20261203-000000'), /did not record the commit it started from/);
+  fs.writeFileSync(path.join(runs, 'summary.json'), JSON.stringify({ role: 'build', plan: 'docs/plan/p.md', task: 'T1', base: { head: 'abc1234' } }));
+  assert.equal(replaySpec(dir, '20261203-000000').start, 'abc1234');
 });

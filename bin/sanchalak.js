@@ -64,7 +64,6 @@ Work
   sanchalak diff [branch]         compact diff to review (lockfiles hidden, whitespace ignored)
   sanchalak runs                  what ran, who did it, verify results
   sanchalak retry <task> --note … the same worker fixes its task in place
-  sanchalak replay <run> --provider a,b   replay a plan task with other providers
   sanchalak skills                your skill library: one set for every controller and worker
 
 All commands and options: sanchalak help all   Ask a question: sanchalak help <question>`;
