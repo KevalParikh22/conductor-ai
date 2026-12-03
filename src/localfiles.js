@@ -17,12 +17,12 @@ function currentMarkers(text) {
 // always ignored when sanchalak manages a project; created files are added on top of these
 export const BASE_ENTRIES = ['.sanchalak/', 'docs/plan/', '.claude/commands/sanchalak-*', '.agents/skills/sanchalak-*/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
   // per-controller files sanchalak generates from .sanchalak/rules and its reviewer subagent (Q8)
-  '.claude/rules/conductor-*', '.agents/rules/conductor-*', '.claude/agents/conductor-*', '.agents/agents/conductor-*', '.codex/agents/conductor-*', '.opencode/agents/conductor-*',
-  '.claude/rules/sanchalak-*', '.agents/rules/sanchalak-*', '.claude/agents/sanchalak-*', '.agents/agents/sanchalak-*', '.codex/agents/sanchalak-*', '.opencode/agents/sanchalak-*'];
+  '.claude/rules/conductor-*', '.agents/rules/conductor-*', '.kiro/steering/conductor-*', '.claude/agents/conductor-*', '.agents/agents/conductor-*', '.codex/agents/conductor-*', '.opencode/agents/conductor-*',
+  '.claude/rules/sanchalak-*', '.agents/rules/sanchalak-*', '.kiro/steering/sanchalak-*', '.claude/agents/sanchalak-*', '.agents/agents/sanchalak-*', '.codex/agents/sanchalak-*', '.opencode/agents/sanchalak-*'];
 // files sanchalak writes for a controller: ignored only when sanchalak created them (never your own existing file)
-export const CREATED_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'HANDOFF.md', 'docs/architecture.md', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.vscode/mcp.json'];
+export const CREATED_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'HANDOFF.md', 'docs/architecture.md', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.kiro/settings/mcp.json', '.vscode/mcp.json'];
 // not copied into worktrees: sanchalak's own state, plans (inlined into the prompt) and MCP configs
-const NOT_IN_WORKTREES = ['.sanchalak/', 'docs/plan/', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.vscode/mcp.json', '.agents/hooks.json', '.claude/settings.local.json'];
+const NOT_IN_WORKTREES = ['.sanchalak/', 'docs/plan/', '.mcp.json', 'opencode.json', '.agents/mcp_config.json', '.kiro/settings/mcp.json', '.vscode/mcp.json', '.agents/hooks.json', '.claude/settings.local.json'];
 
 /** Entries in the sanchalak block of .gitignore ([] when there is none). */
 export function readBlock(root) {
