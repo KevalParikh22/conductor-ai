@@ -35,6 +35,7 @@ import { outcome, EXIT_UNVERIFIED, EXIT_WAITING, unverifiedBlocks } from './outc
 import { isProtected, trimReport, parseFileBlocks, applyFileBlocks, checkEvidence, writeRefusal } from './files.js';
 import { localWindow, estimateTokens } from './local.js';
 import { listAccounts, markSignedIn } from './accounts.js';
+import { workerAgentsMd, mapWithout, squeeze } from './promptopt.js';
 // moved out unchanged (V12); re-exported so every importer of core.js keeps working
 export { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 export { getCooldowns, setCooldown, clearCooldowns, withSlot } from './cooldowns.js';
@@ -436,17 +437,24 @@ async function dispatchOnce(cfg, opts) {
   const chatContext = ({ small = false } = {}) => {
     let ctx = '';
     const sections = { agents: 0, notes: 0, map: 0, files: 0, pack: 0 };
+    const optimize = settings.promptOptimizer !== false;
     const agents = path.join(work, 'AGENTS.md');
-    if (fs.existsSync(agents)) { const part = `# AGENTS.md (project rules, authoritative)\n${fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000)}\n`; ctx += part; sections.agents += part.length; }
+    if (fs.existsSync(agents)) {
+      const text = fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000);
+      const cleaned = optimize ? workerAgentsMd(text) : text;
+      if (cleaned) { const part = `# AGENTS.md (project rules, authoritative)\n${cleaned}\n`; ctx += part; sections.agents += part.length; }
+    }
     const notes = planText && extractSection(planText, 'Design notes');
-    if (notes) { const part = `\n# Design notes from ${opts.planPath}\n${notes}\n`; ctx += part; sections.notes += part.length; }
+    if (notes && (!optimize || !body.includes(notes))) { const part = `\n# Design notes from ${opts.planPath}\n${notes}\n`; ctx += part; sections.notes += part.length; }
     if (mode === 'write' && inRepo && !small) {
-      const map = timed('context', () => repoMap(work, { budget: settings.repoMapBytes || 6000 }));
+      let map = timed('context', () => repoMap(work, { budget: settings.repoMapBytes || 6000 }));
+      if (optimize) map = mapWithout(map, [...(opts.files || []), ...taskFiles(section)]);
       if (map) { const part = `\n# Project map (files, and the names each code file defines)\n${map}\n`; ctx += part; sections.map += part.length; }
     }
     const files = [...(opts.files || []), ...taskFiles(section)];
     if (files.length) { const part = `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`; ctx += part; sections.files += part.length; }
     if (mode === 'write') { const part = packFor('chat', small); ctx += part; sections.pack += part.length; }
+    if (optimize) ctx = squeeze(ctx);
     return { text: ctx, sections };
   };
 
