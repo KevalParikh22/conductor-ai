@@ -310,7 +310,7 @@ export function formatEvals(report, prev) {
     L.push(`lessons:     ${report.lessons === 'off' ? 'off' : `${withL.length} task(s) had lessons in their prompt: ${rate(withL)} passed`}${prev?.results && withL.length ? `; the same tasks in ${prev.label || 'the compared run'} (lessons ${prev.lessons || 'per-task'}): ${rate(same(prev.results))}` : ''}`);
   }
   if (s.mutants) L.push(`mutation:    ${s.mutants.killed}/${s.mutants.planted} bugs caught = ${s.mutants.score}%`);
-  L.push(`cost:        ${s.seconds}s · ${s.tokens.toLocaleString()} tokens · ${s.promptChars.toLocaleString()} prompt chars${delta('promptChars')}${s.cost ? ` · $${s.cost}` : ''}`);
+  L.push(`cost:        ${s.seconds}s · ${s.tokens.toLocaleString()} tokens${s.promptChars ? ` · ${s.promptChars.toLocaleString()} prompt chars${delta('promptChars')}` : ''}${s.cost ? ` · $${s.cost}` : ''}`);
   if (report.file) L.push(`saved:       ${report.file}`);
   return L.join('\n');
 }
