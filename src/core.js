@@ -36,6 +36,7 @@ import { isProtected, trimReport, parseFileBlocks, applyFileBlocks, checkEvidenc
 import { localWindow, estimateTokens } from './local.js';
 import { listAccounts, markSignedIn } from './accounts.js';
 import { workerAgentsMd, mapWithout, squeeze, thinTaskFiles } from './promptopt.js';
+import { isPartWay, prepareHandover } from './handover.js';
 // moved out unchanged (V12); re-exported so every importer of core.js keeps working
 export { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 export { getCooldowns, setCooldown, clearCooldowns, withSlot } from './cooldowns.js';
@@ -397,6 +398,7 @@ async function dispatchOnce(cfg, opts) {
   else if (wantsRegression) body += '\n## Regression test first\nWrite a test that fails because of this bug, then fix the code so it passes. sanchalak runs your new test against the ORIGINAL code: it must fail there, or it proves nothing.\n';
   if (opts.note) body += `\n## Orchestrator note (important)\n${opts.note}\n`;
   let continueNote = '';
+  let handoverNote = '';
 
   // skills from the library that match this task: listed for agents (they open what they need), inlined for API models
   // Q7: what earlier work in this area taught (the controller's notes, diagnosed failures)
@@ -588,7 +590,8 @@ async function dispatchOnce(cfg, opts) {
     }
     // chat APIs, and agents whose read mode has no tools (goose), get the project context inlined
     const inline = kind === 'chat' || (mode === 'read' && CLI_PRESETS[c.p.preset]?.readInlineContext);
-    const chatBody = body.replace('(read its Design notes)', '(its Design notes are included above)');
+    const chatBody = `${body.replace('(read its Design notes)', '(its Design notes are included above)')}${handoverNote}`;
+    const attemptAgentPrompt = `${agentPrompt}${handoverNote}`;
     // a per-provider addition (settings: providers.<name>.promptExtra), e.g. extra guidance a small model needs
     const extra = c.p.promptExtra ? `\n## Note for this model\n${c.p.promptExtra}\n` : '';
     // V13: a model on this machine gets the small prompt (settings.localPromptProfile: false keeps the full one)
@@ -600,7 +603,7 @@ async function dispatchOnce(cfg, opts) {
     const likelyList = thinFiles.length ? `\nLikely relevant files (not listed in the task):\n${thinFiles.map((f) => `- ${f}`).join('\n')}\n` : '';
     const userPrompt = inline
       ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
-      : agentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+      : attemptAgentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
     // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
     if (chain.slice(ci + 1).some((x) => !x.skip)) {
       const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });
@@ -810,7 +813,18 @@ async function dispatchOnce(cfg, opts) {
           attempt.reason += ` (cooldown ${mins}m)`;
         }
         attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logBase}.log`)) });
-        if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
+        if (mode === 'write' && isPartWay(attempt.reason) && settings.handover !== false) {
+          const handover = prepareHandover({ work, base: wtBase || headBefore, provider: c.name, reason: attempt.reason, output: res.text });
+          if (handover.ok) {
+            attempt.handedOver = true;
+            handoverNote = `\n\n${handover.note}\n`;
+            summary.handovers ||= [];
+            summary.handovers.push({ provider: c.name, files: handover.files, reason: attempt.reason });
+          } else {
+            summary.warnings.push(`not handed over: ${handover.why}`);
+          }
+        }
+        if (!attempt.handedOver && mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
           if (git.stashPush(work, `sanchalak: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) attempt.stashed = true;
         }
         summary.attempts.push(attempt);

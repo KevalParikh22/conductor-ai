@@ -17,6 +17,7 @@ export function formatSummary(s) {
   if (s.lessonsDemoted?.length) L.push(`order:     moved to the back: ${s.lessonsDemoted.join(', ')} (failed this kind of work here before)`);
   const multi = (n) => s.attempts.filter((a) => a.provider === n).length > 1; // show models only where a provider switched model
   L.push(`attempts:  ${s.attempts.map((a) => `${a.provider}${a.model && multi(a.provider) ? `[${a.model}]` : ''}(${a.reason}${a.stashed ? ', stashed' : ''})`).join(' → ') || '(none)'}`);
+  for (const h of s.handovers || []) L.push(`handed over: ${h.provider} → ${h.files.join(', ')}`);
   if (!s.winner && s.waiting) {
     // W1: the run waits for your answer from a web chat
     const id = (s.runDir || '').split('/').pop();
