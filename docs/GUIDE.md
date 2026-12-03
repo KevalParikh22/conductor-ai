@@ -190,6 +190,12 @@ In your controller, inside the project:
 
 ---
 
+**Workflows: the same steps every time.** A workflow is a saved sequence of worker steps that run one after another in one worktree, each continuing from the last, and stopping at the first step whose checks fail:
+```bash
+sanchalak workflow run build-test "add a slugify helper" --files src/slug.js
+```
+Built in: `build-test` (build, then tests with an independent review), `fix-test` (fix, then a regression test) and `build-test-docs`. Make your own with `sanchalak workflow new my-flow --steps build,test,docs --review` (saved in `.sanchalak/workflows/`, or your global settings with `--global`), or write the JSON: each step has a `role` (`build`, `fix`, `test`, `docs`), a `task` that can use `{{task}}`, `{{files}}` and `{{previous}}` (the previous step's notes), and optionally `provider`, `files` and `review: true`. The run ends with the branch to review and merge.
+
 ## 6. Controllers
 
 | Controller | Commands | Sanchalak's MCP tools | One-time step |

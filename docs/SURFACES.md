@@ -10,6 +10,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Have a worker fix its own task in place | `sanchalak retry <task> --note "…"` | `sanchalak_retry` | — *needs a note about what was wrong: the run page shows the command* |
 | Run a finished task again on other workers and compare | `sanchalak replay <run> --provider a,b` | — *runs several workers one after another: start it yourself* | — *replays a finished run: the Playground page tries a new task* |
 | Try one task on several workers and compare | `sanchalak playground "task" --provider a,b` | — *starts several worker runs: use the terminal* | `POST /api/playground` |
+| Save and run reusable sequences of worker tasks | `sanchalak workflow list \| show \| run \| new \| rm` | — *workflows are local command-line sequences; run them in the terminal* | — *workflows run workers and worktrees; use the terminal* |
 | Preview who would take a task, and why | `sanchalak route "task"` | `sanchalak_route` | `POST /api/route-preview` |
 | Check a plan before handing it out | `sanchalak plan check <file>` | `sanchalak_plan_check` | — *plans are files in your editor; the controller checks them* |
 | Run the project's verify command | `sanchalak verify` | `sanchalak_verify` | — *runs project commands; use the terminal or your controller* |
