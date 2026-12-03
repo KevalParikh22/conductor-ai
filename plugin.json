@@ -1,4 +1,5 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sanchalak",
   "version": "0.13.0",
   "description": "Claude plans and reviews; free and cheap models write the code. Skills to plan, delegate, review and hand off work to Antigravity, Codex, OpenCode, 45+ APIs and local models, plus sanchalak's MCP tools.",

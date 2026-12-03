@@ -174,7 +174,7 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
     if (m.register === 'agy' && !agyHasConductor()) notes.push('Antigravity: agy loads MCP servers from its own config, not from this project. Register sanchalak once (for all projects):\n    agy mcp add sanchalak sanchalak mcp\n  Then check with: agy mcp list');
     // Codex reads MCP servers only from ~/.codex/config.toml: say how, don't edit it for the user
     if (m.register === 'codex' && !codexHasConductor()) notes.push('Codex: Codex loads MCP servers from ~/.codex/config.toml, not from this project. Register sanchalak once (for all projects):\n    codex mcp add sanchalak -- sanchalak mcp\n  Then check with: codex mcp list');
-    if (m.register === 'goose') notes.push('Goose: register sanchalak in Goose with: goose configure');
+    if (m.register === 'goose') notes.push('Goose: Goose loads MCP servers (extensions) from its own config, not from this project. Add sanchalak once (for all projects):\n    goose configure\n  then choose Add Extension > Command-line Extension, name it sanchalak, and give the command: sanchalak mcp');
     // VS Code (Copilot agent mode and other MCP extensions) reads .vscode/mcp.json: on request, or when the project already has a .vscode folder
     if (vscode ?? fs.existsSync(path.join(root, '.vscode'))) mergeJsonFile(root, '.vscode/mcp.json', (d) => { d.servers ||= {}; put(d.servers, { type: 'stdio', ...server }); }, log);
   }

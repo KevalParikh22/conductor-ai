@@ -28,7 +28,7 @@ test('every file sanchalak generates for a built-in controller is kept out of gi
     return re.test(p) || re.test(`${p}/`);
   });
   for (const [n, d] of Object.entries(CONTROLLERS)) {
-    const files = [d.reviewer?.file, d.rules?.dir && `${d.rules.dir}/conductor-x.md`, d.commands?.as === 'commands' ? `${d.commands.dir}/sanchalak-run.md` : `${d.commands.dir}/sanchalak-run/`, d.mcp?.file].filter(Boolean);
+    const files = [d.reviewer?.file, d.rules?.dir && `${d.rules.dir}/conductor-x.md`, d.commands ? (d.commands.as === 'commands' ? `${d.commands.dir}/sanchalak-run.md` : `${d.commands.dir}/sanchalak-run/`) : null, d.mcp?.file].filter(Boolean);
     for (const f of files) assert.ok(match(f), `${n}: ${f} is not in the git-exclude lists (src/localfiles.js)`);
   }
 });

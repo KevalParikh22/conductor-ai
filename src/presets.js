@@ -367,28 +367,31 @@ export const CONTROLLERS = {
     hooks: null,
     limits: {}, docs: 'https://opencode.ai/docs',
   },
+  // C8 community entries: built from each tool's docs (checked 2026-12-03), not yet tested against the real tool.
+  // Only what the docs confirm: no reviewer subagent or hooks until those formats are confirmed.
   'copilot-cli': {
-    label: 'GitHub Copilot CLI', file: 'AGENTS.md', import: '', worker: 'copilot-cli',
-    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    label: 'GitHub Copilot CLI', community: true, file: 'AGENTS.md', import: '', worker: 'copilot-cli',
+    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills', // Copilot CLI reads project skills from .agents/skills
     rules: { block: 'AGENTS.md' },
-    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    reviewer: null,
     mcp: { file: '.mcp.json', format: 'mcpServers' },
     hooks: null, limits: {}, docs: 'https://docs.github.com/en/copilot/how-tos/copilot-cli',
   },
   goose: {
-    label: 'Goose', file: 'AGENTS.md', import: '', worker: 'goose',
-    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    label: 'Goose', community: true, file: 'AGENTS.md', import: '', worker: 'goose',
+    commands: null, skills: null,
     rules: { block: 'AGENTS.md' },
-    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    reviewer: null,
+    // Goose keeps MCP servers ("extensions") in its own config.yaml: say how, don't edit it for the user
     mcp: { register: 'goose' }, hooks: null, limits: {}, docs: 'https://block.github.io/goose/docs/',
   },
   kiro: {
-    label: 'Kiro', file: 'AGENTS.md', import: '', worker: 'kiro-cli',
-    commands: { dir: '.agents/skills', as: 'skills' }, skills: '.agents/skills',
+    label: 'Kiro', community: true, file: 'AGENTS.md', import: '', worker: 'kiro-cli',
+    commands: null, skills: null,
     rules: { dir: '.kiro/steering', format: 'kiro' },
-    reviewer: { file: '.codex/agents/sanchalak-reviewer.toml', format: 'codex-toml' },
+    reviewer: null,
     mcp: { file: '.kiro/settings/mcp.json', format: 'mcpServers' },
-    hooks: null, limits: {}, docs: 'https://kiro.dev/docs/cli/',
+    hooks: null, limits: {}, docs: 'https://kiro.dev/docs/steering/',
   },
 };
 

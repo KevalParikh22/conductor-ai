@@ -204,6 +204,13 @@ Built in: `build-test` (build, then tests with an independent review), `fix-test
 | **Antigravity** (Gemini) | `sanchalak-*` skills in `.agents/skills` (or the plugin's skills) | only from agy's own config or a plugin | Install the plugin (section 3), or `agy mcp add sanchalak sanchalak mcp` |
 | **Codex** | `sanchalak-*` skills in `.agents/skills` | only from `~/.codex/config.toml` | `codex mcp add sanchalak -- sanchalak mcp` |
 | **OpenCode** | `sanchalak-*` skills in `.agents/skills` | from `opencode.json` | none |
+| **GitHub Copilot CLI** (community) | `sanchalak-*` skills in `.agents/skills` | from `.mcp.json` | none |
+| **Goose** (community) | none (it reads `AGENTS.md`) | only from Goose's own config | `goose configure`, Add Extension, Command-line Extension `sanchalak mcp` |
+| **Kiro** (community) | none (project rules become `.kiro/steering/` files) | from `.kiro/settings/mcp.json` | none |
+
+**Community controllers** (Copilot CLI, Goose, Kiro) are built from each tool's documentation and not yet tested against the tool itself: `sanchalak controller list` marks them. They all read `AGENTS.md`, so Sanchalak's instructions and project rules reach them; reviewer subagents and push guards come once their formats are confirmed.
+
+**Codex plugin:** `codex plugin marketplace add KevalParikh22/conductor-ai`, then install **sanchalak** from Codex's plugin directory to get the `sanchalak-*` skills in every project.
 
 **To switch a project's controller:**
 - CLI: `sanchalak init --controller <name>`.

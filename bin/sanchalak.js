@@ -604,7 +604,7 @@ async function main() {
       const what = (c) => [c.commands && `${c.commands.as} in ${c.commands.dir}`, c.rules && (c.rules.dir ? `rules in ${c.rules.dir} (${c.rules.format})` : `rules in ${c.rules.block}`),
         c.reviewer && `reviewer ${c.reviewer.file}`, c.mcp && (c.mcp.file ? `MCP ${c.mcp.file}` : `MCP: register with ${c.mcp.register}`), c.hooks ? `guard ${c.hooks.file}` : 'no guard'].filter(Boolean).join(' · ');
       if (sub === 'list') {
-        for (const [n, c] of Object.entries(all)) console.log(`${n.padEnd(14)} ${String(c.label).padEnd(18)} reads ${c.file} · ${what(c)}${CONTROLLERS[n] ? '' : '  [yours]'}`);
+        for (const [n, c] of Object.entries(all)) console.log(`${n.padEnd(14)} ${String(c.label).padEnd(18)} reads ${c.file} · ${what(c)}${CONTROLLERS[n] ? (c.community ? '  [community: from its docs, not yet tested with the real tool]' : '') : '  [yours]'}`);
         console.log('\nAdd one that reads the same formats as an existing one: sanchalak controller add <name> --like <existing> [--label "Name"] [--file AGENTS.md] [--project]');
         return 0;
       }

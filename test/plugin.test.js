@@ -59,3 +59,14 @@ test('every skill has name and description front matter', () => {
     assert.match(match[1], /^description: .+$/m, `${dir}: missing description`);
   }
 });
+
+test('the Codex marketplace offers this repository as the sanchalak plugin', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const m = JSON.parse(fs.readFileSync(path.join(root, '.agents/plugins/marketplace.json'), 'utf8'));
+  const entry = m.plugins.find((p) => p.name === 'sanchalak');
+  assert.deepEqual(entry.source, { source: 'local', path: './' });
+  assert.equal(entry.policy.installation, 'AVAILABLE');
+  assert.ok(entry.category);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8'));
+  assert.equal(manifest.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+});

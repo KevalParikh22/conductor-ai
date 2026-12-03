@@ -10,9 +10,9 @@ The controller is the tool you talk to (it plans and reviews); Sanchalak writes 
 | **Antigravity CLI** (`antigravity`) | `GEMINI.md` imports `@./AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | `.agents/rules` (agy) | `.agents/agents/sanchalak-reviewer.md` | `.agents/mcp_config.json` | `.agents/hooks.json` |
 | **Codex CLI** (`codex-cli`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.codex/agents/sanchalak-reviewer.toml` | register once with `codex mcp add …` | not yet |
 | **OpenCode** (`opencode`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.opencode/agents/sanchalak-reviewer.md` | `opencode.json` | not yet |
-| **GitHub Copilot CLI** (`copilot-cli`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.codex/agents/sanchalak-reviewer.toml` | `.mcp.json` | not yet |
-| **Goose** (`goose`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.codex/agents/sanchalak-reviewer.toml` | register once with `goose mcp add …` | not yet |
-| **Kiro** (`kiro`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | `.kiro/steering` (kiro) | `.codex/agents/sanchalak-reviewer.toml` | `.kiro/settings/mcp.json` | not yet |
+| **GitHub Copilot CLI** (community) (`copilot-cli`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | — | `.mcp.json` | not yet |
+| **Goose** (community) (`goose`) | `AGENTS.md` | — | — | a block in `AGENTS.md` | — | register once with `goose configure` | not yet |
+| **Kiro** (community) (`kiro`) | `AGENTS.md` | — | — | `.kiro/steering` (kiro) | — | `.kiro/settings/mcp.json` | not yet |
 
 ## Adding a controller
 
