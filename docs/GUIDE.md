@@ -409,6 +409,8 @@ Your settings, keys and skill library are kept in `~/.config/sanchalak`; delete 
 
 ## 14. Troubleshooting
 
+**Ask first:** `sanchalak help why did my last run fail` (or any question) answers for your own setup with a free model. Your keys are never sent; it may suggest one safe `sanchalak` command and runs it only if you say yes.
+
 | Problem | Fix |
 |---|---|
 | `working tree is dirty` | Commit or stash first; that's what makes stash-on-failure safe. After `init`, commit `.gitignore` |
