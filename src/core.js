@@ -459,7 +459,7 @@ async function dispatchOnce(cfg, opts) {
       let map = timed('context', () => repoMap(work, near.length
         ? { budget: Math.min(1500, settings.repoMapBytes || 6000), near }
         : { budget: settings.repoMapBytes || 6000 }));
-      if (optimize) map = mapWithout(map, [...(opts.files || []), ...taskFiles(section)]);
+      if (optimize) map = mapWithout(map, listedFiles.flatMap(expandBraces));
       if (map) { const part = sq(`\n# Project map (files, and the names each code file defines)\n${map}\n`); ctx += part; sections.map += part.length; }
     }
     const files = [...listedFiles, ...thinFiles];
