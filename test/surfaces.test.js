@@ -12,7 +12,7 @@ const L = await import('../src/lessons.js');
 
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const BIN = read('bin/sanchalak.js'), MCP = read('src/mcp.js'), SERVER = read('src/ui/server.js');
-const mcpTools = [...MCP.matchAll(/name: '(conductor_\w+)'/g)].map((m) => m[1]);
+const mcpTools = [...MCP.matchAll(/name: '(sanchalak_\w+)'/g)].map((m) => m[1]);
 const routes = [...SERVER.matchAll(/case '((?:GET|POST|PUT|DELETE) \/api\/[\w/-]+)'/g)].map((m) => m[1]);
 const cliWord = (cli) => (cli.match(/^sanchalak ([a-z][\w-]*)/) || [])[1];
 

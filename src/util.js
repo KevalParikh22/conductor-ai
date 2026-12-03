@@ -33,6 +33,7 @@ export function migrateGlobalDir({ env = process.env, configRoot = CONFIG_ROOT, 
 
 /** Marker lines older versions wrote into user files (.gitignore, AGENTS.md, CLAUDE.md, .git/info/exclude), in the new spelling. */
 export const legacyMarkers = (t) => t
+  .replace(/<!-- Sanchalak:/g, '<!-- sanchalak:')
   .replace(/<!-- conductor:/g, '<!-- sanchalak:')
   .replace(/<!-- conductor-ai:/g, '<!-- sanchalak:')
   .replace(/# >>> conductor-ai:/g, '# >>> sanchalak:')

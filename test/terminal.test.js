@@ -14,7 +14,7 @@ const longest = (text) => Math.max(...text.split('\n').map((l) => [...l].length)
 
 test('wrapping: at words, continuing under the text column; short lines, trailing spaces and long words handled', () => {
   const line = '  sanchalak setup                 guided setup: finds your agents and keys, adds a free provider';
-  assert.equal(wrapForTerminal(line, 80), '  sanchalak setup                 guided setup: finds your agents and keys,\n                                     adds a free provider');
+  assert.equal(wrapForTerminal(line, 80), '  sanchalak setup                 guided setup: finds your agents and keys, adds\n                                  a free provider');
   assert.equal(wrapForTerminal('short', 80), 'short');
   assert.equal(wrapForTerminal('a    \nb', 80), 'a    \nb', 'a short line keeps its spaces');
   assert.equal(longest(wrapForTerminal(`path: ${'x'.repeat(200)}`, 80)), 80, 'a word longer than the line is cut');
