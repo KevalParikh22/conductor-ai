@@ -56,5 +56,5 @@ export async function runVerify(root, settings, logFile) {
   // verify runs code the worker may have written: it gets your environment minus sanchalak's API keys
   const r = await runSandboxed(cmd, { cwd: root, env: codeEnv(), settings, timeoutMs: (settings.timeoutSec || 1200) * 1000 });
   if (logFile) fs.writeFileSync(logFile, `$ ${cmd}\n--- exit ${r.code}\n${r.stdout}\n${r.stderr}`);
-  return { status: r.code === 0 ? 'PASS' : 'FAIL', cmd, log: logFile, tail: (r.stdout + r.stderr).split('\n').slice(-25).join('\n'), sandbox: r.sandbox };
+  return { status: r.code === 0 ? 'PASS' : 'FAIL', cmd, log: logFile, tail: (r.stdout + r.stderr).split('\n').slice(-25).join('\n'), sandbox: r.sandbox, ...(r.sandboxError ? { sandboxError: r.sandboxError } : {}) };
 }
