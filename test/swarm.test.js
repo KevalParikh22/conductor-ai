@@ -34,7 +34,7 @@ test('three reviewers on one spot form one group and a reviewer cannot agree wit
   assert.equal(single.length, 1);
 });
 
-test('verdict needs half of reviewers requesting changes; an agreed finding requests changes', () => {
+test('verdict needs half of reviewers requesting changes; an agreed high finding requests changes', () => {
   const reviews = [
     { verdict: 'CHANGES_REQUESTED' },
     { verdict: 'APPROVE' },
@@ -42,5 +42,12 @@ test('verdict needs half of reviewers requesting changes; an agreed finding requ
   ];
   assert.equal(swarmVerdict(reviews, []), 'APPROVE');
   assert.equal(swarmVerdict(reviews.slice(0, 2), []), 'CHANGES_REQUESTED');
-  assert.equal(swarmVerdict([{ verdict: 'APPROVE' }], [{ file: 'a.js', line: 1 }]), 'CHANGES_REQUESTED');
+  assert.equal(swarmVerdict([{ verdict: 'APPROVE' }], [{ file: 'a.js', line: 1, severity: 'high' }]), 'CHANGES_REQUESTED');
+});
+
+test('an agreed low or medium finding alone does not request changes; an agreed high one does', () => {
+  const reviews = [{ name: 'a', verdict: 'APPROVE' }, { name: 'b', verdict: 'APPROVE' }, { name: 'c', verdict: 'CHANGES_REQUESTED' }];
+  assert.equal(swarmVerdict(reviews, [{ severity: 'medium', by: ['a', 'b'] }]), 'APPROVE');
+  assert.equal(swarmVerdict(reviews, [{ severity: 'high', by: ['a', 'b'] }]), 'CHANGES_REQUESTED');
+  assert.equal(swarmVerdict(reviews.slice(1), []), 'CHANGES_REQUESTED', 'half the reviewers ask for changes');
 });

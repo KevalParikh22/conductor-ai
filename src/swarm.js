@@ -36,9 +36,9 @@ export function agreeFindings(reviews) {
   return { agreed, single: singles };
 }
 
-/** A change request needs support from at least half of the reviewers. */
+/** Changes requested when an agreed finding is high or critical, or at least half the reviewers ask for changes. */
 export function swarmVerdict(reviews, agreed) {
   const requested = reviews.filter((r) => String(r.verdict || '').toUpperCase() === 'CHANGES_REQUESTED').length;
-  return reviews.length && requested >= Math.ceil(reviews.length / 2) || agreed.length
-    ? 'CHANGES_REQUESTED' : 'APPROVE';
+  const serious = agreed.some((f) => rank(f.severity) >= SEVERITY.high);
+  return serious || (reviews.length > 0 && requested >= Math.ceil(reviews.length / 2)) ? 'CHANGES_REQUESTED' : 'APPROVE';
 }
