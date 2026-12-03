@@ -435,18 +435,19 @@ async function dispatchOnce(cfg, opts) {
   // V13: small = a local model's prompt: no project map, a shorter AGENTS.md and context pack, fewer file bytes
   const chatContext = ({ small = false } = {}) => {
     let ctx = '';
+    const sections = { agents: 0, notes: 0, map: 0, files: 0, pack: 0 };
     const agents = path.join(work, 'AGENTS.md');
-    if (fs.existsSync(agents)) ctx += `# AGENTS.md (project rules, authoritative)\n${fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000)}\n`;
+    if (fs.existsSync(agents)) { const part = `# AGENTS.md (project rules, authoritative)\n${fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000)}\n`; ctx += part; sections.agents += part.length; }
     const notes = planText && extractSection(planText, 'Design notes');
-    if (notes) ctx += `\n# Design notes from ${opts.planPath}\n${notes}\n`;
+    if (notes) { const part = `\n# Design notes from ${opts.planPath}\n${notes}\n`; ctx += part; sections.notes += part.length; }
     if (mode === 'write' && inRepo && !small) {
       const map = timed('context', () => repoMap(work, { budget: settings.repoMapBytes || 6000 }));
-      if (map) ctx += `\n# Project map (files, and the names each code file defines)\n${map}\n`;
+      if (map) { const part = `\n# Project map (files, and the names each code file defines)\n${map}\n`; ctx += part; sections.map += part.length; }
     }
     const files = [...(opts.files || []), ...taskFiles(section)];
-    if (files.length) ctx += `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`;
-    if (mode === 'write') ctx += packFor('chat', small);
-    return ctx;
+    if (files.length) { const part = `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`; ctx += part; sections.files += part.length; }
+    if (mode === 'write') { const part = packFor('chat', small); ctx += part; sections.pack += part.length; }
+    return { text: ctx, sections };
   };
 
   // ---- run dir
@@ -571,7 +572,8 @@ async function dispatchOnce(cfg, opts) {
     // V13: a model on this machine gets the small prompt (settings.localPromptProfile: false keeps the full one)
     const local = kind === 'chat' && providerLocation(c.p) === 'local-model';
     // the context (same for every attempt and repair turn) comes first, so it can be cached as a prefix (H8)
-    const stable = inline ? chatContext({ small: local && settings.localPromptProfile !== false }) : '';
+    const context = inline ? chatContext({ small: local && settings.localPromptProfile !== false }) : { text: '', sections: {} };
+    const stable = context.text;
     const userPrompt = inline
       ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
       : agentPrompt + (mode === 'write' ? packFor('agent') : '') + extra + recite;
@@ -609,6 +611,27 @@ async function dispatchOnce(cfg, opts) {
         const before = inRepo ? git.stateHash(work) : null;
         const t0 = Date.now();
         lastPromptChars = userPrompt.length;
+        if (!summary.prompt) {
+          const sections = Object.fromEntries(['system', 'agents', 'notes', 'map', 'files', 'pack', 'task', 'skills', 'other'].map((k) => [k, 0]));
+          sections.system = inline ? chatSystem.length : 0;
+          for (const k of ['agents', 'notes', 'map', 'files', 'pack']) sections[k] = context.sections[k] || 0;
+          if (inline) {
+            const taskPart = `\n---\n# TASK (role: ${role})\n${chatBody}`;
+            sections.task = taskPart.length;
+            sections.skills = skillsChat.text ? `\n${skillsChat.text}`.length : 0;
+            sections.other = userPrompt.length - stable.length - taskPart.length - sections.skills;
+          } else {
+            const systemPart = `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}\n---\n`;
+            const taskPart = `# TASK (role: ${role})\n${body}`;
+            sections.system = systemPart.length;
+            sections.task = taskPart.length;
+            sections.skills = skillsAgent.text ? `\n${skillsAgent.text}`.length : 0;
+            sections.pack = packFor('agent').length;
+            sections.other = userPrompt.length - sections.system - sections.task - sections.skills - sections.pack;
+          }
+          const chars = inline ? chatSystem.length + userPrompt.length : userPrompt.length;
+          summary.prompt = { chars, estTokens: Math.round(chars / CHARS_PER_TOKEN), sections };
+        }
         const p = model === (c.p.model || '') ? c.p : { ...c.p, model };
         // V13: a local server cuts a prompt longer than its window without an error: check it fits before sending
         const promptTokens = estimateTokens(`${chatSystem}\n${userPrompt}`);
