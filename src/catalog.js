@@ -2,6 +2,7 @@
 // Every entry speaks the OpenAI chat-completions format (or Anthropic's, for type "anthropic").
 // Guides in docs/providers/ are generated from this file: edit here, then run `node scripts/gen-provider-docs.mjs`.
 //
+// After a change here, also run `node scripts/gen-live-catalog.mjs` (the live catalog users fetch from GitHub).
 // Fields: label, category, baseUrl ({PLACEHOLDERS} filled from `fields` at add time), apiKeyEnv, apiKeyOptional,
 // keyUrl (where to get a key), docsUrl, free (free tier, or null), model ('' = pick from the live list),
 // privacy (data-use warning, or null), about (one line), verified (month the endpoint was checked),

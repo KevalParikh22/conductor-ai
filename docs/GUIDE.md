@@ -376,6 +376,8 @@ On your machine, use signed-in agents for `build` and APIs for docs, tests and q
 
 ## 13. Update and uninstall
 
+**Live catalog:** once a day, after a command, Sanchalak fetches the reviewed provider list from this repository on GitHub, so new providers and corrected free-tier limits arrive without an update. For a provider you already have it changes only the free-tier details (limits, data use, bonus, checked date), never its address or key name; a new provider can't use another provider's key name. `sanchalak catalog status` shows what it added or changed, `sanchalak catalog refresh` fetches now, and `SANCHALAK_NO_LIVE_CATALOG=1` turns it off.
+
 **Update:** install again, then refresh each project.
 ```bash
 npm install -g github:KevalParikh22/conductor-ai

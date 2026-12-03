@@ -1,9 +1,12 @@
 import { CATALOG } from './catalog.js';
 import fs from 'node:fs';
 import { readUsage } from './usage.js';
+import { loadLive } from './livecatalog.js';
 
 /** Free providers checked by hand that aren't in the catalog yet (src/data/free-directory.json). */
 export function freeDirectory() {
+  const live = loadLive()?.freeDirectory;
+  if (live) return live;
   try { return JSON.parse(fs.readFileSync(new URL('./data/free-directory.json', import.meta.url), 'utf8')); } catch { return { providers: [] }; }
 }
 
