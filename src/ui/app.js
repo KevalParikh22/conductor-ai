@@ -15,7 +15,7 @@ addEventListener('popstate', () => { tab = pageFromHash(); const r = new URLSear
 // small stroke icons (24x24 paths), drawn for this page
 const ICONS = {
   overview: 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',
-  runs: 'M22 12h-4l-3 8L9 4l-3 8H2',
+  runs: 'M22 12h-4l-3 8L9 4l-3 8H2', batches: 'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
   roles: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   routing: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
   server: 'M2 3h20v8H2zM2 13h20v8H2zM6 7h.01M6 17h.01', manual: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
@@ -42,7 +42,7 @@ const icon = (n, t = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
 // The sidebar, by group. A new page is one [id, label] line here, an icon in ICONS and a function in views;
 // the command palette and the address (#p=<id>) pick it up from this list.
 const NAV = [
-  ['Work', [['overview', 'Overview'], ['runs', 'Runs']]],
+  ['Work', [['overview', 'Overview'], ['runs', 'Runs'], ['batches', 'Batches']]],
   ['Workers', [['providers', 'Providers'], ['roles', 'Roles'], ['routing', 'Routing rules'], ['quota', 'Quota'], ['free', 'Free models']]],
   ['Knowledge', [['skills', 'Skills'], ['lessons', 'Lessons & rules']]],
   ['Configure', [['keys', 'API keys'], ['settings', 'Settings'], ['setup', 'Setup']]],
@@ -51,6 +51,7 @@ const TABS = NAV.flatMap(([, items]) => items);
 // small counts or labels beside a nav item; a function so it reflects the latest data on each render
 const NAV_BADGE = {
   runs: () => { const n = runsData?.runs?.filter((r) => r.state === 'running').length; return n ? [`${n} live`, 'warn'] : null; },
+  batches: () => { const n = runsData?.runs?.filter((r) => r.state === 'running' && r.plan).length; return n ? [`${n} live`, 'warn'] : null; },
   quota: () => ['new', ''], free: () => ['new', ''],
 };
 let S = null, W = null, tab = pageFromHash(), dirty = false, freeModels = null, runsData = null, gOpen = null, gFilter = { q: '', cat: 'all' };
@@ -241,10 +242,12 @@ let lessonsData = null, rulesData = null, statsData = null, guardData = null; //
 function loadLessons() { Promise.all([api('GET', '/api/lessons'), api('GET', '/api/rules')]).then(([l, r]) => { lessonsData = l; rulesData = r; if (tab === 'lessons') render(); }, (e) => toast(e.message)); }
 function loadOverviewExtras() { Promise.all([api('GET', '/api/stats'), api('GET', '/api/guard')]).then(([st, g]) => { statsData = st; guardData = g; if (tab === 'overview') render(); }, () => { statsData = statsData || {}; guardData = guardData || {}; }); }
 let runsAt = 0;
-function loadRuns() { runsAt = Date.now(); api('GET', '/api/runs').then((d) => { runsData = d; if (tab === 'runs') render(); }, (e) => toast(e.message)); }
+const RUN_PAGES = ['runs', 'overview', 'batches'];
+// a background refresh redraws only when the data changed, so nothing on the page moves while you read it
+function loadRuns() { runsAt = Date.now(); api('GET', '/api/runs').then((d) => { const same = JSON.stringify(d) === JSON.stringify(runsData); runsData = d; if (!same && RUN_PAGES.includes(tab) && !runOpen) render(); }, (e) => toast(e.message)); }
 // keep the Runs page current while it is open (runs started from the terminal show up on their own):
 // every 2s while a run is going, so its step stays current; every 5s otherwise; at once when you come back to the tab
-const runsShown = () => tab === 'runs' && !runOpen && document.visibilityState === 'visible';
+const runsShown = () => RUN_PAGES.includes(tab) && !runOpen && document.visibilityState === 'visible';
 // the open run page too: every 2s while it runs, every 5s after (a recheck from the terminal or cron changes it)
 let runAt = 0;
 const runShown = () => tab === 'runs' && runOpen && document.visibilityState === 'visible';
@@ -271,7 +274,7 @@ const ticker = (iso) => `<span data-since="${esc(iso)}">${elapsed(iso)}</span>`;
 setInterval(() => document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = elapsed(el.dataset.since); }), 1000);
 function openRun(id) {
   runOpen = id; runDet = null;
-  const h = new URLSearchParams(location.hash.slice(1)); if (id) h.set('run', id); else h.delete('run');
+  const h = new URLSearchParams(location.hash.slice(1)); if (id) { h.set('run', id); h.set('p', 'runs'); tab = 'runs'; } else h.delete('run');
   history.pushState(null, '', `#${h}`);
   render();
 }
@@ -312,6 +315,17 @@ const PER = { minute: 'per minute', hour: 'per hour', '5h': 'per 5 hours', day: 
 const TRAINS = { true: ['bad', 'trains on prompts'], may: ['warn', 'may train on prompts'], false: ['ok', 'no training on prompts'] };
 const trainsPill = (t) => { const [c, l] = TRAINS[String(t)] || ['', 'data use unknown']; return `<span class="pill ${c}">${l}</span>`; };
 const limitText = (l) => `${l.requests ? `${human(l.requests)} requests` : `${human(l.tokens)} tokens`} ${PER[l.per] || `per ${l.per}`}${l.when ? ` (${l.when})` : ''}`;
+// a run's result as a pill, the same on Runs, Overview and Batches
+const result = (r) => ({
+  running: `<span class="pill warn">running</span>${r.step ? `<div class="note">${esc(r.step)} · ${ticker(r.since)}${r.limitMs ? ` of ${Math.round(r.limitMs / 60000)} min` : ''}</div>` : ''}`,
+  done: r.validated === false ? '<span class="pill warn" title="A required check did not pass">not validated</span>' : '<span class="pill ok" title="Every required check passed">done</span>',
+  partial: `<span class="pill warn" title="${esc(r.status || 'the worker did only part of the task')}">partial</span>`,
+  'verify-failed': '<span class="pill bad" title="The worker finished, but verify fails">verify failed</span>',
+  'out-of-scope': `<span class="pill warn" title="${esc('Changed files the task does not list: ' + (r.outside || []).join(', '))}">out of scope</span>`,
+  unverified: '<span class="pill warn" title="The worker wrote code, but no verify ran, so nothing proves it works. Set a verify command (conductor-ai init --verify)">unverified</span>',
+  waiting: '<span class="pill warn" title="Waiting for your answer from a web chat: open the run to copy the prompt and paste the answer">waiting for you</span>',
+  answered: '<span class="pill" title="Your answer was imported as a new run">answered</span>',
+}[r.state] || '<span class="pill bad">failed</span>');
 const GATE_PILL = { pass: 'ok', fail: 'bad', missing: 'bad', waived: 'warn', off: 'warn', skipped: '', unknown: 'warn', waiting: 'warn' };
 function runPage() {
   const back = '<button class="btn small" id="run-back">← All runs</button>';
@@ -446,6 +460,77 @@ function accountsBlock(n) {
     <div class="row" style="margin-top:10px"><input type="text" id="account-label-${esc(n)}" placeholder="Account label" style="max-width:220px"><button class="btn small" data-account-add="${esc(n)}">${icon('plus')} Add account</button></div></div>`;
 }
 
+// Overview: what needs doing, most urgent first, each with the button that fixes it. [level, html, action html]
+function issues() {
+  const st = S.status, runs = runsData?.runs || [], out = [];
+  const act = (label, page) => `<button class="btn small" data-goto="${page}">${label}</button>`;
+  const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+  if (S.errors.length) out.push(['bad', `Config problems: ${S.errors.map(esc).join('; ')}`, act('Open settings', 'settings')]);
+  if (!S.inRepo) out.push(['warn', 'This folder isn\'t a git repository, so roles that edit files (build, fix, test, docs) can\'t run here.', '']);
+  else if (!S.hasProjectConfig) out.push(['warn', 'This project isn\'t set up yet: no AGENTS.md rules, controller commands or plan template.', act('Set up', 'settings')]);
+  if (!st.verify) out.push(['warn', 'No verify command, so nothing proves a worker\'s code works.', act('Set one', 'settings')]);
+  const down = st.providers.filter((p) => p.enabled && !p.ready && !p.optional);
+  if (down.length) out.push(['warn', `${many(down.length, 'enabled worker')} not ready: ${down.map((p) => `<b>${esc(p.name)}</b> (${esc(shortReason(p.reason || ''))})`).join(', ')}.`, act('Fix in Providers', 'providers')]);
+  const opt = st.providers.filter((p) => p.enabled && p.optional && !p.ready);
+  if (opt.length) out.push(['info', `${many(opt.length, 'optional worker')} would start working with a key: ${opt.map((p) => esc(p.name)).join(', ')}.`, act('Add a key', 'keys')]);
+  for (const r of runs.filter((x) => x.state === 'waiting').slice(0, 3)) out.push(['warn', `<b>${esc(r.task || r.role)}</b> is waiting for an answer you paste from a web chat.`, `<button class="btn small" data-run="${esc(r.id)}">Open</button>`]);
+  const failed = runs.filter((r) => r.verify === 'FAIL').length;
+  if (failed) out.push(['bad', `${many(failed, 'recent run')} failed verify.`, act('Review runs', 'runs')]);
+  for (const [n, c] of Object.entries(S.cooldowns)) out.push(['info', `<b>${esc(n)}</b> is rate-limited until ${esc(new Date(c.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}${c.reason ? ` (${esc(c.reason)})` : ''}; its role chains skip it until then.`, `<button class="btn small" data-clear="${esc(n)}">Clear</button>`]);
+  if (st.repo?.dirty && W.settings.requireCleanTree) out.push(['info', 'Uncommitted changes: roles that edit files need a clean tree, so commit or stash first.', '']);
+  return out;
+}
+const ago = (iso) => {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
+const QUICK = [
+  ['Ask about the code (read-only)', 'conductor-ai ask "Where is login handled?"'],
+  ['Run one plan task', 'conductor-ai build --plan docs/plan/<f>.md --task T1'],
+  ['Run tasks in parallel', 'conductor-ai batch --plan docs/plan/<f>.md --tasks T1,T2'],
+  ['Review a worker\'s branch', 'conductor-ai diff conductor-ai/<id>'],
+];
+// First-run guide (shown on Overview until something has run): the same checks as `conductor-ai setup`
+function firstRun() {
+  const agents = Object.values(S.presets).filter((v) => v.installed).length, keys = S.secrets.filter((x) => x.set).length;
+  const ready = S.status.providers.filter((p) => p.enabled && p.ready).length;
+  loadLocal(); const local = (localInfo || []).filter((l) => l.running);
+  const step = (done, title, text, action = '') => `<li class="${done ? 'done' : ''}"><div class="row"><b>${title}</b>${done ? `<span class="st ok">${icon('ok')}done</span>` : ''}</div><div class="note">${text}</div>${action}</li>`;
+  return `<div class="card"><span class="eyebrow">Get started</span><h2 style="margin-top:4px">Your first run in four steps</h2>
+    <p class="note">Nothing has run in this project yet. ${ready ? `${ready} worker${ready === 1 ? ' is' : 's are'} already ready, so you can go straight to step 4.` : 'Set up at least one worker, then try a run.'}</p>
+    <ol class="steps">
+      ${step(agents > 0, 'Coding agents', agents ? `${agents} found on this machine. They edit files and run tests themselves.` : 'None found. Optional: free API models work without one.', '<a href="#" data-goto="setup">See which agents you can add</a>')}
+      ${step(keys > 0, 'API keys', keys ? `${keys} key${keys === 1 ? '' : 's'} saved.` : 'kilo-free works without a key. A free key from OpenRouter, Groq or Gemini adds more capacity.', '<a href="#" data-goto="free">Free models you can add</a>')}
+      ${step(local.length > 0, 'Local models (optional)', local.length ? `${local.map((l) => esc(l.label)).join(', ')} running.` : 'Run models on your own machine with Ollama: free and private.', local.length ? '' : '<a href="https://ollama.com/download" target="_blank" rel="noopener">Get Ollama</a>')}
+      ${step(false, 'A test run', 'Ask a worker a question about this project. It only reads; nothing changes. Or watch a full parallel run on a throwaway project with <span class="mono">conductor-ai demo</span>.', cmd('conductor-ai ask "What does this project do?"'))}
+    </ol></div>`;
+}
+// the next step for a task, as a command to copy: merge what passed, send what didn't back to its worker
+function fixIt(r) {
+  const btn = (c, label) => `<button class="btn small ghost" data-copy="${esc(c)}" data-copied="Copied: ${esc(c)}" title="${esc(c)}">${icon('copy')}${label}</button>`;
+  if (r.state === 'done' && r.validated !== false && r.branch) return btn(`git merge --no-ff ${r.branch}`, 'Merge');
+  if (r.task && ['verify-failed', 'partial', 'out-of-scope', 'unverified', 'failed'].includes(r.state)) return btn(`conductor-ai retry ${r.task} --note "…"`, 'Retry');
+  return '';
+}
+// Batches: runs that came from a plan, grouped by plan file, latest run per task (runs are newest first)
+function planBoards(runs) {
+  const by = new Map();
+  for (const r of runs) {
+    if (!r.plan) continue;
+    if (!by.has(r.plan)) by.set(r.plan, { plan: r.plan, at: r.startedAt, tasks: new Map() });
+    const p = by.get(r.plan), k = r.task || r.id, t = p.tasks.get(k);
+    if (t) t.tries++; else p.tasks.set(k, { ...r, tries: 1 });
+    if (r.startedAt && (!p.at || r.startedAt > p.at)) p.at = r.startedAt;
+  }
+  const good = (t) => t.state === 'done' && t.validated !== false;
+  return [...by.values()].map((p) => {
+    const tasks = [...p.tasks.values()].sort((a, b) => String(a.task).localeCompare(String(b.task), undefined, { numeric: true }));
+    const n = (f) => tasks.filter(f).length;
+    const counts = [[n((t) => t.state === 'running'), 'running', 'warn'], [n(good), 'done', 'ok'], [n((t) => t.state !== 'running' && t.state !== 'answered' && !good(t)), 'to check', 'bad']].filter(([c]) => c);
+    return { ...p, tasks, counts };
+  }).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+}
 const views = {
   quota() {
     const head = '<div class="head"><h1>Quota</h1><p class="sub">How much of each enabled provider\'s free limits you have used, and when they reset. Same as <span class="mono">conductor-ai quota</span>.</p></div>';
@@ -511,16 +596,6 @@ const views = {
     if (!runsData) { loadRuns(); return '<div class="head"><h1>Runs</h1></div><div class="skel-grid" aria-busy="true"><div class="skel b"></div><div class="skel b"></div><div class="skel b"></div></div><div class="skel t" style="margin-top:16px"></div>'; }
     const { runs, usage, budget } = runsData;
     const money = (n) => (n == null ? '–' : n ? `$${n.toFixed(n < 0.01 ? 4 : 2)}` : '$0');
-    const result = (r) => ({
-      running: `<span class="pill warn">running</span>${r.step ? `<div class="note">${esc(r.step)} · ${ticker(r.since)}${r.limitMs ? ` of ${Math.round(r.limitMs / 60000)} min` : ''}</div>` : ''}`,
-      done: r.validated === false ? '<span class="pill warn" title="A required check did not pass">not validated</span>' : '<span class="pill ok" title="Every required check passed">done</span>',
-      partial: `<span class="pill warn" title="${esc(r.status || 'the worker did only part of the task')}">partial</span>`,
-      'verify-failed': '<span class="pill bad" title="The worker finished, but verify fails">verify failed</span>',
-      'out-of-scope': `<span class="pill warn" title="${esc('Changed files the task does not list: ' + (r.outside || []).join(', '))}">out of scope</span>`,
-      unverified: '<span class="pill warn" title="The worker wrote code, but no verify ran, so nothing proves it works. Set a verify command (conductor-ai init --verify)">unverified</span>',
-      waiting: '<span class="pill warn" title="Waiting for your answer from a web chat: open the run to copy the prompt and paste the answer">waiting for you</span>',
-      answered: '<span class="pill" title="Your answer was imported as a new run">answered</span>',
-    }[r.state] || '<span class="pill bad">failed</span>');
     const verify = (v, again) => !v ? '–' : `<span class="pill ${v === 'PASS' ? 'ok' : v === 'FAIL' ? 'bad' : ''}" ${again ? `title="${esc(`Run again ${new Date(again).toLocaleString()}`)}"` : ''}>${esc(v)}${again ? ' ↻' : ''}</span>`;
     const failed = runs.filter((r) => r.verify === 'FAIL' && r.branch).length; // only runs kept as a commit can be checked again
     return `<div class="head"><h1>Runs</h1><p class="sub">Work handed out in this project, newest first, refreshed every few seconds (<span class="mono">conductor-ai runs</span> in the terminal).</p></div>
@@ -542,25 +617,57 @@ const views = {
       ${usage.rows.map((u) => `<tr><td>${esc(u.provider)}</td><td>${u.runs}</td><td>${u.ok}</td><td>${u.input || u.output ? `${u.input.toLocaleString()} / ${u.output.toLocaleString()}` : '–'}</td><td>${u.subscription ? '<span class="note">subscription</span>' : u.cost ? money(u.cost) : u.costKnown ? '$0' : '? (no price)'}</td><td>${Math.round(u.seconds / 60)} min</td></tr>`).join('')}</table>` : '<p class="note">Nothing recorded yet.</p>'}</div>`;
   },
   overview() {
-    const st = S.status; const ready = st.providers.filter((p) => p.ready).length; const enabled = st.providers.filter((p) => p.enabled).length;
-    const optional = st.providers.filter((p) => p.enabled && p.optional).length;
-    const cds = Object.entries(S.cooldowns);
-    return `<div class="head"><h1>Overview</h1><p class="sub">This project at a glance: who plans, who does the work, and how recent work went.</p></div>
-    ${S.errors.length ? `<div class="err">Config problems: ${S.errors.map(esc).join('; ')}</div>` : ''}
+    const st = S.status, runs = runsData?.runs || [];
+    if (!runsData) loadRuns();
+    const ready = st.providers.filter((p) => p.enabled && p.ready).length;
+    const needed = st.providers.filter((p) => p.enabled && !p.optional).length;
+    const ctl = esc(S.controllers[W.controller]?.label || W.controller);
+    const today = runs.filter((r) => r.startedAt && new Date(r.startedAt).toDateString() === new Date().toDateString());
+    const todayDone = today.filter((r) => r.state === 'done' && r.validated !== false).length;
+    const live = runs.filter((r) => r.state === 'running');
+    const list = issues();
+    const strip = list.length
+      ? `<div class="card issues" role="status"><h2>Needs your attention</h2>${list.map(([lvl, text, action]) => `<div class="issue ${lvl}">${icon(lvl === 'info' ? 'info' : lvl)}<div>${text}</div>${action}</div>`).join('')}</div>`
+      : `<div class="issue ok solo" role="status">${icon('ok')}<div><b>All set.</b> ${ready} worker${ready === 1 ? '' : 's'} ready, verify is <span class="mono">${esc(st.verify)}</span>.</div></div>`;
+    const runRow = (r) => `<tr><td class="nowrap">${r.state === 'running' && !r.startedAt ? esc(r.id) : `<a href="#" data-run="${esc(r.id)}">${esc(r.task || r.role)}</a>`}<div class="note">${esc(r.role)}${r.startedAt ? ` · ${esc(ago(r.startedAt))}` : ''}</div></td><td>${result(r)}</td><td>${esc(r.winner || (r.state === 'running' ? '' : '–'))}</td></tr>`;
+    const recent = runs.filter((r) => r.state !== 'running').slice(0, 5);
+    const main = !runsData ? '<div class="skel t"></div>' : runs.length ? `
+      ${live.length ? `<div class="card"><h2>Running now</h2><table>${live.map(runRow).join('')}</table></div>` : ''}
+      <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Recent runs</h2><span class="spacer"></span><button class="btn small ghost" data-goto="runs">All runs →</button></div>
+        ${recent.length ? `<table><tr><th>Task</th><th>Result</th><th>Worker</th></tr>${recent.map(runRow).join('')}</table>` : '<p class="note">Nothing finished yet.</p>'}</div>`
+      : firstRun();
+    return `<div class="head"><h1>Overview</h1><p class="sub">Is everything ready, what's running, and what to do next in <b title="${esc(S.root)}">${esc(baseName(S.root))}</b>.</p></div>
+    ${strip}
     <div class="grid">
-      <div class="card stat"><div class="l">Controller</div><div class="n" style="font-size:20px">${esc(S.controllers[W.controller]?.label || W.controller)}</div><div class="note">Change in <a href="#" data-goto="settings">Settings</a></div></div>
-      <div class="card stat"><div class="l">Providers ready</div><div class="n">${ready}<span class="note" style="font-size:14px"> of ${enabled - optional} ready</span></div>${optional ? `<div class="note">+ ${optional} optional: add a key in <a href="#" data-goto="keys">API keys</a></div>` : ''}</div>
-      <div class="card stat"><div class="l">Repo</div><div class="n" style="font-size:16px">${st.repo ? esc(st.repo.branch) : 'not a git repo'}</div><div class="note">${st.repo ? (st.repo.dirty ? 'uncommitted changes' : 'clean') + (st.repo.failedStashes ? ` · ${st.repo.failedStashes} failed-attempt stash(es)` : '') : 'write roles need git'}</div></div>
-      <div class="card stat"><div class="l">Verify command</div><div class="mono" style="margin-top:6px">${esc(st.verify || 'none detected')}</div></div>
+      <div class="card stat"><div class="l">Controller</div><div class="n" style="font-size:20px">${ctl}</div><div class="note">plans, reviews and commits · <a href="#" data-goto="settings">change</a></div></div>
+      <div class="card stat"><div class="l">Workers ready</div><div class="n">${ready}<span class="note" style="font-size:14px"> of ${needed}${needed !== st.providers.filter((p) => p.enabled).length ? ' + optional' : ''}</span></div><div class="note"><a href="#" data-goto="providers">providers</a> · <a href="#" data-goto="quota">quota left</a></div></div>
+      <div class="card stat"><div class="l">Runs today</div><div class="n">${runsData ? today.length : '–'}</div><div class="note">${today.length ? `${todayDone} done and checked${live.length ? ` · ${live.length} running` : ''}` : live.length ? `${live.length} running` : 'none yet today'}</div></div>
+      <div class="card stat"><div class="l">Branch</div><div class="n mono" style="font-size:16px">${st.repo ? esc(st.repo.branch) : 'no git'}</div><div class="note">${st.repo ? `${st.repo.dirty ? 'uncommitted changes' : 'clean'} · verify <span class="mono">${esc(st.verify || 'none')}</span>` : 'write roles need git'}</div></div>
     </div>
-    ${overviewExtras()}
-    <div class="card"><div class="row"><h2 style="margin:0">Who does what</h2><span class="spacer"></span><button class="btn small" data-goto="roles">${icon('roles')} Change who does what</button></div>
-      <p class="note">The controller (${esc(S.controllers[W.controller]?.label || W.controller)}) plans, reviews and commits; workers do each role's tasks, trying the chain left to right.</p>
-      <table><tr><th>Role</th><th>Fallback chain</th></tr>
-      ${Object.entries(W.roles).map(([r, chain]) => `<tr><td><b>${esc(S.roles[r]?.label || r)}</b> ${S.roles[r]?.mode === 'read' ? '<span class="pill">read-only</span>' : ''}</td><td><div class="chainline">${chain.map((n, i) => `${i ? '<span class="arrow">→</span>' : ''}<span class="pill"><span class="dot ${provStatus(n).ready && W.providers[n]?.enabled ? 'ok' : provStatus(n).optional ? 'opt' : ''}" title="${esc(provStatus(n).reason || '')}"></span>${esc(n)}</span>`).join('')}</div></td></tr>`).join('')}
-      </table></div>
-    ${cds.length ? `<div class="card"><h2>Cooling down (rate-limited)</h2>${cds.map(([n, c]) => `<div class="row" style="margin-bottom:6px"><b>${esc(n)}</b><span class="note">until ${new Date(c.until).toDateString() === new Date().toDateString() ? new Date(c.until).toLocaleTimeString() : new Date(c.until).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${c.reason ? ` (${esc(c.reason)})` : ''}</span><button class="btn small" data-clear="${esc(n)}">clear</button></div>`).join('')}</div>` : ''}
-    ${!S.hasProjectConfig && S.inRepo ? `<div class="card"><h2>This project isn't set up yet</h2><p class="note">Add the rules file, controller commands and plan template to <span class="mono">${esc(S.root)}</span>.</p><button class="btn primary" data-goto="settings">Set up this project</button></div>` : ''}`;
+    <div class="dash"><div class="dash-main">${main}</div>
+      <div class="dash-side">
+        <div class="card"><h2>Quick actions</h2><p class="note" style="margin-top:-4px">Your controller usually runs these for you; copy one to run it yourself.</p>
+          ${QUICK.map(([what, c]) => `<div class="qa"><span>${what}</span>${cmd(c)}</div>`).join('')}</div>
+        <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Who does what</h2><span class="spacer"></span><button class="btn small ghost" data-goto="roles">Change →</button></div>
+          ${Object.entries(W.roles).map(([r, chain]) => `<div class="who"><b>${esc(S.roles[r]?.label || r)}</b><div class="chainline">${chain.map((n, i) => `${i ? '<span class="arrow">→</span>' : ''}<span class="pill"><span class="dot ${provStatus(n).ready && W.providers[n]?.enabled ? 'ok' : provStatus(n).optional ? 'opt' : ''}" title="${esc(provStatus(n).reason || '')}"></span>${esc(n)}</span>`).join('') || `<span class="note">${ctl} does it</span>`}</div></div>`).join('')}</div>
+      </div></div>
+    ${overviewExtras()}`;
+  },
+  batches() {
+    if (!runsData) { loadRuns(); return '<div class="head"><h1>Batches</h1></div><div class="skel-grid" aria-busy="true"><div class="skel b"></div><div class="skel b"></div><div class="skel b"></div></div>'; }
+    const plans = planBoards(runsData.runs);
+    const head = `<div class="head"><h1>Batches</h1><p class="sub">Plan tasks handed out with <span class="mono">conductor-ai batch</span> or <span class="mono">--plan … --task</span>, one card per task (its latest run), grouped by plan. Updates live while a batch runs.</p></div>`;
+    if (!plans.length) return `${head}<div class="card empty">${icon('batches')}<h2>No plan tasks run yet</h2>
+      <p class="note">Write a plan in <span class="mono">docs/plan/</span> with small tasks (files, acceptance, verify), then hand several out at once. Each runs in its own worktree.</p>
+      ${cmd('conductor-ai batch --plan docs/plan/<f>.md --tasks T1,T2')}</div>`;
+    const card = (r) => `<div class="tcard ${r.state === 'running' ? 'live' : ''}">
+      <div class="row"><b class="mono">${esc(r.task || '–')}</b><span class="note">${esc(r.role)}</span><span class="spacer"></span>${result(r)}</div>
+      <div class="note">${r.state === 'running' ? '' : `${esc(r.winner || 'no worker')}${r.seconds ? ` · ${r.seconds}s` : ''}${r.tries > 1 ? ` · ${r.tries} runs` : ''}`}</div>
+      <div class="row tc-foot">${r.state === 'running' && !r.startedAt ? '' : `<a href="#" data-run="${esc(r.id)}">Details</a>`}<span class="spacer"></span>${fixIt(r)}</div></div>`;
+    return `${head}${plans.map((p) => `<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0" class="mono">${esc(p.plan)}</h2><span class="spacer"></span>${p.counts.map(([n, l, c]) => `<span class="pill ${c}">${n} ${l}</span>`).join(' ')}</div>
+      <div class="note" style="margin:-6px 0 10px">last activity ${esc(ago(p.at))}</div>
+      <div class="board">${p.tasks.map(card).join('')}</div></div>`).join('')}
+      <p class="note">Only runs from the last 50 in this project are shown. A task that never ran doesn't appear here.</p>`;
   },
   roles() {
     const names = Object.keys(W.providers), nRules = (W.routes || []).length;
@@ -667,26 +774,27 @@ const views = {
     const num = (k, factor = 1, inc = 1) => `<div class="num"><button type="button" data-step="-1" tabindex="-1" aria-hidden="true">−</button><input type="number" id="s-${k}" min="0" step="any" data-set="${k}" data-factor="${factor}" data-inc="${inc}" value="${esc(st[k] == null ? '' : Math.round((st[k] / factor) * 100) / 100)}"><button type="button" data-step="1" tabindex="-1" aria-hidden="true">+</button></div>`;
     const chk = (k, l, h) => `<label class="chk"><input type="checkbox" data-setb="${k}" ${st[k] ? 'checked' : ''}><span>${l}${h ? `<span class="note" style="display:block">${h}</span>` : ''}</span></label>`;
     return `<div class="head"><h1>Settings</h1><p class="sub">How runs behave and what keeps your code safe; the defaults suit most projects.</p></div>
+    <div class="setsearch"><input type="search" id="set-q" placeholder="Find a setting" aria-label="Find a setting"></div>
     <div class="card"><h2>Controller</h2><p class="note" style="margin-top:-4px">The agent that plans, delegates, reviews and commits. Applying writes its instruction file, <span class="mono">/conduct-*</span> commands and MCP entry into this project, keeping your own content.</p>
       ${(() => { const cur = S.effective.controller, pick = ctrlPick || cur, lbl = (k) => esc(S.controllers[k]?.label || k); return `
       <div class="ctrl">${Object.entries(S.controllers).map(([k, c]) => `<label class="${pick === k ? 'sel' : ''}"><input type="radio" name="ctrl" value="${k}" ${pick === k ? 'checked' : ''}><b>${esc(c.label)}</b><div class="note">${esc(c.file)}${k === cur ? ' · current' : ''}</div></label>`).join('')}</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="apply-ctrl" ${S.inRepo && pick !== cur ? '' : 'disabled'}>${pick !== cur ? `Switch this project to ${lbl(pick)}` : `${lbl(cur)} is this project's controller`}</button>`; })()}<label class="chk note"><input type="checkbox" id="ctrl-mcp" checked> also register the MCP server</label>${S.inRepo ? '' : '<span class="note">Open the UI inside a git project to apply.</span>'}</div>
       <pre class="cmd" id="init-out" style="display:none"></pre></div>
-    <div class="card"><h2>Runs</h2><div class="setlist">
+    <div class="card setgrp"><h2>Basics</h2><div class="setlist">
       ${row('Time limit per attempt (minutes)', num('timeoutSec', 60), "A worker past this is stopped and the next one tried. A plan task's <span class=\"mono\">eta:</span> line can raise it.", 's-timeoutSec')}
-      ${row('Cooldown after a rate limit (minutes)', num('cooldownMinutes', 1, 5), "A rate-limited provider is skipped this long, or for the provider's Retry-After.", 's-cooldownMinutes')}
       ${row('Daily budget for paid APIs ($)', num('dailyBudgetUSD', 1, 0.5), '0 = no cap. Counts API providers with a price set; free routes and subscription agents never count.', 's-dailyBudgetUSD')}
+      ${row('Verify command', `<input type="text" id="s-verify" data-sets="verify" value="${esc(st.verify)}" placeholder="auto-detected">`, `Must pass before a task counts as done. Empty: the AGENTS.md Verify line, then npm/composer/pytest/cargo/go.${!st.verify && S.status.verify ? ` Detected now: <span class="mono">${esc(S.status.verify)}</span>` : ''}`, 's-verify')}
+      ${row('Protected branches', `<input type="text" id="s-pb" data-setl="protectedBranches" value="${esc((st.protectedBranches || []).join(', '))}">`, 'Workers never write on these. Comma-separated.', 's-pb')}
+    </div><div class="chks">
+      ${chk('autoVerify', 'Run verify automatically after each write task')}</div></div>
+    <details class="card adv setgrp" id="set-adv"><summary><b>Advanced</b> <span class="note">cooldowns, size limits, protected files, run selection</span></summary><div class="setlist">
+      ${row('Cooldown after a rate limit (minutes)', num('cooldownMinutes', 1, 5), "A rate-limited provider is skipped this long, or for the provider's Retry-After.", 's-cooldownMinutes')}
       ${row('Max review diff (KB)', num('maxDiffBytes', 1000, 10), 'Larger diffs are cut before review.', 's-maxDiffBytes')}
       ${row('Max file context for API models (KB)', num('maxContextBytes', 1000, 10), 'File content sent to chat-only providers.', 's-maxContextBytes')}
-      ${row('Verify command', `<input type="text" id="s-verify" data-sets="verify" value="${esc(st.verify)}" placeholder="auto-detected">`, `Must pass before a task counts as done. Empty: the AGENTS.md Verify line, then npm/composer/pytest/cargo/go.${!st.verify && S.status.verify ? ` Detected now: <span class="mono">${esc(S.status.verify)}</span>` : ''}`, 's-verify')}
-    </div></div>
-    <div class="card"><h2>Safety</h2><div class="setlist">
-      ${row('Protected branches', `<input type="text" id="s-pb" data-setl="protectedBranches" value="${esc((st.protectedBranches || []).join(', '))}">`, 'Workers never write on these. Comma-separated.', 's-pb')}
       ${row('Protected paths', `<input type="text" id="s-pp" data-setl="protectedPaths" value="${esc((st.protectedPaths || []).join(', '))}" placeholder="^app/etc/env\\.php$">`, 'Regexes for files workers must never change. Comma-separated.', 's-pp')}
-      </div><div style="margin-top:10px;display:grid;gap:2px">
+    </div><div class="chks">
       ${chk('requireCleanTree', 'Require a clean git tree before write roles (so a failed attempt can be stashed safely)')}
-      ${chk('autoVerify', 'Run verify automatically after each write task')}
-      ${chk('smartSelect', 'Smart selector: try the cheapest capable provider first (free API models for small tasks, agents for big ones)')}</div></div>
+      ${chk('smartSelect', 'Smart selector: try the cheapest capable provider first (free API models for small tasks, agents for big ones)')}</div></div></div></details>
     <div class="card"><h2>${icon('lock')} Your data</h2><ul style="margin:0;padding-left:20px;line-height:1.7">
       <li>Everything stays on this machine: your config, API keys and run logs.</li>
       <li>conductor-ai has no telemetry and no account.</li>
@@ -760,6 +868,12 @@ function bind() {
     if (!text) { toast('Paste the answer first'); return; }
     mi.disabled = true; mi.textContent = 'Checking the answer…';
     try { const r = await api('POST', '/api/import', { run: runDet.id, text }); toast(`Imported as run ${r.run}: ${r.outcome || 'done'}`); openRun(r.run); } catch (e) { toast(e.message); mi.disabled = false; mi.textContent = 'Import the answer'; }
+  };
+  const sq = $('#set-q'); if (sq) sq.oninput = () => { // Settings search: hide rows that don't match, open Advanced when it holds a match
+    const q = sq.value.trim().toLowerCase();
+    document.querySelectorAll('#main .setrow, #main .chks > label').forEach((r) => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); });
+    document.querySelectorAll('#main .setgrp').forEach((g) => { g.hidden = !!q && ![...g.querySelectorAll('.setrow, .chks > label')].some((r) => !r.hidden); });
+    if (q) $('#set-adv').open = !$('#set-adv').hidden;
   };
   document.querySelectorAll('[data-goto]').forEach((b) => b.onclick = (e) => { e.preventDefault(); go(b.dataset.goto); }); // links too: "#" would drop the token
   document.querySelectorAll('[data-clear]').forEach((b) => b.onclick = async () => { load(await api('POST', '/api/cooldowns/clear', { name: b.dataset.clear })); toast('Cooldown cleared'); });

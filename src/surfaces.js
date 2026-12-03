@@ -6,7 +6,7 @@
 export const ACTIONS = [
   // ---- doing work
   { id: 'run', title: 'Hand a task to a worker', cli: 'conductor-ai run <role> "task" (or conductor-ai <role> …)', mcp: 'conductor_ai_run', ui: { na: 'work is handed out by your controller or the terminal; the UI shows the result (Runs)' }, skill: '/conduct-build, /conduct-fix…' },
-  { id: 'batch', title: 'Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged)', cli: 'conductor-ai batch --plan f --tasks T1,T2 | --all --merge', mcp: 'conductor_ai_batch', ui: { na: 'started by the controller; each task shows on the Runs page' }, skill: '/conduct-run' },
+  { id: 'batch', title: 'Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged)', cli: 'conductor-ai batch --plan f --tasks T1,T2 | --all --merge', mcp: 'conductor_ai_batch', ui: { na: 'started by the controller; the Batches page shows each task live' }, skill: '/conduct-run' },
   { id: 'retry', title: 'Have a worker fix its own task in place', cli: 'conductor-ai retry <task> --note "…"', mcp: 'conductor_ai_retry', ui: { na: 'needs a note about what was wrong: the run page shows the command' } },
   { id: 'route', title: 'Preview who would take a task, and why', cli: 'conductor-ai route "task"', mcp: 'conductor_ai_route', ui: 'POST /api/route-preview' },
   { id: 'plan-check', title: 'Check a plan before handing it out', cli: 'conductor-ai plan check <file>', mcp: 'conductor_ai_plan_check', ui: { na: 'plans are files in your editor; the controller checks them' }, skill: '/conduct-plan' },

@@ -43,9 +43,9 @@ test('a running run shows its current step from live.json; the UI rechecks over 
   const { dir } = makeRepo({ files: { '.gitignore': '.conductor-ai/\n' } });
   const d = path.join(dir, '.conductor-ai', 'runs', '20261120-1-build-T9'); fs.mkdirSync(d, { recursive: true });
   assert.equal(listRuns(dir)[0].state, 'running');
-  fs.writeFileSync(path.join(d, 'live.json'), JSON.stringify({ role: 'build', task: 'T9', startedAt: '2026-11-20T10:00:00Z', step: 'codex-cli is working', since: '2026-11-20T10:00:05Z', limitMs: 1200000 }));
+  fs.writeFileSync(path.join(d, 'live.json'), JSON.stringify({ role: 'build', task: 'T9', plan: 'docs/plan/p.md', startedAt: '2026-11-20T10:00:00Z', step: 'codex-cli is working', since: '2026-11-20T10:00:05Z', limitMs: 1200000 }));
   const row = listRuns(dir)[0];
-  assert.deepEqual([row.state, row.task, row.step, row.limitMs], ['running', 'T9', 'codex-cli is working', 1200000]);
+  assert.deepEqual([row.state, row.task, row.plan, row.step, row.limitMs], ['running', 'T9', 'docs/plan/p.md', 'codex-cli is working', 1200000]); // plan: the Batches page groups by it
 
   const ui = createUiServer({ cwd: dir, token: 'tok' });
   const port = await ui.listen(0);

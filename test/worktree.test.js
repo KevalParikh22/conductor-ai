@@ -67,7 +67,7 @@ test('--worktree runs on its own branch, commits there, and leaves the main chec
   assert.equal(s.verify.status, 'PASS');
   // the Runs page reads live.json while a run goes; its last step was verify (or the checks after it)
   const live = JSON.parse(fs.readFileSync(path.join(dir, s.runDir, 'live.json'), 'utf8'));
-  assert.deepEqual([live.role, live.task], ['build', 'T1']);
+  assert.deepEqual([live.role, live.task, live.plan], ['build', 'T1', 'docs/plan/p.md']);
   assert.match(live.step, /verify|checks|repro/);
   assert.deepEqual(fs.readdirSync(path.join(dir, s.runDir)).filter((f) => f.endsWith('.live.log')), [], 'a finished worker\'s live output is replaced by its full log');
   assert.match(s.worktree.commit, /^[0-9a-f]{7,}$/);

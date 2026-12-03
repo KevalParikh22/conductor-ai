@@ -24,7 +24,7 @@ export function listRuns(root, { limit = 20 } = {}) {
     const s = readJSON(path.join(runsDir(root), id, 'summary.json'), null);
     if (!s) {
       const l = readJSON(path.join(runsDir(root), id, 'live.json'), null); // written at each step while it runs
-      return { id, state: 'running', role: l?.role || id.split('-')[2] || '?', task: l?.task || null, startedAt: l?.startedAt || null, step: l?.step || null, since: l?.since || null, limitMs: l?.limitMs || 0 };
+      return { id, state: 'running', role: l?.role || id.split('-')[2] || '?', task: l?.task || null, plan: l?.plan || null, startedAt: l?.startedAt || null, step: l?.step || null, since: l?.since || null, limitMs: l?.limitMs || 0 };
     }
     const tried = s.attempts.filter((a) => !a.skipped);
     const known = s.attempts.filter((a) => a.cost != null);

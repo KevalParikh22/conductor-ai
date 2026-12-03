@@ -126,9 +126,10 @@ main { width: 100%; max-width: calc(var(--content-w) + 2 * var(--s6)); margin: 0
 #npanel .notice { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: var(--fs-sm); }
 
 /* ---------- page header ---------- */
-.head { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s5); }
+.head { display: flex; align-items: flex-end; gap: var(--s1) var(--s3); flex-wrap: wrap; margin-bottom: var(--s5); }
 .head h1 { margin: 0; }
-.head .sub { margin: 2px 0 0; flex-basis: 100%; }
+.head .sub { margin: 2px 0 0; order: 2; }
+.head:has(> .sub)::after { content: ""; flex-basis: 100%; order: 1; } /* the subtitle always starts its own line, even when it is narrower than the row */
 .sub { color: var(--muted); margin: 0 0 var(--s4); font-size: 15px; max-width: 75ch; }
 .eyebrow { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 
@@ -339,8 +340,33 @@ dialog::backdrop { background: rgba(10, 12, 14, .5); backdrop-filter: blur(2px);
 #toast { position: fixed; right: 20px; bottom: 140px; z-index: 14; max-width: 80vw; padding: 10px 14px; border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s var(--ease); pointer-events: none; }
 #toast.show { opacity: 1; transform: none; }
 
+/* overview dashboard, batch board, settings groups */
+.issues { padding: var(--s3) var(--s4); } .issues h2 { margin: var(--s1) 0 var(--s2); }
+.issue { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.issues h2 + .issue { border-top: 0; }
+.issue > div { flex: 1; min-width: 0; } .issue > svg.i { width: 18px; height: 18px; flex: none; }
+.issue.bad > svg.i { color: var(--bad); } .issue.warn > svg.i { color: var(--warn); } .issue.info > svg.i { color: var(--info); } .issue.ok > svg.i { color: var(--ok); }
+.issue.solo { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--ok-soft); padding: var(--s3) var(--s4); margin-bottom: var(--s4); }
+.dash { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; margin-bottom: var(--s4); }
+.dash .card { margin-bottom: var(--s4); } .dash > div > .card:last-child { margin-bottom: 0; }
+.qa { display: grid; gap: 4px; margin-bottom: var(--s3); } .qa > span { font-size: var(--fs-sm); font-weight: 500; } .qa pre.cmd { margin: 0; word-break: normal; overflow-wrap: break-word; }
+.who { display: grid; gap: 4px; padding: var(--s2) 0; border-top: 1px solid var(--line); } .who:first-of-type { border-top: 0; }
+.board { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.tcard { display: grid; gap: 6px; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.tcard.live { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); box-shadow: inset 3px 0 0 var(--warn); }
+.tcard .row { gap: var(--s2); } .tc-foot { font-size: var(--fs-sm); min-height: 28px; }
+.steps > li.done::before { content: "✓"; background: var(--ok-soft); color: var(--ok); }
+.steps > li > a, .steps > li > pre.cmd { display: inline-block; margin-top: 6px; }
+.setsearch { margin-bottom: var(--s4); max-width: 360px; }
+.chks { margin-top: 10px; display: grid; gap: 2px; }
+details.adv > summary { cursor: pointer; list-style: none; display: flex; gap: var(--s2); align-items: baseline; flex-wrap: wrap; }
+details.adv > summary::-webkit-details-marker { display: none; }
+details.adv > summary::before { content: "▸"; color: var(--muted); } details.adv[open] > summary::before { content: "▾"; }
+details.adv[open] > summary { margin-bottom: var(--s3); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 960px) {
+  .dash { grid-template-columns: 1fr; }
   .app { grid-template-columns: 1fr; }
   .side { position: fixed; inset: 0 auto 0 0; width: min(280px, 86vw); transform: translateX(-102%); transition: transform .2s var(--ease); box-shadow: var(--shadow-pop); }
   .app.nav-open .side { transform: none; }
