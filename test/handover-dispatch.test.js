@@ -49,7 +49,7 @@ test('a good partial edit is handed to the next chat provider', async () => {
   assert.equal(summary.attempts[0].handedOver, true);
   assert.equal(summary.handovers.length, 1);
   assert.deepEqual(summary.handovers[0].files, ['src/partial.js']);
-  assert.match(formatSummary(summary), /^handed over: first → src\/partial\.js$/m);
+  assert.match(formatSummary(summary), /^handed over: first stopped part-way \(.*\); the next attempt continued from its 1 changed file\(s\): src\/partial\.js$/m);
   assert.ok(fs.existsSync(path.join(dir, 'src/partial.js')));
   assert.doesNotMatch(git('stash', 'list'), /sanchalak: failed attempt/);
 });
