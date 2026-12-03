@@ -42,7 +42,10 @@ import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
 import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
+import { deviceLogin } from '../src/team/device.js';
+import { teamConfig, teamEnabled, readOutbox, syncOutbox, safeTeamUrl } from '../src/team/sync.js';
 import { replay, formatCompare } from '../src/replay.js';
+import { autoSync } from '../src/team/sync.js';
 import { startPlay, runPlay, listPlays, readPlay, playCompareRows } from '../src/playground.js';
 import { listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, runWorkflow, formatWorkflowRun } from '../src/workflows.js';
 
@@ -58,6 +61,7 @@ Start
   sanchalak free                  every free provider you can use: limits, bonus, data use
   sanchalak quota                 how much of each free limit you've used, and when it resets
   sanchalak update                is a newer version out? install it
+  sanchalak team                  connect and manage Sanchalak Team
 
 Work
   sanchalak <role> "task"         roles: ${Object.keys(ROLES).join(', ')}
@@ -78,6 +82,7 @@ Setup
   sanchalak catalog status | refresh   inspect or refresh the live provider catalog
   sanchalak add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
   sanchalak keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  sanchalak accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
+  sanchalak team login|status|sync|logout|forget   connect and manage Team
   sanchalak local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
   sanchalak init [--controller <c>] [--verify "<cmd>"] [--guards] [--vscode] [--no-mcp] [--share]   add sanchalak to the current project (its files go in .gitignore unless --share)
                                        controllers: ${Object.keys(CONTROLLERS).join(', ')} (or your own: sanchalak controller add)
@@ -274,7 +279,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'playground', 'workflow', 'help'];
+const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'team', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'playground', 'workflow', 'help'];
 
 async function notifyLimitAlerts(cfg) {
   // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
@@ -342,7 +347,7 @@ function timeoutOpt(o) {
 
 function parseArgs(argv) {
   const opts = { _: [] };
-  const flags = new Set(['no-verify', 'allow-dirty', 'json', 'live', 'no-open', 'no-mcp', 'all', 'clear', 'global', 'help', 'version', 'worktree', 'replace', 'force', 'allow-open-questions', 'vscode', 'yes', 'device', 'free', 'project', 'details', 'enable', 'rules', 'templates', 'continue', 'share', 'allow-unverified', 'allow-scope', 'allow-weak-plan', 'keep', 'failures', 'no-escalate', 'allow-no-repro', 'review', 'no-review', 'guards', 'no-lessons', 'race', 'no-race', 'merge', 'pair', 'no-pair']);
+  const flags = new Set(['no-verify', 'allow-dirty', 'json', 'live', 'no-open', 'no-mcp', 'all', 'clear', 'global', 'help', 'version', 'worktree', 'replace', 'force', 'allow-open-questions', 'vscode', 'yes', 'device', 'free', 'project', 'details', 'enable', 'rules', 'templates', 'continue', 'share', 'allow-unverified', 'allow-scope', 'allow-weak-plan', 'keep', 'failures', 'no-escalate', 'allow-no-repro', 'review', 'no-review', 'guards', 'no-lessons', 'race', 'no-race', 'merge', 'pair', 'no-pair', 'dry-run']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h') { opts.help = true; continue; }
@@ -411,6 +416,7 @@ async function main() {
 
   switch (cmd) {
     case 'update': return update(o);
+    case 'team': return teamCommand(o);
     case 'playground': {
       const [sub, ...rest] = o._;
       const root = findProjectRoot();
@@ -1127,6 +1133,30 @@ async function keys(o) {
   return 0;
 }
 
+async function teamCommand(o) {
+  const [sub] = o._;
+  const dir = path.join(GLOBAL_DIR, 'team');
+  const cfg = teamConfig();
+  if (sub === 'login') { await deviceLogin({ url: o.url || process.env.SANCHALAK_TEAM_URL || cfg.url }); console.log('Signed in to Sanchalak Team.'); return 0; }
+  if (sub === 'status') {
+    let me = null;
+    if (teamEnabled() && safeTeamUrl(cfg.url)) try { const r = await fetch(new URL('/v1/me', cfg.url), { headers: { authorization: `Bearer ${process.env.SANCHALAK_TEAM_TOKEN}` } }); if (r.ok) me = await r.json(); } catch {}
+    const status = { org: me?.org || cfg.org || null, plan: me?.org?.plan || cfg.plan || null, last_sync: cfg.last_sync || null, outbox_size: readOutbox().length, online: !!me };
+    console.log(o.json ? JSON.stringify(status, null, 2) : `Org: ${status.org?.name || 'none'}\nPlan: ${status.plan || 'none'}\nLast sync: ${status.last_sync || 'never'}\nOutbox: ${status.outbox_size}\nOnline: ${status.online ? 'yes' : 'no'}`); return 0;
+  }
+  if (sub === 'sync') {
+    const result = await syncOutbox({ dryRun: !!o['dry-run'] });
+    console.log(Array.isArray(result) ? JSON.stringify(result, null, 2) : JSON.stringify(result)); return result.error ? 1 : 0;
+  }
+  if (sub === 'forget') {
+    if (teamEnabled() && safeTeamUrl(cfg.url)) await fetch(new URL('/v1/devices/me', cfg.url), { method: 'DELETE', headers: { authorization: `Bearer ${process.env.SANCHALAK_TEAM_TOKEN}` } });
+  } else if (sub !== 'logout') throw new UsageError('usage: sanchalak team login [--url <url>] | status | sync [--dry-run] | logout | forget');
+  writeSecrets({ SANCHALAK_TEAM_TOKEN: null });
+  for (const file of ['config.json', 'outbox.jsonl']) try { fs.unlinkSync(path.join(dir, file)); } catch {}
+  try { fs.rmdirSync(dir); } catch {}
+  console.log(sub === 'forget' ? 'Device forgotten.' : 'Signed out of Sanchalak Team.'); return 0;
+}
+
 async function update(o) {
   let latest = null;
   try { latest = await registryLatest(); } catch (e) { console.log(`sanchalak ${VERSION} (could not reach npm to check: ${e.message})`); return 0; }
@@ -1148,5 +1178,6 @@ main().then(async (code) => {
   if (!ranCmd || NO_NOTICE.has(ranCmd)) return;
   const line = updateNotice(await checkForUpdate().catch(() => null));
   if (line) process.stderr.write(useColor() ? `\x1b[2m${line}\x1b[0m\n` : `${line}\n`);
+  await autoSync();
   if (ranCmd !== 'mcp' && ranCmd !== 'hook' && !process.argv.includes('--json')) await refreshLive();
 }).catch((e) => { console.error(`sanchalak: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });

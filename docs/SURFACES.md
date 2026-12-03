@@ -21,6 +21,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Quality numbers: first-try accept rate, alpha gate, failure causes | `sanchalak stats [--failures]` | `sanchalak_stats` | `GET /api/stats` |
 | Runs, tokens, cost and time per provider | `sanchalak usage` | `sanchalak_stats` | `GET /api/runs` |
 | Lessons: list, add, remove, promote to a rule | `sanchalak lessons [add\|rm\|promote]` | `sanchalak_lessons` | `GET /api/lessons` |
+| Connect and sync a Sanchalak Team device | `sanchalak team login\|status\|sync\|logout\|forget` | — *Team device management is command-line only* | — *Team is managed from the command line* |
 | Project rules for every controller and worker | `sanchalak rules [new\|sync]` | `sanchalak_rules` | `GET /api/rules` |
 | Skill library: list, turn on/off, edit | `sanchalak skills` | `sanchalak_skills` | `GET /api/skills` |
 | Providers, chains, controller and repo state | `sanchalak status` | `sanchalak_status` | `GET /api/state` |

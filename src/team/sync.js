@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import http from 'node:http';
+import https from 'node:https';
 import { GLOBAL_DIR } from '../util.js';
 
 const DIR = path.join(GLOBAL_DIR, 'team');
