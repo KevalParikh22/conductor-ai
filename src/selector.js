@@ -8,12 +8,36 @@
 //   - a provider whose recent work mostly failed (< 60%, its reply or sanchalak's checks on it) goes after the reliable
 //     ones, and one whose last 3 attempts all failed (not counting rate limits, which cooldowns handle) goes last;
 //   - under priority speed, the fastest reliable provider goes first, before the free-first rule.
+import path from 'node:path';
 import { readUsage } from './usage.js';
 import { providerKind, providerLocation } from './config.js';
 
 const LARGE_BODY = 3000; // characters of task text
 const LARGE_FILES = 3;
 const LARGE_DIFF = 40_000; // bytes
+
+const FILE_LANGUAGES = {
+  c: 'c', cc: 'cpp', cpp: 'cpp', cs: 'csharp', css: 'css', go: 'go', h: 'c', hpp: 'cpp', html: 'html', java: 'java',
+  js: 'javascript', jsx: 'javascript', kt: 'kotlin', kts: 'kotlin', php: 'php', py: 'python', rb: 'ruby', rs: 'rust',
+  scss: 'css', sh: 'shell', sql: 'sql', svelte: 'svelte', swift: 'swift', ts: 'typescript', tsx: 'typescript', vue: 'vue',
+};
+
+/** Most common language in the task files; ties follow the first file in the list. */
+export function taskLang(files = []) {
+  const list = files || [];
+  const counts = new Map();
+  const langOf = (file) => FILE_LANGUAGES[path.extname(String(file)).slice(1).toLowerCase()] || null;
+  for (const file of list) {
+    const lang = langOf(file);
+    if (lang) counts.set(lang, (counts.get(lang) || 0) + 1);
+  }
+  let best = null, max = 0;
+  for (const file of list) {
+    const lang = langOf(file);
+    if (lang && counts.get(lang) > max) { best = lang; max = counts.get(lang); }
+  }
+  return best;
+}
 
 /** "small" or "large", with the reason. */
 export function taskSize({ role, mode, body = '', files = [], diffBytes = 0 }) {
