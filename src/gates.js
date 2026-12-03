@@ -10,6 +10,7 @@ import * as git from './git.js';
 import { detectVerify, runVerify } from './verify.js';
 import { globToRegex } from './routing.js';
 import { PROJECT_DIRNAME } from './config.js';
+import { runSandboxed } from './sandbox.js';
 
 const CACHE_MAX = 30;
 const inFlight = new Map(); // key → promise (batch: several worktrees on the same commit)
@@ -95,7 +96,7 @@ export function scopeCheck(changed, listed, { allow = [] } = {}) {
 }
 
 // ---------------- edit guard (H6) ----------------
-import { which, run, runShell, codeEnv } from './util.js';
+import { which, codeEnv } from './util.js';
 import os from 'node:os';
 
 /**
@@ -232,10 +233,10 @@ export function failureBrief(text, work = '', cmd = '') {
 export const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$|Test\.(php|java|kt)$/i;
 
 /** Run a repro command in `dir`; → { status: PASS|FAIL, tail }. */
-export async function runRepro(dir, cmd, logFile, timeoutMs = 300_000) {
-  const r = await runShell(cmd, { cwd: dir, env: codeEnv(), timeoutMs });
+export async function runRepro(dir, cmd, logFile, timeoutMs = 300_000, settings = {}) {
+  const r = await runSandboxed(cmd, { cwd: dir, env: codeEnv(), timeoutMs, settings });
   if (logFile) fs.writeFileSync(logFile, `$ ${cmd}\n--- exit ${r.code}\n${r.stdout}\n${r.stderr}`);
-  return { status: r.code === 0 ? 'PASS' : 'FAIL', tail: `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-15).join('\n') };
+  return { status: r.code === 0 ? 'PASS' : 'FAIL', tail: `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-15).join('\n'), sandbox: r.sandbox };
 }
 
 /**

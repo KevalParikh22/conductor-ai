@@ -555,7 +555,7 @@ async function dispatchOnce(cfg, opts) {
     if (opts.inheritedRepro) summary.repro = { cmd: reproCmd, before: opts.inheritedRepro };
     else if (!opts.continue && !opts.inherited) {
       emit({ type: 'repro' });
-      const b = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-before.log')));
+      const b = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-before.log'), 300_000, settings));
       summary.repro = { cmd: reproCmd, before: b.status };
       if (b.status === 'PASS' && !opts.allowNoRepro) {
         if (useWorktree && !summary.worktree?.continued) { removeWorktree(root, summary.worktree.id, { force: true }); }
@@ -901,13 +901,13 @@ async function dispatchOnce(cfg, opts) {
       // H11: run the acceptance criteria themselves (`expr` returns `value`), JavaScript tasks for now
       if (criteria.length && ['build', 'fix'].includes(role) && settings.runAcceptance !== false && taskFiles(section).some((f) => /\.(m?js|cjs)$/.test(f))) {
         emit({ type: 'checks' });
-        summary.checks = await timed('checks', () => runAcceptanceChecks(work, criteria, taskFiles(section).flatMap(expandBraces), { dir: runDir }));
+        summary.checks = await timed('checks', () => runAcceptanceChecks(work, criteria, taskFiles(section).flatMap(expandBraces), { dir: runDir, settings }));
         if (summary.checks && !summary.checks.total) summary.checks = null;
       }
       let reproBrief = '';
       if (reproCmd) {
         emit({ type: 'repro' });
-        const a = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-after.log')));
+        const a = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-after.log'), 300_000, settings));
         summary.repro = { ...(summary.repro || { cmd: reproCmd }), after: a.status, ok: a.status === 'PASS' };
         if (a.status !== 'PASS') reproBrief = `The bug still reproduces: \`${reproCmd}\` still fails. Its output ends with:\n${a.tail}`;
       } else if (wantsRegression) {
