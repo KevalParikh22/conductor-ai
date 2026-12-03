@@ -2,7 +2,6 @@ name: Sanchalak review
 on: pull_request
 permissions:
   contents: read
-  issues: write
   pull-requests: write
 jobs:
   review:

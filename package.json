@@ -51,8 +51,6 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "action.yml",
-    "scripts/ci-review.mjs",
     "skills",
     "hooks",
     "hooks.json",
