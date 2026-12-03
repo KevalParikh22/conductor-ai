@@ -373,6 +373,8 @@ On your machine, use signed-in agents for `build` and APIs for docs, tests and q
     sanchalak run docs "Update the README usage section" --files src/cli.js,README.md --chain kilo-free,openrouter-free
 ```
 
+**Review every pull request:** copy [`docs/ci/sanchalak-review.yml`](ci/sanchalak-review.yml) into `.github/workflows/`. It reviews the PR diff, runs the repository's verify command, and creates or updates one comment with the verdict and findings. On a fork PR, GitHub withholds secrets and gives the job a read-only token, so only keyless providers run and the result goes to the job summary. Free keyless routes may log prompts; send private code only to providers whose terms you accept.
+
 **Mixed chains** work anywhere: `"test": ["ollama", "opencode", "kilo-free"]` uses Ollama on your laptop and falls through to Kilo in CI.
 
 ---
