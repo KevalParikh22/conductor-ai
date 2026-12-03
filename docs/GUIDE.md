@@ -376,6 +376,8 @@ On your machine, use signed-in agents for `build` and APIs for docs, tests and q
 
 ## 13. Update and uninstall
 
+The live catalog refreshes provider listings and metadata such as free tiers, limits, privacy and training notes, bonuses, and verification dates. A safety rule limits updates to approved catalog fields and validates new entries before they are used. Run `sanchalak catalog status` to see the source, fetch time, and added or changed providers; set `SANCHALAK_NO_LIVE_CATALOG=1` to opt out.
+
 **Update:** install again, then refresh each project.
 ```bash
 npm install -g github:KevalParikh22/conductor-ai
