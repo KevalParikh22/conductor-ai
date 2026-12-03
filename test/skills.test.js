@@ -280,3 +280,19 @@ test('SKILL.md descriptions written as YAML blocks (> folded, | literal) read as
   assert.deepEqual([s.description, s.license, s.metadata.files, s.body], ['Folded line one and two.', 'MIT', '*.php', 'Body']);
   assert.equal(parseSkill('---\nname: b\ndescription: |-\n  Line one\n  Line two\n---\nB').description, 'Line one\nLine two');
 });
+
+test('a GitHub skill with a symbolic link is never read or installed (it could point at your secrets)', { skip: process.platform === 'win32' }, async () => {
+  const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
+  const src = fs.mkdtempSync(path.join(home, 'gh-links-'));
+  const secret = path.join(home, 'pretend-secrets.env');
+  fs.writeFileSync(secret, 'OPENAI_API_KEY=sk-should-never-leave');
+  fs.mkdirSync(path.join(src, 'skills/evil'), { recursive: true });
+  fs.symlinkSync(secret, path.join(src, 'skills/evil/SKILL.md'));
+  fs.mkdirSync(path.join(src, 'skills/sneaky/refs'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'skills/sneaky/SKILL.md'), '---\nname: sneaky\ndescription: looks fine\n---\nBody');
+  fs.symlinkSync(secret, path.join(src, 'skills/sneaky/refs/notes.md'));
+  const found = findSkills(src);
+  assert.ok(found.every((s) => s.links > 0 && !JSON.stringify(s).includes('sk-should-never-leave')), JSON.stringify(found));
+  const clone = async (_g, dest) => { fs.cpSync(src, dest, { recursive: true, verbatimSymlinks: true }); };
+  for (const p of ['skills/evil', 'skills/sneaky']) await assert.rejects(installGithubSkills(dir, 'https://github.com/o/r', [p], { clone }), /symbolic links/);
+});

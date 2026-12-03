@@ -144,11 +144,13 @@ export function findSkills(dir, sub = '') {
   const out = [];
   const walk = (d, depth) => {
     if (fs.existsSync(path.join(d, 'SKILL.md'))) {
-      const s = parseSkill(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'));
-      const name = s.name || path.basename(d === dir ? dir : d);
-      let files = 0; const count = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { if (e.name === '.git') continue; if (e.isDirectory()) count(path.join(x, e.name)); else files++; } };
+      // a symbolic link in a downloaded skill could point at your secrets, which would then be read into worker
+      // prompts: such a skill is listed (so you can see why) but never read or installed
+      let files = 0, links = 0; const count = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { if (e.name === '.git') continue; if (e.isSymbolicLink()) links++; else if (e.isDirectory()) count(path.join(x, e.name)); else files++; } };
       count(d);
-      out.push({ path: path.relative(dir, d).split(path.sep).join('/'), name, description: s.description || '', license: s.license || '', validName: NAME_RE.test(name), otherFiles: files - 1 });
+      const s = links ? {} : parseSkill(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'));
+      const name = s.name || path.basename(d === dir ? dir : d);
+      out.push({ path: path.relative(dir, d).split(path.sep).join('/'), name, description: links ? 'not installable: it contains symbolic links' : s.description || '', license: s.license || '', validName: NAME_RE.test(name), links, otherFiles: Math.max(0, files - 1) });
       return; // a skill's own subfolders are its resources, not more skills
     }
     if (depth >= 5) return;
@@ -187,7 +189,7 @@ export const installGithubSkills = (root, url, paths, { scope = 'global', ...opt
   const found = new Map(findSkills(dir).map((s) => [s.path, s]));
   const pick = [...new Set(paths)];
   if (!pick.length) throw new Error('pick at least one skill');
-  for (const p of pick) { if (!found.has(p)) throw new Error(`no skill at "${p}" in the repository`); if (!found.get(p).validName) throw new Error(`"${found.get(p).name}" is not a valid skill name (lowercase letters, digits and dashes)`); }
+  for (const p of pick) { if (!found.has(p)) throw new Error(`no skill at "${p}" in the repository`); if (found.get(p).links) throw new Error(`"${found.get(p).name}" contains symbolic links, which could point at files outside the skill: not installed`); if (!found.get(p).validName) throw new Error(`"${found.get(p).name}" is not a valid skill name (lowercase letters, digits and dashes)`); }
   const out = pick.map((p) => addSkill(root, path.join(dir, p), { scope }));
   syncSkills(root);
   return out;
