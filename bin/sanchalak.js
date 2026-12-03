@@ -711,6 +711,7 @@ async function main() {
       const cfg = loadConfig();
       const v = await runVerify(cfg.root, cfg.settings);
       recordVerify(cfg.root, v); // the push guard (sanchalak guard) reads this
+      if (o.json) { console.log(JSON.stringify(v)); return v.status === 'FAIL' ? 1 : 0; }
       console.log(`verify: ${v.status}${v.cmd ? ` (${v.cmd})` : ''}${v.note ? `, ${v.note}` : ''}`);
       if (v.tail) console.log(v.tail);
       return v.status === 'FAIL' ? 1 : 0;

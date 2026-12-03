@@ -1,0 +1,35 @@
+name: Sanchalak review
+description: Review a pull request and report findings
+inputs:
+  providers:
+    description: Comma-separated provider names to try
+    required: false
+    default: kilo-free
+  sandbox:
+    description: Verification sandbox setting
+    required: false
+    default: auto
+  verify:
+    description: Run the repository verify command, or false to skip it
+    required: false
+    default: 'true'
+  fail-on:
+    description: Comma-separated conditions that fail the action (changes, verify)
+    required: false
+    default: ''
+  github-token:
+    description: Token used to create or update the pull request comment
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Review pull request
+      shell: bash
+      env:
+        INPUT_PROVIDERS: ${{ inputs.providers }}
+        INPUT_SANDBOX: ${{ inputs.sandbox }}
+        INPUT_VERIFY: ${{ inputs.verify }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "${{ github.action_path }}/scripts/ci-review.mjs"
