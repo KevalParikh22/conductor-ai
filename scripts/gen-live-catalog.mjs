@@ -16,6 +16,8 @@ export function generateLiveCatalog(generated = new Date().toISOString().slice(0
   return sortKeys({ format: 1, generated, providers: CATALOG, freeDirectory });
 }
 
-const data = generateLiveCatalog();
-fs.mkdirSync(path.join(root, 'data'), { recursive: true });
-fs.writeFileSync(path.join(root, 'data/live-catalog.json'), `${JSON.stringify(data, null, 2)}\n`);
+// write only when run as a script: the tests import generateLiveCatalog and must not rewrite the published file
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'data/live-catalog.json'), `${JSON.stringify(generateLiveCatalog(), null, 2)}\n`);
+}
