@@ -96,3 +96,19 @@ test('rewrites conductor-ai gitignore, HTML comment and skills markers', async (
   const old = '# >>> conductor-ai: local files\nlocal\n# <<< conductor-ai\n<!-- conductor-ai: start -->\n# >>> conductor-ai skills\n# <<< conductor-ai skills\n';
   assert.equal(legacyMarkers(old), '# >>> sanchalak: local files\nlocal\n# <<< sanchalak\n<!-- sanchalak: start -->\n# >>> sanchalak skills\n# <<< sanchalak skills\n');
 });
+
+test('migrateGlobalDir repairs task worktrees so their repositories still find them', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { makeRepo } = await import('./helpers.js');
+  const { dir, git } = makeRepo({ branch: null });
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  const config = path.join(temp(), '.config'), old = path.join(config, 'conductor-ai');
+  fs.mkdirSync(path.join(old, 'worktrees', 'repo-1'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'config.json'), OURS);
+  git('worktree', 'add', '-q', '-b', 'sanchalak/T1', path.join(old, 'worktrees', 'repo-1', 'T1'));
+  await move(config);
+  const moved = path.join(config, 'sanchalak', 'worktrees', 'repo-1', 'T1');
+  assert.equal(execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: moved, encoding: 'utf8' }).trim(), 'sanchalak/T1');
+  // git spells Windows paths its own way (C:/…, short names): check it finds every worktree instead of comparing paths
+  assert.doesNotMatch(git('worktree', 'list', '--porcelain'), /^prunable/m, 'the repository still finds the worktree');
+});
