@@ -67,21 +67,21 @@ test('refresh is daily, forceable, respects opt outs, and preserves last good da
   const file = tempFile(), now = Date.parse('2026-12-03T00:00:00Z');
   let calls = 0;
   const fetch = async () => { calls++; return { format: 1, providers: {} }; };
-  assert.deepEqual(await refreshLive({ file, now, fetch }), { ok: true });
-  assert.deepEqual(await refreshLive({ file, now: now + 1000, fetch }), { ok: true });
+  assert.deepEqual(await refreshLive({ file, now, fetch, env: {} }), { ok: true });
+  assert.deepEqual(await refreshLive({ file, now: now + 1000, fetch, env: {} }), { ok: true });
   assert.equal(calls, 1);
-  await refreshLive({ file, now: now + 1000, fetch, force: true });
+  await refreshLive({ file, now: now + 1000, fetch, force: true, env: {} });
   assert.equal(calls, 2);
   assert.deepEqual(await refreshLive({ file, now: now + 2 * 86400e3, fetch, env: { SANCHALAK_NO_LIVE_CATALOG: '1' } }), { ok: false });
   assert.deepEqual(await refreshLive({ file, now: now + 2 * 86400e3, fetch, env: { CI: '1' } }), { ok: false });
   const previous = fs.readFileSync(file, 'utf8');
-  const failed = await refreshLive({ file, now: now + 3 * 86400e3, fetch: async () => { throw new Error('offline'); } });
+  const failed = await refreshLive({ file, now: now + 3 * 86400e3, fetch: async () => { throw new Error('offline'); }, env: {} });
   assert.equal(failed.ok, false);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(saved.data, JSON.parse(previous).data);
   assert.equal(saved.checkedAt, now + 3 * 86400e3);
   for (const [index, invalid] of [null, { format: 2, providers: {} }, { format: 0, providers: {} }].entries()) {
-    const rejected = await refreshLive({ file, now: now + (4 + index) * 86400e3, fetch: async () => invalid });
+    const rejected = await refreshLive({ file, now: now + (4 + index) * 86400e3, fetch: async () => invalid, env: {} });
     assert.equal(rejected.ok, false);
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, saved.data);
   }
