@@ -438,23 +438,24 @@ async function dispatchOnce(cfg, opts) {
     let ctx = '';
     const sections = { agents: 0, notes: 0, map: 0, files: 0, pack: 0 };
     const optimize = settings.promptOptimizer !== false;
+    // squeezed part by part (so section sizes add up), never the file contents: a file may hold its own ``` fences
+    const sq = (t) => (optimize ? squeeze(t) : t);
     const agents = path.join(work, 'AGENTS.md');
     if (fs.existsSync(agents)) {
       const text = fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000);
       const cleaned = optimize ? workerAgentsMd(text) : text;
-      if (cleaned) { const part = `# AGENTS.md (project rules, authoritative)\n${cleaned}\n`; ctx += part; sections.agents += part.length; }
+      if (cleaned) { const part = sq(`# AGENTS.md (project rules, authoritative)\n${cleaned}\n`); ctx += part; sections.agents += part.length; }
     }
     const notes = planText && extractSection(planText, 'Design notes');
-    if (notes && (!optimize || !body.includes(notes))) { const part = `\n# Design notes from ${opts.planPath}\n${notes}\n`; ctx += part; sections.notes += part.length; }
+    if (notes && (!optimize || !body.includes(notes))) { const part = sq(`\n# Design notes from ${opts.planPath}\n${notes}\n`); ctx += part; sections.notes += part.length; }
     if (mode === 'write' && inRepo && !small) {
       let map = timed('context', () => repoMap(work, { budget: settings.repoMapBytes || 6000 }));
       if (optimize) map = mapWithout(map, [...(opts.files || []), ...taskFiles(section)]);
-      if (map) { const part = `\n# Project map (files, and the names each code file defines)\n${map}\n`; ctx += part; sections.map += part.length; }
+      if (map) { const part = sq(`\n# Project map (files, and the names each code file defines)\n${map}\n`); ctx += part; sections.map += part.length; }
     }
     const files = [...(opts.files || []), ...taskFiles(section)];
     if (files.length) { const part = `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`; ctx += part; sections.files += part.length; }
-    if (mode === 'write') { const part = packFor('chat', small); ctx += part; sections.pack += part.length; }
-    if (optimize) ctx = squeeze(ctx);
+    if (mode === 'write') { const part = sq(packFor('chat', small)); ctx += part; sections.pack += part.length; }
     return { text: ctx, sections };
   };
 
