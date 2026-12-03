@@ -107,6 +107,22 @@ export function tightest(q) {
   return out;
 }
 
+/** A concise warning when a provider is close to its limit or its recent pace will exhaust it today. */
+export function nearLimit(cfg, name, { now = Date.now(), usage = readUsage(now - WINDOW_MS.month - 86400e3) } = {}) {
+  const q = quotaStatus(cfg, { now, usage })[name];
+  const limit = tightest(q);
+  if (!limit) return null;
+  if (limit.left / limit.limit < 0.2) {
+    return { text: `${name}: ${human(limit.left)} of ${human(limit.limit)} ${UNIT[limit.unit]} left this ${limit.per} (resets in ${inWords(limit.resetsInMs)})` };
+  }
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0); // your local midnight: "runs out today" means your day
+  if (q.forecast && q.forecast.runsOutInMs < midnight.getTime() - now) {
+    return { text: `${name}: at your pace this runs out in about ${inWords(q.forecast.runsOutInMs)}` };
+  }
+  return null;
+}
+
 /** Text for `sanchalak quota`. */
 export function formatQuota(q) {
   const names = Object.keys(q);

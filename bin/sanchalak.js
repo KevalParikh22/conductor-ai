@@ -7,7 +7,7 @@ import { loadConfig, findProjectRoot, validateConfig, GLOBAL_CONFIG, GLOBAL_SECR
 import { dispatch, formatSummary, UsageError, clearCooldowns, getCooldowns, chooseChain, extractTask, taskFiles, parseDuration } from '../src/core.js';
 import { runBatch, formatBatch, planBatch } from '../src/batch.js';
 import { listWorktrees, removeWorktree, readWorktreeMeta } from '../src/worktree.js';
-import { listSkills, setSkillOn, newSkill, addSkill, removeSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../src/skills.js';
+import { listSkills, setSkillOn, newSkill, addSkill, githubSkills, installGithubSkills, removeSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../src/skills.js';
 import { statusReport, statusData } from '../src/status.js';
 import { runVerify, detectVerify } from '../src/verify.js';
 import { checkPlan, formatPlanCheck, planWarnings } from '../src/plancheck.js';
@@ -25,8 +25,9 @@ import { listFreeModels, listProviderModels } from '../src/models.js';
 import { CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../src/presets.js';
 import { VERSION } from '../src/version.js';
 import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
-import { quotaStatus, formatQuota, freeProviders, formatFree } from '../src/quota.js';
-import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR } from '../src/util.js';
+import { quotaStatus, formatQuota, freeProviders, formatFree, nearLimit } from '../src/quota.js';
+import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR, readJSON, writeJSON } from '../src/util.js';
+import { batchMessage, limitsRunningOut, notify, notifySettings } from '../src/notify.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
 import { CATALOG, CATEGORIES, urlFields } from '../src/catalog.js';
@@ -148,7 +149,7 @@ Experimental (works, may change; not covered by the alpha's promises)
 Exit codes: 0 ok · 2 usage/unsafe state · 3 every provider failed (controller takes over) · 4 unverified · 5 waiting for your answer (--provider manual)`;
 
 /** sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync: one skill library for every controller. */
-function skillsCmd(o) {
+async function skillsCmd(o) {
   const root = findProjectRoot();
   const [sub = 'list', name] = o._;
   const scope = o.project ? 'project' : 'global';
@@ -161,7 +162,7 @@ function skillsCmd(o) {
       if (!all.length) {
         console.log(`No skills yet. Your library: ${globalSkillsDir()} (all projects) and ${rel(root, projectSkillsDir(root))} (this project).`);
         console.log('Make one:   sanchalak skills new php-conventions --description "How PHP is written here" --files "*.php"');
-        console.log('Or add one: sanchalak skills add ./path/to/skill-folder');
+        console.log('Or add one: sanchalak skills add ./path/to/skill-folder   (or a GitHub link: sanchalak skills add https://github.com/<owner>/<repo>)');
         return 0;
       }
       console.log('Skills for this project (✓ on, ○ off). Controllers load them natively; workers get the ones that match their task.\n');
@@ -181,6 +182,19 @@ function skillsCmd(o) {
     }
     case 'add': {
       need();
+      if (/^https?:\/\//i.test(name)) { // a GitHub link: list what it holds, install one or (with --all) every skill in it
+        const found = await githubSkills(name);
+        if (!found.skills.length) throw new UsageError(`no SKILL.md folders in ${found.repo}${found.sub ? `/${found.sub}` : ''}`);
+        if (found.skills.length > 1 && !o.all) {
+          console.log(`${found.repo} has ${found.skills.length} skills:\n`);
+          for (const s of found.skills) console.log(`  ${s.name.padEnd(28)} ${fit(s.description, termWidth() - 34)}\n  ${''.padEnd(28)} ${s.path}${s.otherFiles ? ` · ${s.otherFiles} other file${s.otherFiles === 1 ? '' : 's'}` : ''}`);
+          console.log(`\nAdd one with its folder link (…/tree/<branch>/<path>), or all of them with --all.`);
+          return 0;
+        }
+        const added = await installGithubSkills(root, name, found.skills.map((s) => s.path), { scope });
+        console.log(`✓ added ${added.map((a) => a.name).join(', ')} to the ${scope} library from ${found.repo}`);
+        synced(); return 0;
+      }
       const r = addSkill(root, name, { scope, name: o.name });
       console.log(`✓ added ${r.name} to the ${scope} library (${r.dir})`);
       synced(); return 0;
@@ -199,7 +213,7 @@ function skillsCmd(o) {
       return 0;
     }
     case 'sync': synced(); return 0;
-    default: throw new UsageError('usage: sanchalak skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path> [--project] | on|off <name> | rm <name> | sync');
+    default: throw new UsageError('usage: sanchalak skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path or GitHub link> [--project] [--all] | on|off <name> | rm <name> | sync');
   }
 }
 
@@ -252,6 +266,20 @@ function routeRules(cfg, o) {
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
 const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
+
+async function notifyLimitAlerts(cfg) {
+  // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
+  const ch = notifySettings(cfg);
+  if (process.env.CI || (!ch.webhook && !ch.desktop)) return;
+  const file = path.join(GLOBAL_DIR, 'state.json');
+  const state = readJSON(file, {});
+  const result = limitsRunningOut(cfg, { state: state.limitNotifications || {} });
+  if (!result.names.length) return;
+  state.limitNotifications = result.state;
+  writeJSON(file, state);
+  await notify(cfg, { event: 'limit', text: `Limits running out: ${result.names.join(', ')}` });
+}
+
 /** The command closest to a typo (edit distance ≤ 2), or null. */
 function closest(word, options) {
   // edit distance where swapping two neighbouring letters (stauts → status) counts as one edit
@@ -710,6 +738,7 @@ async function main() {
       // W1: put the waiting run's prompt on the clipboard, ready to paste into a web chat
       if (s.waiting && !o.json) { const via = copyToClipboard(fs.readFileSync(path.join(findProjectRoot(), s.waiting.prompt), 'utf8')); if (via) process.stderr.write(`sanchalak: the prompt is on your clipboard (${via})\n`); }
       console.log(o.json ? JSON.stringify(s, null, 2) : formatSummary(s));
+      await notifyLimitAlerts(cfg);
       return s.exitCode;
     }
     case 'models': {
@@ -743,6 +772,10 @@ async function main() {
       });
       table.stop();
       console.log(o.json ? JSON.stringify(b, null, 2) : formatBatch(b));
+      const used = new Set(b.results.flatMap((r) => r.summary?.attempts?.map((a) => a.provider) || []));
+      const nearLimits = [...used].map((name) => nearLimit(cfg, name)?.text).filter(Boolean);
+      await notify(cfg, batchMessage(b, nearLimits));
+      await notifyLimitAlerts(cfg);
       return b.exitCode;
     }
     case 'worktree': case 'worktrees': {

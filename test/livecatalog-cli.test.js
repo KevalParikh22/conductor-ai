@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const cli = path.resolve('bin/sanchalak.js');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'live-catalog-cli-'));
@@ -20,7 +21,7 @@ const run = async (...args) => {
   const lines = [], log = console.log;
   console.log = (...values) => lines.push(values.join(' '));
   try {
-    await import(`${cli}?case=${Math.random()}`);
+    await import(`${pathToFileURL(cli).href}?case=${Math.random()}`); // Windows needs a file:// URL, not D:\…
     await new Promise((resolve) => setImmediate(resolve));
     return lines.join('\n');
   } finally { console.log = log; }

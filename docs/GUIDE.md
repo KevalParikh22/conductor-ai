@@ -235,13 +235,16 @@ metadata:
 
 | Task | CLI | UI (Skills page) |
 |---|---|---|
-| See the library and what's on here | `sanchalak skills` | the list, with on/off toggles |
-| Create | `sanchalak skills new php-conventions --description "…" --files "*.php" [--project]` | **New skill** |
-| Add an existing skill folder | `sanchalak skills add ./path/to/skill [--project]` | put it in the library folder, then **Sync now** |
-| Switch off/on for this project | `sanchalak skills off <name>` / `on <name>` | the toggle |
-| Edit | edit its `SKILL.md`, then `sanchalak skills sync` | **Edit** → Save (syncs) |
-| Remove from the library | `sanchalak skills rm <name>` | **Remove from library** |
-| Copy into the controller folders now | `sanchalak skills sync` | **Sync now** |
+| See the library and what's on here | `sanchalak skills` | the **Library** list, with a switch per skill |
+| Create | `sanchalak skills new php-conventions --description "…" --files "*.php" [--project]` | **New skill**, then write the instructions in the editor that opens |
+| Install from GitHub | `sanchalak skills add https://github.com/<owner>/<repo> [--all] [--project]` | **From GitHub**: paste the link, **Find skills**, tick the ones you want, **Install** |
+| Add a skill folder on your machine | `sanchalak skills add ./path/to/skill [--project]` | copy the folder into a library folder (shown at the bottom of the page), reload, then **Sync to agents** |
+| Switch off/on for this project | `sanchalak skills off <name>` / `on <name>` | the switch |
+| Edit | edit its `SKILL.md`, then `sanchalak skills sync` | **Edit** → **Save** (syncs). Built-in skills open read-only under **View** |
+| Remove from the library | `sanchalak skills rm <name>` | **Edit** → **Delete…** → **Delete** |
+| Copy into the controller folders now | `sanchalak skills sync` | **Sync to agents** |
+
+**Skills from GitHub:** paste a repository link (it lists every skill in it) or a link to one folder in it (`…/tree/<branch>/<folder>`, which picks that skill). Sanchalak downloads a shallow copy to a temporary folder, copies the skills you pick into your library (with their own files, without the repository's git history) and deletes the download. From the terminal, a link to one skill installs it; a repository with several lists them, and `--all` installs every one. For example, Anthropic's collection: [anthropics/skills](https://github.com/anthropics/skills). To update a skill, install it again: your copy is replaced. Only public `https://github.com` repositories work. Read a skill's `SKILL.md` and any scripts in its folder before installing it (it tells your agents what to do, and its scripts can run on your machine), and check its licence.
 
 **Notes:**
 - Changes from the CLI or the UI sync straight away, and `sanchalak init` syncs too.

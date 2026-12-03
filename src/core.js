@@ -13,12 +13,12 @@ import { detectVerify } from './verify.js';
 import { repoMap, contextPack } from './context.js';
 import { runAcceptanceChecks, checksBrief, parseChecks } from './acceptcheck.js';
 import { runSamples } from './samples.js';
-import { independentReview, riskReasons } from './review.js';
+import { independentReview, riskReasons, swarmReview, wantsSwarm } from './review.js';
 import { lessonsPrompt, demoteByLessons, lessonsFromRun, addLesson, resolveLessons, promotable, readLessons, lessonMatches, GUIDANCE } from './lessons.js';
 import { rulesPrompt } from './controllers.js';
 import { recordVerify } from './guard.js';
 import { autoModel, autoFallbacks, cliFallbacks, modelFamily } from './models.js';
-import { smartOrder, taskSize, isFree as isFreeProvider } from './selector.js';
+import { smartOrder, taskSize, taskLang, isFree as isFreeProvider } from './selector.js';
 import { taskProviders, matchRoute, describeRoute } from './routing.js';
 import { compactDiff } from './diffview.js';
 import { snapshot as snapshotLocal } from './localfiles.js';
@@ -27,7 +27,7 @@ import { createWorktree, openWorktree, commitWorktree, removeWorktree, readWorkt
 import { writeJSON, timestamp, rel, untilText, run as runCmd, GLOBAL_DIR, readJSON } from './util.js';
 import { stepText } from './progress.js';
 import { budgetBlock, estimateCost, recordUsage, recordSaving, CHARS_PER_TOKEN } from './usage.js';
-import { headroom } from './quota.js';
+import { headroom, nearLimit } from './quota.js';
 import { nextStep } from './nextsteps.js';
 import { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 import { getCooldowns, setCooldown, modelKey, withSlot } from './cooldowns.js';
@@ -64,7 +64,8 @@ export function chooseChain(cfg, role, { provider, chain, section = '', body = '
   if (hit?.providers.length) return { chain: resolveChain(cfg, role, { chain: [...hit.providers, ...own.filter((n) => !hit.providers.includes(n))] }), how: 'route', note: `route ${hit.index + 1}: ${describeRoute(hit.route)}` };
   const base = resolveChain(cfg, role, {});
   if (cfg.settings?.smartSelect === false) return { chain: base, how: 'role', note: '' };
-  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority });
+  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority,
+    lang: taskLang(files), cfg, learned: cfg.settings?.learnedRouting !== false });
   return { chain: pick.chain, how: pick.note ? 'selector' : 'role', note: pick.note };
 }
 /** Commands write workers may run without a permission prompt: the usual build/test tools, the verify command, allowCommands. */
@@ -753,7 +754,8 @@ async function dispatchOnce(cfg, opts) {
         }
         // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
         if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
-          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
+          const lang = taskLang([...(opts.files || []), ...taskFiles(section)]);
+          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, ...(lang ? { lang } : {}), project: path.basename(root),
             ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null,
             ...(res.rateLimit ? { rateLimit: res.rateLimit } : {}) };
           // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
@@ -842,6 +844,7 @@ async function dispatchOnce(cfg, opts) {
     writeJSON(path.join(runDir, 'summary.json'), summary);
     return summary;
   }
+  summary.quotaWarning = nearLimit(cfg, summary.winner);
 
   // the controller reads report.md: keep it to the worker's structured answer; the full output stays in the run folder
   const reportPath = path.join(runDir, 'report.md');
@@ -956,7 +959,8 @@ async function dispatchOnce(cfg, opts) {
       } else if (reasons.length) {
         const review = async () => {
           emit({ type: 'review' });
-          summary.review = await timed('review', () => independentReview({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
+          const reviewFn = wantsSwarm({ changed: summary.changed, section }) ? swarmReview : independentReview;
+          summary.review = await timed('review', () => reviewFn({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
             deps: { cfg, resolveChain, runProvider, loadPrompt, quotaRe, runDir, timeoutMs: (settings.reviewTimeoutSec || 600) * 1000 } }));
           if (summary.review?.report) summary.review.report = rel(root, summary.review.report);
         };

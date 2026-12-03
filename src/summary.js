@@ -42,6 +42,7 @@ export function formatSummary(s) {
   L.push(`report:    ${s.report}`);
   // ask has no RESULT/VERDICT line by design: its answer is the report
   L.push(`status:    ${s.status || (s.role === 'ask' ? 'answered (read the report)' : '(no RESULT/VERDICT line, so read the report)')}`);
+  if (s.quotaWarning) L.push(`quota:     ${s.quotaWarning.text}`);
   const out = outcome(s);
   const acc = s.acceptance;
   const accShort = acc && !acc.waived && (!acc.answered || acc.met < acc.total);
@@ -87,7 +88,8 @@ export function formatSummary(s) {
   if (rv?.pending) L.push(`review:    running in the background (due: ${rv.reasons.join('; ')})`);
   if (rv?.skipped) L.push(`review:    not done (${rv.skipped}); it was due: ${rv.reasons.join('; ')}`);
   else if (rv) {
-    L.push(`review:    ${rv.reviewer} (${rv.family}, the worker is ${rv.workerFamily}) because ${rv.reasons.join('; ')}: ${rv.verdict || 'no verdict'}, ${rv.findings.length} finding(s) on changed lines${rv.dropped ? ` (${rv.dropped} dropped: not on a changed line)` : ''}. Advisory: triage before committing; report ${rv.report}`);
+    if (rv.swarm) L.push(`review:    swarm of ${rv.reviewers.length} (${rv.reviewers.map((r) => r.family).join(', ')}), the worker is ${rv.workerFamily}, because ${rv.reasons.join('; ')}: ${rv.verdict || 'no verdict'}, ${rv.findings.length} agreed finding(s), ${rv.single.length} raised by one reviewer only. Advisory: triage before committing; report ${rv.report}`);
+    else L.push(`review:    ${rv.reviewer} (${rv.family}, the worker is ${rv.workerFamily}) because ${rv.reasons.join('; ')}: ${rv.verdict || 'no verdict'}, ${rv.findings.length} finding(s) on changed lines${rv.dropped ? ` (${rv.dropped} dropped: not on a changed line)` : ''}. Advisory: triage before committing; report ${rv.report}`);
     for (const f of rv.findings.slice(0, 6)) L.push(`           ${f.severity === 'high' || f.severity === 'critical' ? '!' : '·'} [${f.severity}${f.confidence === 'low' ? ', low confidence' : ''}] ${f.file}:${f.line} ${f.text.split('\n')[0].replace(/^`?[\w./@-]+:\d+`?:?\s*/, '').slice(0, 140)}`);
   }
   if (s.saved) L.push(`saved:     ${s.saved}`);
