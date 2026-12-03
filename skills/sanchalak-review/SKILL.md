@@ -3,7 +3,7 @@ name: sanchalak-review
 description: "Second-opinion review of the branch by a worker LLM; the controller triages findings"
 argument-hint: "[--plan <file>] [--base <ref>] [focus text]"
 disable-model-invocation: true
-allowed-tools: "Read, Bash(Sanchalak run review:*), Bash(git diff:*), Bash(git log:*)"
+allowed-tools: "Read, Bash(sanchalak run review:*), Bash(git diff:*), Bash(git log:*)"
 ---
 
 Run in the background: `sanchalak run review the arguments the user gave`

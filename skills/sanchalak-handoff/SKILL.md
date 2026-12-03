@@ -2,7 +2,7 @@
 name: sanchalak-handoff
 description: "Update HANDOFF.md so any AI (or a new session) can continue the work"
 disable-model-invocation: true
-allowed-tools: "Read, Edit, Bash(git status:*), Bash(git log:*), Bash(git branch:*), Bash(git stash list), Bash(Sanchalak status:*)"
+allowed-tools: "Read, Edit, Bash(git status:*), Bash(git log:*), Bash(git branch:*), Bash(git stash list), Bash(sanchalak status:*)"
 ---
 
 Update `HANDOFF.md` from the facts: `git log --oneline -15`, `git status`, the active plan's task statuses, `sanchalak status`, and this session. Fill in Done, In progress, Next up (with exact commands), Problems, and provider notes. Keep it under 40 lines and don't invent progress.
