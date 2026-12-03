@@ -38,6 +38,8 @@ import { localWindow, estimateTokens } from './local.js';
 import { listAccounts, markSignedIn } from './accounts.js';
 import { workerAgentsMd, mapWithout, squeeze, thinTaskFiles } from './promptopt.js';
 import { isPartWay, prepareHandover } from './handover.js';
+import { teamEnabled, appendOutbox, teamConfig } from './team/sync.js';
+import { projectId, runRecords } from './team/records.js';
 // moved out unchanged (V12); re-exported so every importer of core.js keeps working
 export { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 export { getCooldowns, setCooldown, clearCooldowns, withSlot } from './cooldowns.js';
@@ -225,6 +227,7 @@ export async function dispatch(cfg, opts) {
   if (n > 1 && write) {
     const w = await runSamples(cfg, opts, n, { dispatchOnce, chooseChain, section, body: opts.task || '', files, UsageError, race, controllerWorker: controllerWorker(cfg.controller) });
     writeJSON(path.join(cfg.root, w.runDir, 'summary.json'), w);
+    recordTeamRun(cfg.root, w);
     return w;
   }
   const s0 = await dispatchOnce(cfg, opts);
@@ -236,7 +239,12 @@ export async function dispatch(cfg, opts) {
     if (s.runDir) writeJSON(path.join(cfg.root, s.runDir, 'summary.json'), s);
   }
   recordLessons(cfg, opts, s);
+  if (s.runDir && fs.existsSync(path.join(cfg.root, s.runDir, 'summary.json'))) recordTeamRun(cfg.root, s);
   return s;
+}
+
+function recordTeamRun(root, summary) {
+  try { if (teamEnabled()) appendOutbox(runRecords(summary, { project: projectId(root, teamConfig().salt) })); } catch { /* team recording must never break a run */ }
 }
 
 /** Q7: keep what this run taught (diagnosed failures, the controller's --note) for later work in the same area. */

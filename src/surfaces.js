@@ -23,6 +23,7 @@ export const ACTIONS = [
   { id: 'usage', title: 'Runs, tokens, cost and time per provider', cli: 'sanchalak usage', mcp: 'sanchalak_stats', ui: 'GET /api/runs' },
   // ---- the team's memory
   { id: 'lessons', title: 'Lessons: list, add, remove, promote to a rule', cli: 'sanchalak lessons [add|rm|promote]', mcp: 'sanchalak_lessons', ui: 'GET /api/lessons' },
+  { id: 'team', title: 'Connect and sync a Sanchalak Team device', cli: 'sanchalak team login|status|sync|logout|forget', mcp: { na: 'Team device management is command-line only' }, ui: { na: 'Team is managed from the command line' } },
   { id: 'rules', title: 'Project rules for every controller and worker', cli: 'sanchalak rules [new|sync]', mcp: 'sanchalak_rules', ui: 'GET /api/rules' },
   { id: 'skills', title: 'Skill library: list, turn on/off, edit', cli: 'sanchalak skills', mcp: 'sanchalak_skills', ui: 'GET /api/skills' },
   // ---- setup and health
