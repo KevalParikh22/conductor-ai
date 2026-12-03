@@ -40,6 +40,7 @@ import { runDemo } from '../src/demo.js';
 import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
 import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
+import { askAssistant } from '../src/assistant.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -62,6 +63,7 @@ Work
   sanchalak runs                  what ran, who did it, verify results
   sanchalak retry <task> --note … the same worker fixes its task in place
   sanchalak skills                your skill library: one set for every controller and worker
+  sanchalak help <question>      ask about this setup
 
 All commands and options: sanchalak help all`;
 
@@ -117,6 +119,7 @@ Work (normally called by the controller)
   sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
   sanchalak retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
   sanchalak worktree [list] | rm <id>|--all [--force]
+  sanchalak help <question>                 ask about this setup
 
 Inspect
   sanchalak runs [--limit 20] [--json] | runs show <run>
@@ -333,6 +336,25 @@ async function main() {
   if (useColor() && cmd !== 'mcp' && !o.json) { const log = console.log; console.log = (...a) => log(...a.map((x) => (typeof x === 'string' ? colorize(x) : x))); }
   ranCmd = o.json ? null : cmd;
   if (o.version) { console.log(VERSION); return 0; }
+  if (cmd === 'help' && o._.length > 0 && o._[0] !== 'all' && !o.help) {
+    const question = o._.join(' ');
+    const cfg = loadConfig();
+    const chain = chooseChain(cfg, 'ask', { body: question }).chain;
+    const result = await askAssistant({ question, cfg, root: cfg.root, chain });
+    if (o.json) { console.log(JSON.stringify({ answer: result.answer, step: result.step, provider: result.provider })); return 0; }
+    console.log(result.answer);
+    console.log(`(answered by ${result.provider || 'no provider'}; your keys were not sent)`);
+    if (result.step) {
+      const command = `sanchalak ${result.step.join(' ')}`;
+      if (process.stdout.isTTY && process.stdin.isTTY) {
+        if (await confirm(`Run "${command}"?`, false)) {
+          const child = spawnSync(process.execPath, [process.argv[1], ...result.step], { stdio: 'inherit' });
+          return child.status ?? 1;
+        }
+      } else console.log(`To do it: ${command}`);
+    }
+    return 0;
+  }
   if (o.help || cmd === 'help') { console.log(o._[0] === 'all' || o.all ? HELP_ALL : HELP); return 0; }
   if (ROLES[cmd]) { o._.unshift(cmd); cmd = 'run'; }
   if (cmd === 'retry') {
