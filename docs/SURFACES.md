@@ -6,7 +6,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Action | CLI | MCP (controller) | UI (route) |
 |---|---|---|---|
 | Hand a task to a worker | `sanchalak run <role> "task" (or sanchalak <role> …)` | `sanchalak_run` | — *work is handed out by your controller or the terminal; the UI shows the result (Runs)* |
-| Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged) | `sanchalak batch --plan f --tasks T1,T2 \| --all --merge` | `sanchalak_batch` | — *started by the controller; each task shows on the Runs page* |
+| Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged) | `sanchalak batch --plan f --tasks T1,T2 \| --all --merge` | `sanchalak_batch` | — *started by the controller; the Batches page shows each task live* |
 | Have a worker fix its own task in place | `sanchalak retry <task> --note "…"` | `sanchalak_retry` | — *needs a note about what was wrong: the run page shows the command* |
 | Preview who would take a task, and why | `sanchalak route "task"` | `sanchalak_route` | `POST /api/route-preview` |
 | Check a plan before handing it out | `sanchalak plan check <file>` | `sanchalak_plan_check` | — *plans are files in your editor; the controller checks them* |
@@ -21,8 +21,8 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Project rules for every controller and worker | `sanchalak rules [new\|sync]` | `sanchalak_rules` | `GET /api/rules` |
 | Skill library: list, turn on/off, edit | `sanchalak skills` | `sanchalak_skills` | `GET /api/skills` |
 | Providers, chains, controller and repo state | `sanchalak status` | `sanchalak_status` | `GET /api/state` |
-| See how much of each free limit you have used, when it resets, and a forecast | `sanchalak quota` | — *sanchalak_status gives each provider's tightest limit* | — *the Quota page comes with the redesigned UI (phase 2)* |
-| List every free provider: limits, sign-up bonus, data use, how to add it | `sanchalak free` | — *a list for people choosing providers, not for a controller* | — *the Free page comes with the redesigned UI (phase 2)* |
+| See how much of each free limit you have used, when it resets, and a forecast | `sanchalak quota` | — *sanchalak_status gives each provider's tightest limit* | `GET /api/quota` |
+| List every free provider: limits, sign-up bonus, data use, how to add it | `sanchalak free` | — *a list for people choosing providers, not for a controller* | `GET /api/free` |
 | See whether a newer Sanchalak is out, and install it | `sanchalak update [--yes]` | — *installs software on your machine: you run it yourself* | — *shown with the update banner in the redesigned UI (phase 2)* |
 | Check installs, keys, live answers and permissions | `sanchalak doctor [--live]` | `sanchalak_doctor` | `POST /api/test` |
 | Block the controller's commit while verify fails | `sanchalak guard [on\|off\|status]` | — *a controller must not be able to switch off its own guard* | `GET /api/guard` |

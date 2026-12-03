@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { isolateHome, makeRepo, fakeBins } from './helpers.js';
+import { isolateHome, makeRepo, fakeBins, uiSource } from './helpers.js';
 import { fileURLToPath } from 'node:url';
 
 const home = isolateHome();
@@ -137,13 +137,13 @@ test('a key pasted into "API key env var" is refused, and the error never repeat
 });
 
 test('UI: a request the server never answers says the server stopped, not "Failed to fetch"', () => {
-  const html = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const html = uiSource();
   assert.match(html, /<div id="offline" role="alert" hidden>/);
   assert.match(html, /catch \{ offline\(true\); throw new Error\(OFFLINE\); \}/);
 });
 
 test('UI: API key fields are masked text, not password fields, so password managers do not offer to save them', () => {
-  const html = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const html = uiSource();
   assert.ok(!/type="password"/.test(html));
   assert.equal((html.match(/class="secret" autocomplete="off"[^>]*data-1p-ignore data-lpignore="true" data-bwignore="true"/g) || []).length, 2);
   assert.match(html, /input\.secret \{ -webkit-text-security: disc/);

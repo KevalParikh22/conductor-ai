@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { isolateHome, tmpdir, fakeBins } from './helpers.js';
+import { isolateHome, tmpdir, fakeBins, uiSource } from './helpers.js';
 
 process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
@@ -31,7 +31,7 @@ test('UI manages global CLI accounts and requires confirmation before deleting a
     assert.equal(fs.existsSync(accountDir('codex-cli', 'work2')), true);
     const get = await call('GET', '/api/accounts');
     assert.ok(get.json.providers['codex-cli']);
-    assert.match(fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8'), /sanchalak accounts login/);
+    assert.match(uiSource(), /sanchalak accounts login/);
     assert.ok(home);
   } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });
@@ -77,10 +77,12 @@ test('the served UI page has the account badge and the terminal sign-in dialog',
     assert.match(r.headers.get('content-type') || '', /text\/html/);
     const page = await r.text();
     assert.equal(page, html); // the UI server serves this exact page
+    const script = await (await fetch(`http://127.0.0.1:${port}/app.js`)).text();
+    assert.equal(script, fs.readFileSync(new URL('../src/ui/app.js', import.meta.url), 'utf8')); // and its script
     for (const text of ['Supports several accounts', 'data-account-signin', 'sanchalak never sees your password or token']) {
-      assert.ok(page.includes(text), `the served page is missing: ${text}`);
+      assert.ok((page + script).includes(text), `the served page is missing: ${text}`);
     }
     assert.match(page, /<dialog id="account-signin"[\s\S]*sanchalak never sees your password or token[\s\S]*<\/dialog>/);
-    assert.ok(page.includes('cmd(`sanchalak accounts login ${provider} ${label}`)'));
+    assert.ok(script.includes('cmd(`sanchalak accounts login ${provider} ${label}`)'));
   } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });

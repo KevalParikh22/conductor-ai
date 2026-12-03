@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { isolateHome, makeRepo, fakeBins, PLAN } from './helpers.js';
+import { isolateHome, makeRepo, fakeBins, PLAN, uiSource } from './helpers.js';
 import { fileURLToPath } from 'node:url';
 
 const home = isolateHome();
@@ -117,7 +117,7 @@ test('CLI skills commands and addSkill', () => {
 });
 
 test('UI keeps a Skills page (coming soon, points to the CLI) and the server keeps the skills API', () => {
-  const html = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const html = uiSource();
   assert.match(html, /\['skills', 'Skills'\]/);
   assert.match(html, /Coming soon/);
   assert.ok(html.includes("cmd('sanchalak skills')"));

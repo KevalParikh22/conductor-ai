@@ -282,7 +282,7 @@ const RUN_URI = new RegExp(`^(?:${URI_SCHEMES}):\\/\\/runs\\/(latest|[\\w.-]+)$`
 
 /** The recent runs as MCP resources (newest first), plus sanchalak://runs/latest. */
 export function listRunResources(root, { limit = 20 } = {}) {
-  const runs = listRuns(root, { limit }).filter((r) => r.state !== 'running');
+  const runs = listRuns(root, { limit }).filter((r) => !r.unfinished);
   const out = runs.map((r) => ({
     uri: `sanchalak://runs/${r.id}`, name: `${r.role}${r.task ? ` ${r.task}` : ''}: ${r.state}`, mimeType: 'text/markdown',
     description: `${r.startedAt ? new Date(r.startedAt).toISOString().slice(0, 16).replace('T', ' ') : r.id} · ${r.winner || 'no worker'} · verify ${r.verify || '-'}`,
@@ -295,7 +295,7 @@ export function listRunResources(root, { limit = 20 } = {}) {
 export function readRunResource(root, uri) {
   const m = uri.match(RUN_URI);
   if (!m) return null;
-  const id = m[1] === 'latest' ? listRuns(root, { limit: 5 }).find((r) => r.state !== 'running')?.id : m[1];
+  const id = m[1] === 'latest' ? listRuns(root, { limit: 5 }).find((r) => !r.unfinished)?.id : m[1];
   const r = id && readRun(root, id);
   if (!r) return null;
   let report = '';

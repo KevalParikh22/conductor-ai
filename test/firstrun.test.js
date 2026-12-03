@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { isolateHome, makeRepo, fakeBins } from './helpers.js';
+import { isolateHome, makeRepo, fakeBins, uiSource } from './helpers.js';
 import { fileURLToPath } from 'node:url';
 
 const home = isolateHome();
@@ -159,7 +159,7 @@ test('CLI: a typo gets a suggestion; piped output has no colour codes; long desc
 });
 
 test('UI: the open page lives in the address, and links never drop the token', () => {
-  const html = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const html = uiSource();
   assert.match(html, /function pageFromHash\(\)/);
   assert.match(html, /history\.pushState/);
   assert.match(html, /addEventListener\('popstate'/);
@@ -181,7 +181,7 @@ test('switching to Antigravity says how to register sanchalak with agy, unless i
 });
 
 test('UI: picking a controller is a project action, not part of Save (Save to global used to be silently overridden)', () => {
-  const html = fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8');
+  const html = uiSource();
   assert.match(html, /input\[name=ctrl\]'\)\.forEach\(\(r\) => r\.onchange = \(\) => \{ ctrlPick = r\.value; render\(\); \}\)/);
   assert.doesNotMatch(html, /W\.controller = r\.value; markDirty\(\)/);
   assert.match(html, /Switch this project to/);

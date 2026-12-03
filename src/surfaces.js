@@ -6,7 +6,7 @@
 export const ACTIONS = [
   // ---- doing work
   { id: 'run', title: 'Hand a task to a worker', cli: 'sanchalak run <role> "task" (or sanchalak <role> …)', mcp: 'sanchalak_run', ui: { na: 'work is handed out by your controller or the terminal; the UI shows the result (Runs)' }, skill: '/sanchalak-build, /sanchalak-fix…' },
-  { id: 'batch', title: 'Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged)', cli: 'sanchalak batch --plan f --tasks T1,T2 | --all --merge', mcp: 'sanchalak_batch', ui: { na: 'started by the controller; each task shows on the Runs page' }, skill: '/sanchalak-run' },
+  { id: 'batch', title: 'Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged)', cli: 'sanchalak batch --plan f --tasks T1,T2 | --all --merge', mcp: 'sanchalak_batch', ui: { na: 'started by the controller; the Batches page shows each task live' }, skill: '/sanchalak-run' },
   { id: 'retry', title: 'Have a worker fix its own task in place', cli: 'sanchalak retry <task> --note "…"', mcp: 'sanchalak_retry', ui: { na: 'needs a note about what was wrong: the run page shows the command' } },
   { id: 'route', title: 'Preview who would take a task, and why', cli: 'sanchalak route "task"', mcp: 'sanchalak_route', ui: 'POST /api/route-preview' },
   { id: 'plan-check', title: 'Check a plan before handing it out', cli: 'sanchalak plan check <file>', mcp: 'sanchalak_plan_check', ui: { na: 'plans are files in your editor; the controller checks them' }, skill: '/sanchalak-plan' },
@@ -24,8 +24,8 @@ export const ACTIONS = [
   { id: 'skills', title: 'Skill library: list, turn on/off, edit', cli: 'sanchalak skills', mcp: 'sanchalak_skills', ui: 'GET /api/skills' },
   // ---- setup and health
   { id: 'status', title: 'Providers, chains, controller and repo state', cli: 'sanchalak status', mcp: 'sanchalak_status', ui: 'GET /api/state', skill: '/sanchalak-status' },
-  { id: 'quota', title: 'See how much of each free limit you have used, when it resets, and a forecast', cli: 'sanchalak quota', mcp: { na: 'sanchalak_status gives each provider\'s tightest limit' }, ui: { na: 'the Quota page comes with the redesigned UI (phase 2)' } },
-  { id: 'free', title: 'List every free provider: limits, sign-up bonus, data use, how to add it', cli: 'sanchalak free', mcp: { na: 'a list for people choosing providers, not for a controller' }, ui: { na: 'the Free page comes with the redesigned UI (phase 2)' } },
+  { id: 'quota', title: 'See how much of each free limit you have used, when it resets, and a forecast', cli: 'sanchalak quota', mcp: { na: 'sanchalak_status gives each provider\'s tightest limit' }, ui: 'GET /api/quota' },
+  { id: 'free', title: 'List every free provider: limits, sign-up bonus, data use, how to add it', cli: 'sanchalak free', mcp: { na: 'a list for people choosing providers, not for a controller' }, ui: 'GET /api/free' },
   { id: 'update', title: 'See whether a newer Sanchalak is out, and install it', cli: 'sanchalak update [--yes]', mcp: { na: 'installs software on your machine: you run it yourself' }, ui: { na: 'shown with the update banner in the redesigned UI (phase 2)' } },
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'sanchalak doctor [--live]', mcp: 'sanchalak_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'sanchalak guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },
