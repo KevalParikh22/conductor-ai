@@ -88,7 +88,11 @@ export async function syncOutbox({ fetch: fetcher, dryRun = false, now = Date.no
       cfg.failures = failures; cfg.next_try = new Date(now() + minutes * 60_000).toISOString(); saveTeamConfig(cfg);
       return { sent, duplicates, left: readOutbox().length };
     }
-    if (status !== 200) return { sent, duplicates, left: readOutbox().length, error: `team sync failed: ${status}` };
+    if (status !== 200) {
+      // the server explains refusals (402: the trial or subscription has ended); records stay for the next sync
+      let message = ''; try { message = String((await response.json())?.message || '').slice(0, 300); } catch { /* not JSON */ }
+      return { sent, duplicates, left: readOutbox().length, error: `team sync failed (${status})${message ? `: ${message}` : ''}` };
+    }
     let result = {};
     try { result = response.json ? await response.json() : response.body || {}; } catch { /* empty response counts as accepted */ }
     sent += result.accepted || 0; duplicates += result.duplicates || 0;

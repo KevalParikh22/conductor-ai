@@ -88,3 +88,12 @@ test('only https or a local http address is accepted for the team server', () =>
   assert.equal(sync.safeTeamUrl('http://team.example.com'), false);
   assert.equal(sync.safeTeamUrl('not a url'), false);
 });
+
+test('a refused sync (402) shows the server message and keeps the records', async () => {
+  clearOutbox(); enabled(); sync.appendOutbox([run('unpaid')]);
+  answer = () => ({ status: 402, body: { error: 'payment_required', message: 'The trial has ended: subscribe at /billing' } });
+  const result = await sync.syncOutbox({ fetch: fakeFetch });
+  assert.equal(result.left, 1);
+  assert.equal(result.error, 'team sync failed (402): The trial has ended: subscribe at /billing');
+  answer = null;
+});

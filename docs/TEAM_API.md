@@ -32,7 +32,7 @@ Only the records below, field by field. The server rejects any field not listed 
 
 ## Device flow (sign in), after RFC 8628
 
-1. `POST /v1/device/code`, body `{ "client": "sanchalak-cli", "version": "<cli version>" }`, answers `200`:
+1. `POST /v1/device/code`, body `{ "client": "sanchalak-cli", "version": "<cli version>", "name": "<hostname>" }` (each optional, at most 100 characters; `name` becomes the device's name, shown on the approval page and the Devices page), answers `200`:
    ```json
    { "device_code": "…", "user_code": "ABCD-EFGH", "verification_uri": "https://…/device", "verification_uri_complete": "https://…/device?code=ABCD-EFGH", "interval": 5, "expires_in": 900 }
    ```

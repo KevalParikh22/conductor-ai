@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import os from 'node:os';
 import { VERSION } from '../version.js';
 import { writeSecrets } from '../config.js';
 import { safeTeamUrl, saveTeamConfig } from './sync.js';
@@ -7,7 +8,7 @@ export async function deviceLogin({ url, fetch: fetcher = fetch, wait = (ms) => 
   if (!safeTeamUrl(url)) throw new Error('team server address must be https (or localhost for testing)');
   const base = url.replace(/\/+$/, '');
   const request = async (path, body) => fetcher(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const start = await request('/v1/device/code', { client: 'sanchalak-cli', version: VERSION });
+  const start = await request('/v1/device/code', { client: 'sanchalak-cli', version: VERSION, name: os.hostname().slice(0, 100) });
   const code = await start.json();
   if (start.status !== 200) throw new Error(`device login failed: ${start.status}`);
   print(`Code: ${code.user_code}\nOpen: ${code.verification_uri_complete || code.verification_uri}`);
