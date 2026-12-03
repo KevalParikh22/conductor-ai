@@ -39,6 +39,7 @@ import { runProgress, batchProgress } from '../src/progress.js';
 import { runDemo } from '../src/demo.js';
 import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
+import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -69,6 +70,7 @@ const HELP_ALL = `sanchalak ${VERSION}: one controller (Claude Code, Codex, Anti
 Setup
   sanchalak setup [--yes]              guided first-time setup: finds your agents and keys, adds a free provider, tests
   sanchalak providers [--free] [--search x] [--json]   every provider sanchalak can add (${Object.keys(CATALOG).length}), with status
+  sanchalak catalog status | refresh   inspect or refresh the live provider catalog
   sanchalak add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
   sanchalak keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  sanchalak accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
   sanchalak local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
@@ -319,6 +321,7 @@ async function main() {
   // 0.13 and older kept settings in ~/.config/conductor-ai: move them once, here at start-up and never on import
   const moved = migrateGlobalDir();
   if (moved) console.error(`sanchalak: moved your settings from ${moved} to ${GLOBAL_DIR}`);
+  liveCatalog = loadLive();
   const argv = process.argv.slice(2).filter((a) => a !== '--no-color');
   let cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
   const o = parseArgs(argv);
@@ -359,6 +362,7 @@ async function main() {
     }
     case 'setup': return setup(o);
     case 'providers': return providers(o);
+    case 'catalog': return catalogCommand(o);
     case 'add': {
       const id = o._[0];
       if (!id) throw new UsageError('usage: sanchalak add <provider>   (list them with: sanchalak providers)');
@@ -942,6 +946,22 @@ function providers(o) {
   return 0;
 }
 
+async function catalogCommand(o) {
+  const [sub = 'status'] = o._;
+  if (!['status', 'refresh'].includes(sub)) throw new UsageError('usage: sanchalak catalog status | refresh');
+  if (sub === 'refresh') {
+    const result = await refreshLive({ force: true });
+    if (!result.ok) { console.error(result.error?.message || 'live catalog refresh failed'); return 1; }
+    liveCatalog = loadLive();
+  }
+  if (!liveCatalog) { console.log('Using the built-in catalog only.'); return 0; }
+  console.log(`Source: ${LIVE_URL}`);
+  console.log(`Fetched when: ${liveCatalog.fetchedAt ? new Date(liveCatalog.fetchedAt).toISOString() : 'unknown'}`);
+  console.log(`Added ids: ${liveCatalog.added.join(', ') || 'none'}`);
+  console.log(`Changed ids: ${liveCatalog.changed.join(', ') || 'none'}`);
+  return 0;
+}
+
 async function keys(o) {
   const [sub, name] = o._;
   if (sub === 'set' || sub === 'rm') {
@@ -976,10 +996,12 @@ async function update(o) {
 // E4: after a command, one line on stderr when a newer version is out (at most one npm check a day; off in CI, pipes,
 // and with NO_UPDATE_NOTIFIER or SANCHALAK_NO_UPDATE_CHECK). Never for the MCP server, the UI or --json output.
 let ranCmd = null;
+let liveCatalog = null;
 const NO_NOTICE = new Set(['mcp', 'ui', 'hook', 'help', 'update']);
 main().then(async (code) => {
   if (code !== null) process.exitCode = code;
   if (!ranCmd || NO_NOTICE.has(ranCmd)) return;
   const line = updateNotice(await checkForUpdate().catch(() => null));
   if (line) process.stderr.write(useColor() ? `\x1b[2m${line}\x1b[0m\n` : `${line}\n`);
+  if (ranCmd !== 'mcp' && ranCmd !== 'hook' && !process.argv.includes('--json')) await refreshLive();
 }).catch((e) => { console.error(`sanchalak: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });
