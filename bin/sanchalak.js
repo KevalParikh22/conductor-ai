@@ -425,9 +425,9 @@ async function main() {
       if (!task || !o.provider) throw new UsageError('usage: sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]');
       const cfg = loadConfig();
       const play = startPlay(root, { task, role: o.role || 'build', files: String(o.files || '').split(',').filter(Boolean), providers: String(o.provider).split(',').map((x) => x.trim()).filter(Boolean) });
-      await runPlay(cfg, play, { dispatch, concurrency: Number(o.concurrency) || 2,
+      await runPlay(cfg, play, { dispatch, concurrency: Number(o.concurrency) || cfg.settings?.playgroundConcurrency || 2,
         compactDiff: (_root, summary) => summary?.worktree?.base && summary?.worktree?.branch
-          ? compactDiff(_root, { range: `${summary.worktree.base}...${summary.worktree.branch}` }) : null });
+          ? (({ text, chars, fullChars, files }) => ({ files, fullChars, text: chars > 20000 ? `${text.slice(0, 20000)}\n… (diff cut at 20,000 characters; see sanchalak diff ${summary.worktree.branch})` : text }))(compactDiff(_root, { range: `${summary.worktree.base}...${summary.worktree.branch}` })) : null });
       console.log(o.json ? JSON.stringify(play, null, 2) : formatCompare(playCompareRows(root, play)));
       return play.state === 'done' ? 0 : 1;
     }
