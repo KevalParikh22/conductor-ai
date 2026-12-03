@@ -222,6 +222,8 @@ Every attempt is logged to `~/.config/sanchalak/usage.jsonl`: provider, model, r
 sanchalak usage --days 7
 ```
 
+**Pairing** (`settings.pair`, off by default): a list of roles (`["build", "fix"]`) whose tasks get an adversary from another model family after they pass their checks; `--pair` and `**pair:** yes` in a plan task do the same for one run or task. It needs a worktree (batches always have one).
+
 **Sandbox** (`settings.sandbox`, `"off"` by default; `SANCHALAK_SANDBOX` overrides it): `"auto"` picks the best one installed (Linux: `bwrap`, then Podman, then Docker), or name one: `"bwrap"`, `"docker"`, `"podman"`. Verify, a plan's `repro:` command and acceptance checks then run with no network, your home folder hidden and only the task's folder writable; tools on your `PATH` under your home stay readable, and so do dependency folders linked into worktrees (`node_modules`, `.venv`…). Docker and Podman use `settings.sandboxImage` (default `node:22-bookworm`) and mount the task folder at the same path. A named sandbox that isn't installed stops the command; `"auto"` with none installed runs it unsandboxed and the run says so. The run summary's verify line shows `(sandbox: bwrap)`.
 
 **Notifications** (`settings.notify`, off by default): `{ "desktop": true, "webhook": "https://hooks.example.com/…" }`. A message goes out when a batch ends, and once a day per provider when one of its limits will run out before midnight. The webhook gets JSON `{ text, event, done, failed, partial }` (no task text, files or keys); `SANCHALAK_NOTIFY_WEBHOOK` overrides the setting. Desktop uses `notify-send` (Linux), `osascript` (macOS) or a PowerShell toast (Windows). Nothing is sent in CI.

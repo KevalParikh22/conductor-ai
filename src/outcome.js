@@ -18,6 +18,8 @@ export function outcome(s) {
   if (/RESULT:\s*\**\s*(PARTIAL|BLOCKED|FAILED|FAIL)\b/i.test(s.status || '')) return 'partial';
   // H11: an acceptance criterion that fails when sanchalak runs it, whatever the worker said
   if (s.checks?.failed?.length) return 'partial';
+  // --pair: an adversary's tests still fail after the implementer's fix round
+  if (s.pair?.fixed === false) return 'partial';
   // Q4: a fix that doesn't make the repro pass, or a regression test that doesn't fail on the old code
   if (s.repro?.ok === false && !s.repro.waived) return 'partial';
   // H5: DONE, but not every acceptance criterion answered with evidence

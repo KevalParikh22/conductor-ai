@@ -1,4 +1,5 @@
 // The run summary the controller reads (moved out of core.js unchanged, V12).
+import { pairLine } from './pair.js';
 import * as git from './git.js';
 import { fixLines } from './nextsteps.js';
 import { outcome } from './outcome.js';
@@ -87,6 +88,7 @@ export function formatSummary(s) {
   if (s.verify?.status === 'FAIL' && s.verify.brief) L.push(`why:       ${s.verify.brief.split('\n').slice(1, -1).join('\n           ')}`);
   const rv = s.review;
   if (rv?.pending) L.push(`review:    running in the background (due: ${rv.reasons.join('; ')})`);
+  if (s.pair) L.push(pairLine(s.pair));
   if (rv?.skipped) L.push(`review:    not done (${rv.skipped}); it was due: ${rv.reasons.join('; ')}`);
   else if (rv) {
     if (rv.swarm) L.push(`review:    swarm of ${rv.reviewers.length} (${rv.reviewers.map((r) => r.family).join(', ')}), the worker is ${rv.workerFamily}, because ${rv.reasons.join('; ')}: ${rv.verdict || 'no verdict'}, ${rv.findings.length} agreed finding(s), ${rv.single.length} raised by one reviewer only. Advisory: triage before committing; report ${rv.report}`);
