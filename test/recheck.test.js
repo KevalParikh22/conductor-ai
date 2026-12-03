@@ -6,7 +6,7 @@ import path from 'node:path';
 import { isolateHome, makeRepo, uiSource } from './helpers.js';
 
 isolateHome();
-const { recheckRuns, listRuns, runGates, readRun, formatRecheck } = await import('../src/runs.js');
+const { recheckRuns, listRuns, runGates, readRun, formatRecheck, formatRuns } = await import('../src/runs.js');
 const { outcome } = await import('../src/outcome.js');
 
 test('recheck runs verify on the run\'s commit with the shared folders, updates the run and keeps the first result', async () => {
@@ -53,7 +53,7 @@ test('a running run shows its current step from live.json; the UI rechecks over 
   try {
     const r = await post({ ids: ['20261120-1-build-T9'] });
     assert.equal(r.status, 200);
-    assert.deepEqual((await r.json()).rows, [{ id: '20261120-1-build-T9', skipped: 'it is still running' }]);
+    assert.deepEqual((await r.json()).rows, [{ id: '20261120-1-build-T9', skipped: 'it has no result yet (still running, or stopped)' }]);
   } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });
 
@@ -61,12 +61,31 @@ test('the run page of a running run: its step from live.json, then the full deta
   const { runDetail } = await import('../src/runs.js');
   const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
   const d = path.join(dir, '.sanchalak', 'runs', '20261120-2-build-T8'); fs.mkdirSync(d, { recursive: true });
-  assert.equal(runDetail(dir, '20261120-2-build-T8'), null, 'nothing written yet');
-  fs.writeFileSync(path.join(d, 'live.json'), JSON.stringify({ role: 'build', task: 'T8', startedAt: 'a', step: 'running verify', since: 'b', limitMs: 0 }));
-  assert.deepEqual(runDetail(dir, '20261120-2-build-T8'), { id: '20261120-2-build-T8', state: 'running', role: 'build', task: 'T8', startedAt: 'a', step: 'running verify', since: 'b', limitMs: 0, output: [] });
+  assert.equal(runDetail(dir, '20261120-2-build-T8').state, 'running', 'just started: no step written yet');
+  assert.equal(runDetail(dir, '20261120-9-build-T7'), null, 'no such run');
+  fs.writeFileSync(path.join(d, 'live.json'), JSON.stringify({ role: 'build', task: 'T8', plan: 'docs/plan/p.md', startedAt: 'a', step: 'running verify', since: 'b', limitMs: 0 }));
+  assert.deepEqual(runDetail(dir, '20261120-2-build-T8'), { id: '20261120-2-build-T8', state: 'running', unfinished: true, role: 'build', task: 'T8', plan: 'docs/plan/p.md', startedAt: 'a', step: 'running verify', since: 'b', limitMs: 0, output: [] });
   assert.equal(runDetail(dir, '../x'), null);
   fs.writeFileSync(path.join(d, 'summary.json'), JSON.stringify({ role: 'build', mode: 'write', winner: 'a', status: '## RESULT: DONE', attempts: [{ provider: 'a', ok: true }], verify: { status: 'PASS', cmd: 'true' } }));
   assert.equal(runDetail(dir, '20261120-2-build-T8').state, 'done');
+});
+
+test('a run with no result and no activity for hours shows as stopped, not running forever', async () => {
+  const { runDetail, STALE_MS } = await import('../src/runs.js');
+  const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
+  const d = path.join(dir, '.sanchalak', 'runs', '20261101-1-ask'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'task.md'), 'q');
+  const old = (Date.now() - STALE_MS - 60_000) / 1000;
+  for (const p of [path.join(d, 'task.md'), d]) fs.utimesSync(p, old, old);
+  const row = listRuns(dir)[0];
+  assert.deepEqual([row.state, row.unfinished, row.role], ['stopped', true, 'ask']);
+  assert.ok(Date.parse(row.lastActivity) < Date.now() - STALE_MS);
+  assert.match(formatRuns([row]), /stopped .*killed or crashed/);
+  assert.equal(runDetail(dir, '20261101-1-ask').state, 'stopped');
+  // a long attempt limit keeps it running for twice that limit
+  fs.writeFileSync(path.join(d, 'live.json'), JSON.stringify({ role: 'ask', step: 'kilo is working', limitMs: STALE_MS * 2 }));
+  for (const p of [path.join(d, 'task.md'), path.join(d, 'live.json'), d]) fs.utimesSync(p, old, old);
+  assert.equal(listRuns(dir)[0].state, 'running');
 });
 
 test('live worker output: a CLI worker\'s output reaches <provider>.live.log while it runs, cleaned of colours and redraws', async () => {

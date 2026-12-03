@@ -43,7 +43,7 @@ export function failureStats({ root, days = 30 } = {}) {
     a.count++; a.providers[e.provider] = (a.providers[e.provider] || 0) + 1;
     attempts.set(k, a);
   }
-  const runs = root ? listRuns(root, { limit: 500 }).filter((r) => r.state !== 'running' && (!r.startedAt || Date.parse(r.startedAt) >= since)) : [];
+  const runs = root ? listRuns(root, { limit: 500 }).filter((r) => !r.unfinished && (!r.startedAt || Date.parse(r.startedAt) >= since)) : [];
   const causes = new Map();
   for (const r of runs) {
     const c = runCause(r);
@@ -88,7 +88,7 @@ export function formatFailureStats(st) {
  */
 export function qualityStats({ root, days = 30 } = {}) {
   const since = Date.now() - days * 86_400_000;
-  const runs = listRuns(root, { limit: 1000 }).filter((r) => r.state !== 'running' && (!r.startedAt || Date.parse(r.startedAt) >= since));
+  const runs = listRuns(root, { limit: 1000 }).filter((r) => !r.unfinished && (!r.startedAt || Date.parse(r.startedAt) >= since));
   const write = runs.filter((r) => r.mode === 'write' || ['build', 'fix', 'test', 'docs'].includes(r.role));
   const firstTry = write.filter((r) => r.state === 'done' && r.attempts.length === 1 && !r.handedOn && !r.continued);
   const outcomes = {};
@@ -132,7 +132,7 @@ export function qualityTrend({ root, weeks = 6, now = Date.now() } = {}) {
   const start = monday(now) - (weeks - 1) * 7 * 86_400_000;
   const out = Array.from({ length: weeks }, (_, i) => ({ at: start + i * 7 * 86_400_000, writeTasks: 0, firstTry: 0 }));
   for (const r of listRuns(root, { limit: 2000 })) {
-    if (r.state === 'running' || !r.startedAt) continue;
+    if (r.unfinished || !r.startedAt) continue;
     if (!(r.mode === 'write' || ['build', 'fix', 'test', 'docs'].includes(r.role))) continue;
     const i = Math.floor((monday(Date.parse(r.startedAt)) - start) / (7 * 86_400_000));
     if (i < 0 || i >= weeks) continue;
