@@ -43,9 +43,8 @@ import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount,
 import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
 import { deviceLogin } from '../src/team/device.js';
-import { teamConfig, teamEnabled, readOutbox, syncOutbox, safeTeamUrl } from '../src/team/sync.js';
+import { teamConfig, teamEnabled, readOutbox, syncOutbox, safeTeamUrl, autoSync } from '../src/team/sync.js';
 import { replay, formatCompare } from '../src/replay.js';
-import { autoSync } from '../src/team/sync.js';
 import { startPlay, runPlay, listPlays, readPlay, playCompareRows } from '../src/playground.js';
 import { listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, runWorkflow, formatWorkflowRun } from '../src/workflows.js';
 
@@ -61,7 +60,6 @@ Start
   sanchalak free                  every free provider you can use: limits, bonus, data use
   sanchalak quota                 how much of each free limit you've used, and when it resets
   sanchalak update                is a newer version out? install it
-  sanchalak team                  connect and manage Sanchalak Team
 
 Work
   sanchalak <role> "task"         roles: ${Object.keys(ROLES).join(', ')}
@@ -1145,11 +1143,18 @@ async function teamCommand(o) {
     console.log(o.json ? JSON.stringify(status, null, 2) : `Org: ${status.org?.name || 'none'}\nPlan: ${status.plan || 'none'}\nLast sync: ${status.last_sync || 'never'}\nOutbox: ${status.outbox_size}\nOnline: ${status.online ? 'yes' : 'no'}`); return 0;
   }
   if (sub === 'sync') {
+    if (!teamEnabled()) { console.log('Team is off: sign in with sanchalak team login'); return 1; }
     const result = await syncOutbox({ dryRun: !!o['dry-run'] });
-    console.log(Array.isArray(result) ? JSON.stringify(result, null, 2) : JSON.stringify(result)); return result.error ? 1 : 0;
+    if (Array.isArray(result)) { console.log(JSON.stringify(result, null, 2)); return 0; }
+    if (o.json) console.log(JSON.stringify(result));
+    else console.log(result.error ? `sync stopped: ${result.error} (${result.left} waiting)` : `sent ${result.sent}, ${result.duplicates} already there, ${result.left} waiting`);
+    return result.error ? 1 : 0;
   }
   if (sub === 'forget') {
-    if (teamEnabled() && safeTeamUrl(cfg.url)) await fetch(new URL('/v1/devices/me', cfg.url), { method: 'DELETE', headers: { authorization: `Bearer ${process.env.SANCHALAK_TEAM_TOKEN}` } });
+    // keep the token if the server didn't delete: otherwise the records could never be removed
+    if (!teamEnabled() || !safeTeamUrl(cfg.url)) throw new UsageError('not signed in to a Team server: nothing to forget');
+    const r = await fetch(new URL('/v1/devices/me', cfg.url), { method: 'DELETE', headers: { authorization: `Bearer ${process.env.SANCHALAK_TEAM_TOKEN}` } });
+    if (!r.ok) throw new Error(`the server did not forget this device (${r.status}); nothing removed here`);
   } else if (sub !== 'logout') throw new UsageError('usage: sanchalak team login [--url <url>] | status | sync [--dry-run] | logout | forget');
   writeSecrets({ SANCHALAK_TEAM_TOKEN: null });
   for (const file of ['config.json', 'outbox.jsonl']) try { fs.unlinkSync(path.join(dir, file)); } catch {}

@@ -3,11 +3,14 @@ import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
 import { GLOBAL_DIR } from '../util.js';
+import { loadSecrets } from '../config.js';
 
 const DIR = path.join(GLOBAL_DIR, 'team');
 const CONFIG = path.join(DIR, 'config.json');
 const OUTBOX = path.join(DIR, 'outbox.jsonl');
 const TOKEN = 'SANCHALAK_TEAM_TOKEN';
+// the CLI loads secrets.env only for commands that read the config, so read it here too (real env vars still win)
+const token = (env) => { loadSecrets(); return env[TOKEN] || process.env[TOKEN]; };
 const FIELDS = {
   run: ['type', 'id', 'project', 'ts', 'role', 'outcome', 'task', 'timings', 'verify', 'gates', 'files_changed', 'attempts', 'escalations'],
   attempt: ['type', 'id', 'run', 'provider', 'model', 'ok', 'reason', 'tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'cost', 'seconds', 'edit_chars_saved'],
@@ -34,7 +37,7 @@ export function saveTeamConfig(cfg) {
 
 export function teamEnabled(env = process.env) {
   const cfg = teamConfig();
-  return Boolean(cfg.url && cfg.device_id && (env[TOKEN] || process.env[TOKEN]));
+  return Boolean(cfg.url && cfg.device_id && token(env));
 }
 
 export function appendOutbox(records) {
@@ -65,7 +68,7 @@ function request(fetcher, url, body, token) {
 
 export async function syncOutbox({ fetch: fetcher, dryRun = false, now = Date.now, env = process.env } = {}) {
   const cfg = teamConfig(), records = readOutbox();
-  if (!cfg.url || !cfg.device_id || !(env[TOKEN] || process.env[TOKEN])) return { sent: 0, duplicates: 0, left: records.length };
+  if (!cfg.url || !cfg.device_id || !token(env)) return { sent: 0, duplicates: 0, left: records.length };
   if (!safeTeamUrl(cfg.url)) return { sent: 0, duplicates: 0, left: records.length, error: `team server address must be https: ${cfg.url}` };
   if (dryRun) return records.reduce((batches, _, i) => i % 500 ? batches : [...batches, { schema: 1, device_id: cfg.device_id, records: records.slice(i, i + 500) }], []);
   if (cfg.next_try && new Date(cfg.next_try).getTime() > now()) return { sent: 0, duplicates: 0, left: records.length };
@@ -75,7 +78,7 @@ export async function syncOutbox({ fetch: fetcher, dryRun = false, now = Date.no
     if (!raw.length) break;
     const lines = raw.slice(0, Math.min(500, remaining)), batch = lines.map((line) => JSON.parse(line));
     let response;
-    try { response = await request(fetcher, new URL('/v1/ingest', cfg.url).toString(), { schema: 1, device_id: cfg.device_id, records: batch }, env[TOKEN] || process.env[TOKEN]); }
+    try { response = await request(fetcher, new URL('/v1/ingest', cfg.url).toString(), { schema: 1, device_id: cfg.device_id, records: batch }, token(env)); }
     catch { response = { status: 503 }; }
     const status = response.status ?? response.statusCode;
     if (status === 401) return { sent, duplicates, left: readOutbox().length, error: 'token rejected: sign in again with sanchalak team login' };
