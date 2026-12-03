@@ -1,0 +1,16 @@
+{
+  "name": "sanchalak-website",
+  "private": true,
+  "type": "module",
+  "description": "The Sanchalak website: home, docs (from ../docs), free providers directory, changelog, blog and the early-access waitlist.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "astro": "7.4.1"
+  }
+}
