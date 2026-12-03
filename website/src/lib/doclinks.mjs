@@ -23,9 +23,11 @@ export default function doclinks({ base = '/conductor-ai' } = {}) {
         } catch {
           return;
         }
-        const docsRoot = path.basename(sourceDirectory) === 'providers'
-          ? path.dirname(sourceDirectory)
-          : sourceDirectory;
+        // the repository's docs/ folder: up the path from a file inside it (docs/, docs/providers/), or next to a
+        // file at the repository root (CHANGELOG.md links to docs/GUIDE.md)
+        const segments = sourceDirectory.split(path.sep);
+        const at = segments.lastIndexOf('docs');
+        const docsRoot = at >= 0 ? segments.slice(0, at + 1).join(path.sep) || path.sep : path.join(sourceDirectory, 'docs');
         const relative = path.relative(docsRoot, target).split(path.sep).join('/');
         const isDocsFile = !relative.startsWith('../') && relative.toLowerCase().endsWith('.md');
         if (isDocsFile) {

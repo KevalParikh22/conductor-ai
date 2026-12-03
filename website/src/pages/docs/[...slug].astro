@@ -15,6 +15,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
 // the real file name (GUIDE.md, not guide.md) for the edit link; filePath is relative to website/
 const repoPath = (page.filePath || `${page.id}.md`).replace(/^(\.\.\/)+/, '').replace(/^docs\//, '');
 const title = headings.find((h) => h.depth === 1)?.text || page.id.split('/').pop() || 'Docs';
+const providerPages = docs.filter((entry) => entry.id.startsWith('providers/') && entry.id.toLowerCase() !== 'providers/readme').sort((a, b) => a.id.localeCompare(b.id));
 const sidebar = [
   ['Guide', 'guide'], ['Routing', 'routing'], ['Providers', 'providers'],
   ['Configuration', 'configuration'], ['Controllers', 'controllers'],
@@ -29,10 +30,14 @@ const sidebar = [
         {sidebar.map(([label, target]) => (
           <a href={`${base}docs/${target}/`} aria-current={slug === target ? 'page' : undefined}>{label}</a>
         ))}
-        <a href={`${base}docs/providers/readme/`}>Provider guides</a>
-        {docs.filter((entry) => entry.id.startsWith('providers/') && entry.id !== 'providers/README').map((entry) => (
-          <a class="provider-link" href={`${base}docs/${entry.id.toLowerCase()}/`}>{entry.id.split('/').pop()?.replace(/-/g, ' ')}</a>
-        ))}
+        {/* 55 provider guides: folded away so a phone reaches the page, open on a provider's own page */}
+        <details open={slug.startsWith('providers/')}>
+          <summary>Provider guides</summary>
+          <a class="provider-link" href={`${base}docs/providers/readme/`}>All providers</a>
+          {providerPages.map((entry) => (
+            <a class="provider-link" href={`${base}docs/${entry.id.toLowerCase()}/`} aria-current={slug === entry.id.toLowerCase() ? 'page' : undefined}>{entry.id.split('/').pop()?.replace(/-/g, ' ')}</a>
+          ))}
+        </details>
       </nav>
     </aside>
     <article>
@@ -47,7 +52,9 @@ const sidebar = [
   aside nav { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 84px; }
   aside a { color: var(--muted); text-decoration: none; text-transform: capitalize; }
   aside a[aria-current] { color: var(--text); font-weight: 600; }
-  .provider-link { padding-left: 12px; font-size: 0.9rem; }
+  .provider-link { display: block; padding: 3px 0 3px 12px; font-size: 0.9rem; }
+  details summary { color: var(--muted); cursor: pointer; }
+  details[open] summary { color: var(--text); margin-bottom: 6px; }
   article { min-width: 0; overflow-wrap: anywhere; }
   article :global(h1) { margin-top: 0; }
   .edit { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 16px; }

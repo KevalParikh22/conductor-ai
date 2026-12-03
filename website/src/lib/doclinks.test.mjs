@@ -25,3 +25,9 @@ test('external links stay; other repository files go to GitHub (blob for files, 
   assert.equal(rewrite('/repo/docs/GUIDE.md', 'ci/sanchalak-fix.yml'), 'https://github.com/KevalParikh22/conductor-ai/blob/phase2/docs/ci/sanchalak-fix.yml');
   assert.equal(rewrite('/repo/docs/BENCHMARK.md', '../bench/b2/'), 'https://github.com/KevalParikh22/conductor-ai/tree/phase2/bench/b2');
 });
+
+test('a file at the repository root (CHANGELOG.md) links into docs/ and to other root files', () => {
+  assert.equal(rewrite('/repo/CHANGELOG.md', 'docs/GUIDE.md#6-controllers'), '/conductor-ai/docs/guide/#6-controllers');
+  assert.equal(rewrite('/repo/CHANGELOG.md', 'SECURITY.md'), 'https://github.com/KevalParikh22/conductor-ai/blob/phase2/SECURITY.md');
+  assert.equal(rewrite('/repo/docs/providers/groq.md', '../GUIDE.md'), '/conductor-ai/docs/guide/');
+});
