@@ -1,0 +1,29 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const date = new Date(post.data.date);
+---
+
+<Base title={post.data.title} description={post.data.description}>
+  <article class="wrap blog-post">
+    <p class="label"><time datetime={date.toISOString()}>{date.toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
+    <p><a href={`${base}blog/`}>All posts</a></p>
+    <Content />
+  </article>
+</Base>
+
+<style>
+  .blog-post { max-width: 760px; padding-top: 28px; overflow-wrap: anywhere; }
+  .blog-post :global(h1) { margin-top: 0; }
+  .blog-post :global(pre) { max-width: 100%; overflow-x: auto; }
+</style>
