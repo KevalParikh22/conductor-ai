@@ -52,7 +52,7 @@ export function limitsRunningOut(cfg, { now = Date.now(), state = {}, usage } = 
   const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
   const status = quotaStatus(cfg, { now, usage });
   const names = Object.keys(cfg?.providers || {}).filter((name) => {
-    if (!cfg.providers[name].enabled || state.notified?.[name] === date) return false;
+    if (cfg.providers[name].enabled === false || state.notified?.[name] === date) return false;
     const runsOut = status[name]?.forecast?.runsOutInMs;
     return runsOut != null && now + runsOut < midnight;
   });
