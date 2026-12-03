@@ -14,9 +14,17 @@ test('relative links in the hand-written docs point at files that exist', () => 
     const dir = path.dirname(path.join(root, doc));
     for (const [, target] of read(doc).matchAll(/\]\(([^)\s]+)\)/g)) {
       if (/^(https?:|mailto:|#)/.test(target)) continue;
-      const file = decodeURIComponent(target.split('#')[0]);
+      const [rawFile, anchor] = target.split('#');
+      const file = decodeURIComponent(rawFile);
       if (!file) continue;
-      assert.ok(fs.existsSync(path.resolve(dir, file)), `${doc} links to ${target}, which doesn't exist`);
+      const abs = path.resolve(dir, file);
+      assert.ok(fs.existsSync(abs), `${doc} links to ${target}, which doesn't exist`);
+      // an anchor into a Markdown file must match one of its headings (GitHub's slug: lower case, punctuation dropped, spaces to dashes)
+      if (anchor && abs.endsWith('.md')) {
+        const slugs = fs.readFileSync(abs, 'utf8').split('\n').filter((l) => /^#{1,6}\s/.test(l))
+          .map((l) => l.replace(/^#+\s+/, '').trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-'));
+        assert.ok(slugs.includes(anchor), `${doc} links to ${target}, but ${file} has no heading for #${anchor}`);
+      }
     }
   }
 });
