@@ -1,13 +1,28 @@
 ---
-import { Content } from '../../../../CHANGELOG.md';
+import { Content, getHeadings } from '../../../../CHANGELOG.md';
 import Base from '../../layouts/Base.astro';
+import Toc from '../../components/Toc.astro';
+const headings = getHeadings();
 ---
 
 <Base title="Changelog" description="Sanchalak release notes and changes.">
-  <section class="wrap">
-    <p class="label">Release notes</p>
-    <h1>Changelog</h1>
-    <p>“Unreleased” is what the next release will contain.</p>
-    <Content />
-  </section>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="label">Release notes</p>
+      <h1>Changelog</h1>
+      <p class="lede">Every change, newest first. “Unreleased” is what the next release will contain.</p>
+    </header>
+    <div class="with-rail">
+      <div class="prose changelog"><Content /></div>
+      <aside><Toc headings={headings} title="Releases" /></aside>
+    </div>
+  </div>
 </Base>
+
+<style>
+  /* the file's own "# Changelog" repeats the page title */
+  .changelog > :global(h1:first-child) { display: none; }
+  .changelog :global(h2) { font: 600 var(--t-lg)/1.2 var(--font); margin-top: 3em; padding-top: 1.2em; border-top: 1px solid var(--border); }
+  .changelog :global(h2:first-of-type) { margin-top: 0; padding-top: 0; border-top: 0; }
+  .changelog :global(li) { margin: 0.9em 0; }
+</style>
