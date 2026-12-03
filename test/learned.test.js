@@ -35,7 +35,7 @@ test('learned score uses Wilson confidence so 9/10 outranks 3/3', () => {
 
 test('headroom share reports remaining limit fraction and defaults to one without limits', () => {
   const usage = Array.from({ length: 95 }, () => row('p'));
-  const cfg = { providers: { p: { limits: [{ per: 'day', requests: 100 }] }, unlimited: {} } };
+  const cfg = { providers: { p: { enabled: true, limits: [{ per: 'day', requests: 100 }] }, unlimited: { enabled: true } } };
   assert.equal(headroomShare(cfg, 'p', { now, usage }), 0.05);
   assert.equal(headroomShare(cfg, 'unlimited', { now, usage: [] }), 1);
   assert.equal(headroomShare(cfg, 'unknown', { now, usage: [] }), 1);

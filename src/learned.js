@@ -1,9 +1,10 @@
 // Learned routing scores use recent, verified outcomes and known quota headroom.
 import { readUsage } from './usage.js';
 import { wilson } from './evalstats.js';
-import { WINDOW_MS, limitsFor } from './quota.js';
+import { WINDOW_MS, quotaStatus, tightest } from './quota.js';
 
-const rateLimited = (e) => e.rateLimit || /rate.?limit|429|quota/i.test(e.reason || '');
+// rate limits, quota and cooldowns say nothing about how well a provider works (same rule as speedStats)
+const rateLimited = (e) => e.reason === 'quota' || /rate.?limit|429|quota|cooldown/i.test(e.reason || '');
 
 /** Recent provider success scores at the most specific context with enough evidence. */
 export function learnedScores(names, { role, size, lang } = {}, options = {}) {
@@ -33,23 +34,8 @@ export function learnedScores(names, { role, size, lang } = {}, options = {}) {
   return out;
 }
 
-/** Fraction of the tightest configured request or token limit still available. */
-export function headroomShare(cfg, name, { now = Date.now(), usage = readUsage(now - WINDOW_MS.month - 86400e3) } = {}) {
-  const p = cfg?.providers?.[name];
-  const limits = p ? limitsFor(p) : [];
-  let share = 1;
-  let known = false;
-  for (const limit of limits) {
-    const window = WINDOW_MS[limit.per];
-    if (!window) continue;
-    const rows = usage.filter((e) => {
-      const ts = Date.parse(e.ts);
-      return e.provider === name && e.kind !== 'saving' && Number.isFinite(ts) && ts <= now && now - ts < window;
-    });
-    const usedRequests = rows.length;
-    const usedTokens = rows.reduce((sum, e) => sum + (e.tokens?.input || 0) + (e.tokens?.output || 0), 0);
-    if (limit.requests > 0) { known = true; share = Math.min(share, Math.max(0, (limit.requests - usedRequests) / limit.requests)); }
-    if (limit.tokens > 0) { known = true; share = Math.min(share, Math.max(0, (limit.tokens - usedTokens) / limit.tokens)); }
-  }
-  return known ? share : 1;
+/** Share left (0..1) on the provider's tightest limit, from the quota engine (provider-reported counts win); 1 when none is known. */
+export function headroomShare(cfg, name, { now = Date.now(), usage } = {}) {
+  const t = tightest(quotaStatus(cfg, { now, ...(usage ? { usage } : {}) })[name]);
+  return t && t.limit > 0 ? Math.max(0, Math.min(1, t.left / t.limit)) : 1;
 }
