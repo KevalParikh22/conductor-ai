@@ -141,17 +141,18 @@ export async function independentReview({ work, base, worker, workerModel, secti
   return { skipped: 'every reviewer failed', reasons };
 }
 
-/** Run up to three reviewers from distinct families; failures do not discard successful reviews. */
+/** Run settings.reviewSwarm (2–5, default 3) reviewers from distinct families in parallel; a finding counts when two agree. */
 export async function swarmReview({ work, base, worker, workerModel, section, reasons, deps }) {
   const { cfg, resolveChain, runProvider, loadPrompt, timeoutMs, quotaRe, runDir } = deps;
   const { wf, candidates } = reviewCandidates(cfg, resolveChain, worker, workerModel);
+  const size = Math.min(5, Math.max(2, Number(cfg.settings?.reviewSwarm) || 3));
   const distinct = [];
   for (const c of candidates) {
     const family = modelFamily(c.name, c.p);
     if (!distinct.some((x) => x.family === family)) distinct.push({ ...c, family });
-    if (distinct.length === 3) break;
+    if (distinct.length === size) break;
   }
-  if (distinct.length < 3) return independentReview({ work, base, worker, workerModel, section, reasons, deps });
+  if (distinct.length < 2) return independentReview({ work, base, worker, workerModel, section, reasons, deps });
   const review = reviewPrompt({ work, base, worker, wf, section, cfg, loadPrompt, makeDiff: deps.compactDiff });
   if (!review) return null;
   const ranges = (deps.changedRanges || changedRanges)(work, base);
@@ -169,10 +170,20 @@ export async function swarmReview({ work, base, worker, workerModel, section, re
   }));
   const successful = results.filter(Boolean);
   if (!successful.length) return { skipped: 'every reviewer failed', reasons };
+  if (successful.length === 1) {
+    // one answer can't agree with anything: report it as the ordinary single review it is
+    const [r] = successful;
+    const one = path.join(runDir, 'review.md');
+    fs.copyFileSync(path.join(runDir, `review-${r.name}.md`), one);
+    return { reviewer: r.name, family: r.family, workerFamily: wf, reasons, verdict: r.verdict, findings: r.findings, dropped: r.dropped, report: one };
+  }
   const { agreed, single } = agreeFindings(successful);
   const verdict = swarmVerdict(successful, agreed);
   const report = path.join(runDir, 'review-swarm.md');
-  fs.writeFileSync(report, successful.map((r) => `## ${r.name} (${r.family})\nVerdict: ${r.verdict || 'no verdict'}\n\n${r.findings.map((f) => `${f.file}:${f.line} [${f.severity}] ${f.text}`).join('\n')}`).join('\n\n'));
+  const line = (f) => `- \`${f.file}:${f.line}\` [${f.severity}] ${f.text.split('\n')[0]} (${f.by.join(', ')})`;
+  fs.writeFileSync(report, [`# Review swarm: ${verdict}`, '', `## Agreed findings (${agreed.length}): two or more reviewers`, ...(agreed.length ? agreed.map(line) : ['(none)']), '',
+    `## Raised by one reviewer only (${single.length}): advisory`, ...(single.length ? single.map(line) : ['(none)']), '',
+    '## Reviewers', ...successful.map((r) => `- ${r.name} (${r.family}): ${r.verdict || 'no verdict'}, full answer in review-${r.name}.md`)].join('\n') + '\n');
   return { swarm: true, reviewers: successful.map(({ name, family }) => ({ name, family })), workerFamily: wf, reasons, verdict,
     findings: agreed, single, dropped: successful.reduce((n, r) => n + r.dropped, 0), report };
 }

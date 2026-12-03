@@ -54,11 +54,35 @@ test('a failed reviewer does not prevent agreement from the two successful revie
   assert.equal(review.verdict, 'CHANGES_REQUESTED');
 });
 
-test('fewer than three reviewer families preserves the single-review result shape', async () => {
+test('one reviewer family available: the ordinary single review', async () => {
   const { work, base } = repo();
   const models = [['one', 'claude-sonnet']];
   const deps = dependencies(work, models, { one: answer(1) });
   const review = await swarmReview({ work, base, worker: 'worker', workerModel: 'gpt-5', section: '', reasons: ['security'], deps });
   assert.equal(review.reviewer, 'one');
   assert.equal(review.swarm, undefined);
+});
+
+test('two families are enough for a swarm; settings.reviewSwarm caps how many review', async () => {
+  const { work, base } = repo();
+  const two = dependencies(work, [['one', 'claude-sonnet'], ['two', 'gemini-pro']], { one: answer(1), two: answer(2) });
+  const r2 = await swarmReview({ work, base, worker: 'worker', workerModel: 'gpt-5', section: '', reasons: ['security'], deps: two });
+  assert.equal(r2.swarm, true);
+  assert.equal(r2.findings.length, 1, 'lines 1 and 2 agree');
+  assert.match(fs.readFileSync(r2.report, 'utf8'), /## Agreed findings \(1\)[\s\S]*## Raised by one reviewer only \(0\)[\s\S]*## Reviewers/);
+  const models = [['one', 'claude-sonnet'], ['two', 'gemini-pro'], ['three', 'qwen-coder']];
+  const capped = dependencies(work, models, { one: answer(1), two: answer(1), three: answer(1) });
+  capped.cfg.settings.reviewSwarm = 2;
+  const r3 = await swarmReview({ work, base, worker: 'worker', workerModel: 'gpt-5', section: '', reasons: ['security'], deps: capped });
+  assert.equal(r3.reviewers.length, 2);
+});
+
+test('when only one reviewer answers, the result is an ordinary single review', async () => {
+  const { work, base } = repo();
+  const models = [['one', 'claude-sonnet'], ['two', 'gemini-pro'], ['three', 'qwen-coder']];
+  const deps = dependencies(work, models, { one: answer(1), two: { ok: false, log: 'x' }, three: { ok: false, log: 'x' } });
+  const review = await swarmReview({ work, base, worker: 'worker', workerModel: 'gpt-5', section: '', reasons: ['security'], deps });
+  assert.equal(review.swarm, undefined);
+  assert.equal(review.reviewer, 'one');
+  assert.ok(fs.existsSync(review.report));
 });
