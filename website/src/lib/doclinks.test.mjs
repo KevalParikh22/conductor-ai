@@ -20,7 +20,8 @@ test('sends markdown files outside docs to the phase2 GitHub branch', () => {
   assert.equal(rewrite('/repo/docs/GUIDE.md', '../README.md'), 'https://github.com/KevalParikh22/conductor-ai/blob/phase2/README.md');
 });
 
-test('leaves external and non-markdown links unchanged', () => {
+test('external links stay; other repository files go to GitHub (blob for files, tree for folders)', () => {
   assert.equal(rewrite('/repo/docs/GUIDE.md', 'https://example.com'), 'https://example.com');
-  assert.equal(rewrite('/repo/docs/GUIDE.md', 'image.png'), 'image.png');
+  assert.equal(rewrite('/repo/docs/GUIDE.md', 'ci/sanchalak-fix.yml'), 'https://github.com/KevalParikh22/conductor-ai/blob/phase2/docs/ci/sanchalak-fix.yml');
+  assert.equal(rewrite('/repo/docs/BENCHMARK.md', '../bench/b2/'), 'https://github.com/KevalParikh22/conductor-ai/tree/phase2/bench/b2');
 });

@@ -10,9 +10,11 @@ export async function getStaticPaths() {
 const { page } = Astro.props;
 const slug = page.id.toLowerCase();
 const docs = await getCollection('docs');
-const { Content } = await render(page);
-const base = import.meta.env.BASE_URL;
-const repoPath = `${page.id}.md`;
+const { Content, headings } = await render(page);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+// the real file name (GUIDE.md, not guide.md) for the edit link; filePath is relative to website/
+const repoPath = (page.filePath || `${page.id}.md`).replace(/^(\.\.\/)+/, '').replace(/^docs\//, '');
+const title = headings.find((h) => h.depth === 1)?.text || page.id.split('/').pop() || 'Docs';
 const sidebar = [
   ['Guide', 'guide'], ['Routing', 'routing'], ['Providers', 'providers'],
   ['Configuration', 'configuration'], ['Controllers', 'controllers'],
@@ -20,7 +22,7 @@ const sidebar = [
 ];
 ---
 
-<Base title={page.data.title ?? page.id.split('/').pop() ?? 'Docs'}>
+<Base title={title}>
   <div class="wrap docs-layout">
     <aside aria-label="Documentation pages">
       <nav>

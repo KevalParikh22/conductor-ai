@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-const base = import.meta.env.BASE_URL;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
 const pages = [
   ['Guide', 'guide', 'Start here: install, global vs project setup, the daily workflow, controllers, skills, CLI and UI side by side, git, editors, cloud, troubleshooting'],
   ['Controllers', 'controllers', 'Controller formats, setup and supported capabilities'],

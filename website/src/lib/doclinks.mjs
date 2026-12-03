@@ -31,9 +31,10 @@ export default function doclinks({ base = '/conductor-ai' } = {}) {
         if (isDocsFile) {
           const slug = relative.replace(/\.md$/i, '').toLowerCase();
           node.url = `${siteBase}docs/${slug}/${suffix}`;
-        } else if (pathname.toLowerCase().endsWith('.md')) {
+        } else {
+          // anything else in the repository (README.md, scripts, examples, workflow files, folders) is on GitHub
           const repoPath = path.relative(path.dirname(docsRoot), target).split(path.sep).join('/');
-          node.url = `${repository}/blob/phase2/${repoPath}${suffix}`;
+          node.url = `${repository}/${pathname.endsWith('/') ? 'tree' : 'blob'}/phase2/${repoPath}${suffix}`;
         }
       }
       if (node.children) node.children.forEach(visit);
