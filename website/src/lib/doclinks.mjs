@@ -1,0 +1,44 @@
+import path from 'node:path';
+
+const repository = 'https://github.com/KevalParikh22/conductor-ai';
+
+export default function doclinks({ base = '/conductor-ai' } = {}) {
+  const siteBase = `${base.replace(/\/$/, '')}/`;
+
+  return (tree, file) => {
+    const source = file.history?.[0];
+    if (!source) return;
+    const sourceDirectory = path.dirname(source);
+
+    function visit(node) {
+      if (node.type === 'link' && typeof node.url === 'string') {
+        const parts = node.url.split(/(?=[?#])/);
+        const pathname = parts[0];
+        const suffix = parts.slice(1).join('');
+        if (!pathname || /^(?:[a-z]+:|\/\/|#)/i.test(pathname)) return;
+
+        let target;
+        try {
+          target = path.resolve(sourceDirectory, decodeURIComponent(pathname));
+        } catch {
+          return;
+        }
+        const docsRoot = path.basename(sourceDirectory) === 'providers'
+          ? path.dirname(sourceDirectory)
+          : sourceDirectory;
+        const relative = path.relative(docsRoot, target).split(path.sep).join('/');
+        const isDocsFile = !relative.startsWith('../') && relative.toLowerCase().endsWith('.md');
+        if (isDocsFile) {
+          const slug = relative.replace(/\.md$/i, '').toLowerCase();
+          node.url = `${siteBase}docs/${slug}/${suffix}`;
+        } else if (pathname.toLowerCase().endsWith('.md')) {
+          const repoPath = path.relative(path.dirname(docsRoot), target).split(path.sep).join('/');
+          node.url = `${repository}/blob/phase2/${repoPath}${suffix}`;
+        }
+      }
+      if (node.children) node.children.forEach(visit);
+    }
+
+    visit(tree);
+  };
+}
