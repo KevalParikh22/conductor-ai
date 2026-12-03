@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { loadConfig, findProjectRoot, readScope, writeScope, scopeSave, validateConfig, GLOBAL_CONFIG, GLOBAL_SECRETS, GLOBAL_SECRETS as SECRETS, projectConfigPath, loadSecrets, writeSecrets } from '../config.js';
 import { DEFAULT_CONFIG, CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../presets.js';
@@ -30,6 +31,7 @@ import { VERSION } from '../version.js';
 import * as git from '../git.js';
 import { ACCOUNT_KINDS, accountsEnabled, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
 import { UsageError } from '../core.js';
+import { startPlay, listPlays, readPlay } from '../playground.js';
 
 /** Minimal override: only what differs from `base`. */
 export { deepDiff } from '../util.js';
@@ -111,7 +113,7 @@ function guardState(root) {
 }
 
 let rechecking = false; // POST /api/recheck runs one at a time
-export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex') } = {}) {
+export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex'), spawnFn = spawn } = {}) {
   const root = findProjectRoot(cwd);
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   // the page's own stylesheet and script: a fixed list, read once, so no path from the URL ever reaches the disk
@@ -146,6 +148,36 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
       const route = `${req.method} ${url.pathname}`;
       switch (route) {
         case 'GET /api/state': return send(200, stateFor(root));
+        case 'GET /api/playground': return send(200, { plays: listPlays(root) });
+        case 'POST /api/playground': {
+          const task = typeof body.task === 'string' ? body.task : '';
+          const providers = (Array.isArray(body.providers) ? body.providers : String(body.providers || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
+          if (!task.trim()) throw new UsageError('playground needs a task');
+          if (providers.length < 2 || providers.length > 6) throw new UsageError('playground needs 2 to 6 providers');
+          const cfg = loadConfig(root);
+          const unknown = providers.find((name) => !cfg.providers[name]);
+          if (unknown) throw new UsageError(`unknown provider: ${unknown}`);
+          const files = (Array.isArray(body.files) ? body.files : String(body.files || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
+          const role = String(body.role || 'build').trim() || 'build';
+          if (!['build', 'fix', 'test', 'docs'].includes(role)) throw new UsageError('role must be build, fix, test or docs');
+          const play = startPlay(root, { task, role, files, providers });
+          const cli = fileURLToPath(new URL('../../bin/sanchalak.js', import.meta.url));
+          // the task, files and providers are read from the play's own file: nothing the page typed goes on a command line
+          const args = ['playground', '--id', play.id];
+          const child = spawnFn(process.execPath, [cli, ...args], { cwd: root, detached: true, stdio: 'ignore' });
+          child.unref?.();
+          return send(200, { id: play.id });
+        }
+        default: break;
+      }
+      const playMatch = url.pathname.match(/^\/api\/playground\/([^/]+)$/);
+      if (req.method === 'GET' && playMatch) {
+        let id;
+        try { id = decodeURIComponent(playMatch[1]); } catch { return send(400, { error: 'invalid play id' }); }
+        const play = readPlay(root, id);
+        return play ? send(200, play) : send(404, { error: 'no such play' });
+      }
+      switch (route) {
         case 'GET /api/accounts': {
           const cfg = loadConfig(root);
           // every CLI provider that can have accounts, so the page can offer "Add account" before there are any
