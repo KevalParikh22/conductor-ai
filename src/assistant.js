@@ -3,22 +3,20 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { CATALOG } from './catalog.js';
 import { runProvider } from './providers.js';
+import { statusData } from './status.js';
+import { listRuns, readRun } from './runs.js';
 
-export const SAFE_STEPS = Object.freeze([
-  /^sanchalak doctor(?: --live)?$/,
-  /^sanchalak status$/,
-  /^sanchalak providers$/,
-]);
+export const SAFE_STEPS = Object.freeze(new Set(['doctor', 'status', 'providers', 'quota', 'free', 'catalog', 'runs', 'setup', 'local', 'init', 'verify', 'models', 'cooldown', 'retry', 'lessons', 'skills', 'rules', 'guard']));
 
-const SECRET_NAME = /(?:api.?key|authorization|secret|token|password|credential)/i;
-const SECRET_TEXT = /\b(?:sk-[A-Za-z0-9_-]{3,}|Bearer\s+[A-Za-z0-9._~+/-]+=*)\b/gi;
+const SECRET_NAME = /key|token|secret|password|auth|cookie|header|credential/i;
+const SECRET_TEXT = /(?:\bsk-[A-Za-z0-9_-]{3,}\b|\bBearer\s+[A-Za-z0-9._~+/-]+=*|\b(?:ghp_|gho_|github_pat_|xox[bp]-)[A-Za-z0-9_-]+\b|[A-Za-z0-9_\-+/=]{32,})/gi;
 
 function secretValues(cfg) {
   const values = new Set();
   const walk = (v, key = '') => {
     if (v == null) return;
     if (typeof v === 'string') {
-      if (SECRET_NAME.test(key) && v) values.add(v);
+      if (SECRET_NAME.test(key) && !['apiKeyEnv', 'keyUrl'].includes(key) && v) values.add(v);
       return;
     }
     if (Array.isArray(v)) return v.forEach((x) => walk(x, key));
@@ -37,7 +35,7 @@ export function redactConfig(cfg) {
   const walk = (v, key = '') => {
     if (!v || typeof v !== 'object') return;
     for (const k of Object.keys(v)) {
-      if (SECRET_NAME.test(k)) v[k] = typeof v[k] === 'object' && v[k] !== null ? walk(v[k], k) : '[redacted]';
+      if (SECRET_NAME.test(k) && !['apiKeyEnv', 'keyUrl'].includes(k)) v[k] = typeof v[k] === 'object' && v[k] !== null ? walk(v[k], k) : '[redacted]';
       else if (v[k] && typeof v[k] === 'object') walk(v[k], k);
     }
     return v;
@@ -57,13 +55,23 @@ export function guideSections(question, text) {
     .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 3).map((x) => x.section.trim()).join('\n\n');
 }
 
-export function buildContext({ question, cfg, root, guideText = '' }) {
+export function buildContext({ question, cfg, root, guideText = '', runs = [] }) {
   const safeValues = secretValues(cfg);
   const cleanText = (s) => safeValues.reduce((out, value) => out.split(value).join('[redacted]'), redactText(s));
   const system = 'Answer for this user’s setup in plain short steps. Only suggest sanchalak commands. At most one RUN: line. Say when unsure.';
   const setup = cleanText(JSON.stringify(redactConfig(cfg), null, 2));
   const guides = cleanText(guideSections(question, guideText));
-  const prompt = `Question: ${cleanText(question)}\n\nProject: ${cleanText(root || process.cwd())}\n\nSetup:\n${setup}${guides ? `\n\nRelevant guide sections:\n${guides}` : ''}`;
+  let status = '{}';
+  try { status = cleanText(JSON.stringify(redactConfig(statusData(cfg)), null, 2)); } catch { /* incomplete test or setup config */ }
+  const latest = runs[0];
+  const runContext = latest ? `\n\nLatest run:\n${cleanText(JSON.stringify({ role: latest.role, task: latest.task, status: latest.status || latest.state, reason: latest.reason || latest.attempts?.at(-1)?.reason || null, report: latest.report || null }, null, 2))}` : '';
+  let prompt = `Question: ${cleanText(question)}\n\nProject: ${cleanText(root || process.cwd())}\n\nSetup:\n${setup}\n\nStatus:\n${status}${runContext}${guides ? `\n\nRelevant guide sections:\n${guides}` : ''}`;
+  if (prompt.length > 24_000) {
+    const fixed = `Question: ${cleanText(question)}\n\nProject: ${cleanText(root || process.cwd())}\n\nSetup:\n${setup}\n\nStatus:\n${status}`;
+    const other = runContext.slice(0, Math.max(0, 24_000 - fixed.length));
+    const guideRoom = Math.max(0, 24_000 - fixed.length - other.length);
+    prompt = `${fixed}${other}${guides && guideRoom ? `\n\nRelevant guide sections:\n${guides.slice(0, guideRoom)}` : ''}`.slice(0, 24_000);
+  }
   return { system: cleanText(system), prompt };
 }
 
@@ -81,16 +89,35 @@ export function parseStep(reply) {
   if (runs.length > 1) return { answer, step: null, refused: 'Only one RUN: command is allowed.' };
   const command = runs[0].replace(/^\s*RUN:\s*/i, '').trim();
   if (/[;&|`$<>\\\n\r]/.test(command)) return { answer, step: null, refused: 'The command contains shell syntax that is not allowed.' };
-  if (!SAFE_STEPS.some((rule) => rule.test(command))) return { answer, step: null, refused: 'That command is not in the safe sanchalak command list.' };
-  return { answer, step: command.split(/\s+/) };
+  if (!command.startsWith('sanchalak ')) return { answer, step: null, refused: 'That command is not in the safe sanchalak command list.' };
+  const args = command.slice('sanchalak '.length).trim().split(/\s+/);
+  if (!SAFE_STEPS.has(args[0])) return { answer, step: null, refused: 'That command is not in the safe sanchalak command list.' };
+  return { answer, step: args };
 }
 
 export async function askAssistant({ question, cfg, root, run = runProvider, chain }) {
   const route = pickRoute(cfg, chain);
   if (!route) return { answer: 'I’m unsure which available provider can answer this. Check your setup with `sanchalak doctor`.', step: null, provider: null };
-  const { system, prompt } = buildContext({ question, cfg, root });
+  const guideUrl = new URL('../docs/GUIDE.md', import.meta.url);
+  const guideText = fs.existsSync(guideUrl) ? fs.readFileSync(guideUrl, 'utf8') : '';
+  let runs = [];
+  if (/fail|error|why|broke|stuck|run/i.test(question || '')) {
+    runs = listRuns(root || process.cwd(), { limit: 1 });
+    if (runs[0]) {
+      const full = readRun(root || process.cwd(), runs[0].id);
+      const summary = full?.summary || {};
+      let report = '';
+      if (summary.report) { try { report = fs.readFileSync(path.resolve(root || process.cwd(), summary.report), 'utf8').split(/\r?\n/).slice(-40).join('\n'); } catch { /* report unavailable */ } }
+      runs[0] = { ...runs[0], role: summary.role || runs[0].role, task: summary.task || runs[0].task, status: summary.status || runs[0].status, reason: summary.reason || summary.attempts?.at(-1)?.reason, report };
+    }
+  }
+  const { system, prompt } = buildContext({ question, cfg, root, guideText, runs });
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sanchalak-assistant-'));
-  const result = await run(route.name, route.p, { mode: 'read', prompt, system, cwd: root || process.cwd(), runDir, quotaRe: /quota|rate.?limit|429/i });
+  let result;
+  try { result = await run(route.name, route.p, { mode: 'read', prompt, system, cwd: root || process.cwd(), runDir, quotaRe: /quota|rate.?limit|429/i }); }
+  catch (error) { return { answer: `I’m unsure: ${redactText(error?.message || error)}`, step: null, provider: route.name }; }
+  finally { fs.rmSync(runDir, { recursive: true, force: true }); }
   const parsed = parseStep(result?.text || '');
   return { answer: parsed.answer || (result?.reason ? `I’m unsure: ${redactText(result.reason)}` : ''), step: parsed.step, ...(parsed.refused ? { refused: parsed.refused } : {}), provider: route.name };
 }
+
