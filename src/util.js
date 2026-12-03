@@ -26,9 +26,26 @@ export function migrateGlobalDir({ env = process.env, configRoot = CONFIG_ROOT, 
   for (const name of LEGACY_GLOBAL_DIRS) {
     const old = path.join(configRoot, name);
     if (!isOurOldDir(old)) continue;
-    try { fs.renameSync(old, target); return old; } catch { return null; } // keep going with fresh settings
+    try { fs.renameSync(old, target); } catch { return null; } // keep going with fresh settings
+    repairWorktrees(path.join(target, 'worktrees'));
+    return old;
   }
   return null;
+}
+
+/** Git records each task worktree's absolute path in its repository: after a move, point both sides at the new place. */
+export function repairWorktrees(root) {
+  let projects = [];
+  try { projects = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')); } catch { return 0; }
+  let n = 0;
+  for (const p of projects) {
+    for (const t of fs.readdirSync(path.join(root, p.name), { withFileTypes: true })) {
+      const dir = path.join(root, p.name, t.name);
+      if (!t.isDirectory() || !fs.existsSync(path.join(dir, '.git'))) continue;
+      try { execFileSync('git', ['worktree', 'repair'], { cwd: dir, stdio: 'ignore' }); n++; } catch { /* its repository is gone: nothing to point at */ }
+    }
+  }
+  return n;
 }
 
 /** Marker lines older versions wrote into user files (.gitignore, AGENTS.md, CLAUDE.md, .git/info/exclude), in the new spelling. */
