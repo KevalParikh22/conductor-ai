@@ -58,10 +58,10 @@ npm install -g sanchalak     # Node 20+; or try it first: npx sanchalak demo (ad
 - **No proof, no "done".** Your tests and lint run after every write task, acceptance criteria like `` `add(2, 3)` returns `5` `` are run as checks, a fix must make its repro pass, and the worker's changed files are compared with what git shows and with the task's scope. Plans are checked before any task is handed out.
 - **Usage and budgets.** Every run is logged with time, tokens and known cost; paid APIs stop at a daily budget ($2 by default; change it in `sanchalak ui` → Settings). `sanchalak runs` and the Runs page show who did what.
 - **Replay, playground and workflows.** Compare workers on a new task with `sanchalak playground`, replay a finished run with `sanchalak replay`, or save reusable task sequences with `sanchalak workflow`.
-- **Learned routing and review swarm.** Routing uses recent verified outcomes and quota headroom; the review swarm gathers independent reviews for the controller to triage.
+- **Learned routing and review swarm.** Each task goes first to the provider with the best record on similar tasks (role, size, language), and among equals to the one with more quota left. Security-related changes get 2–5 reviewers from different model families, and a finding counts only when two of them agree.
 - **Sandboxed verify.** When enabled, verify, repro and acceptance commands run in a sandbox; the sandbox is off by default and unavailable on Windows.
 - **GitHub Actions.** Optional workflows review pull requests and propose fixes for failed CI runs after verification.
-- **Hand-over and live catalog.** `/sanchalak-handoff` updates `HANDOFF.md` for another tool to continue; the live provider catalog brings reviewed provider and free-tier updates.
+- **Hand-over and live catalog.** A worker that runs out of quota or time part-way hands its edits to the next one, with a note, instead of the next starting over (broken or very large edits still start fresh). The live catalog brings reviewed provider and free-tier updates once a day without an update; it never changes a provider's address or key name.
 - **One skill library.** Write a skill once in Sanchalak; every controller (Claude Code, Antigravity, Codex, OpenCode) loads it, and each worker gets the skills that match its task. Switch skills off per project. `sanchalak skills` or the Skills page.
 - **Stays out of your git.** `sanchalak init` puts Sanchalak's own files in `.gitignore`. Workers still see them in their worktrees, and edits to them are undone.
 - **Works everywhere.** Install once, `sanchalak init` in any repo. CLI and MCP server. Settings page in the browser. Zero dependencies, no telemetry.
@@ -136,9 +136,9 @@ Then set it up for the agent you work in (`sanchalak init --controller <name>` w
 | **Codex CLI** | `sanchalak init --controller codex-cli`, then once: `codex mcp add sanchalak -- sanchalak mcp`; optionally install the [Codex plugin](docs/GUIDE.md#6-controllers) for skills in every project | "Use the sanchalak-plan skill to plan password reset by email", then "use sanchalak-run on docs/plan/password-reset.md" |
 | **Antigravity CLI** | `sanchalak init --controller antigravity` (or `agy plugin install "$(npm root -g)/sanchalak"`), then once: `agy mcp add sanchalak sanchalak mcp` | the same `sanchalak-plan` and `sanchalak-run` skills |
 | **OpenCode** | `sanchalak init --controller opencode` (the MCP entry goes in `opencode.json`) | the same `sanchalak-plan` and `sanchalak-run` skills |
-| **GitHub Copilot CLI** (community) | `sanchalak init --controller copilot` | the `sanchalak-*` skills in `.agents/skills` |
+| **GitHub Copilot CLI** (community) | `sanchalak init --controller copilot-cli` | the `sanchalak-*` skills in `.agents/skills` |
 | **Goose** (community) | `sanchalak init --controller goose`, then `goose configure` → Add Extension → Command-line Extension `sanchalak mcp` | ask Goose to use the project instructions in `AGENTS.md` |
-| **Kiro** (community) | `sanchalak init --controller kiro-cli` | ask Kiro to use the project instructions in `AGENTS.md` |
+| **Kiro** (community) | `sanchalak init --controller kiro` | ask Kiro to use the project instructions in `AGENTS.md` |
 | **Another agent** | `sanchalak controller add <name> --like <one above>` | see [Controllers](docs/CONTROLLERS.md) |
 
 <details>
