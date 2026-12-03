@@ -6,7 +6,13 @@ interface Props {
 
 const { title, description } = Astro.props;
 ---
-<article class="card">
+<li class="feature">
   <h3>{title}</h3>
-  <p class="muted">{description}</p>
-</article>
+  <p>{description}</p>
+</li>
+
+<style>
+  .feature { padding: 20px 0 4px; border-top: 1px solid var(--border); }
+  h3 { font-size: var(--t-base); margin: 0 0 6px; }
+  p { margin: 0; color: var(--muted); font-size: var(--t-sm); line-height: 1.6; }
+</style>

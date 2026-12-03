@@ -1,72 +1,212 @@
 ---
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Base from '../layouts/Base.astro';
 import Feature from '../components/Feature.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+const catalog = JSON.parse(readFileSync(resolve(process.cwd(), '../data/live-catalog.json'), 'utf8'));
+const free = Object.entries(catalog.providers).filter(([, p]: [string, any]) => p.category === 'free' || p.free);
+const freePreview = ['groq', 'gemini', 'cerebras', 'cohere', 'cloudflare'].map((id) => [id, catalog.providers[id]]).filter(([, p]) => p);
+const features = [
+  ['One controller, many workers', 'Choose a controller and route build, fix, test, docs, review and ask tasks through fallback chains.'],
+  ['Quota-aware fallback', 'When a model is rate-limited, try its next model and then move to another provider.'],
+  ['Free first', 'Default chains use free model options so paid quota can go to planning and review.'],
+  ['No proof, no done', 'Run tests and lint after write tasks and check worker changes against the task scope.'],
+  ['Run a whole plan', 'Batch tasks by dependency, check them, merge them and verify the merged code.'],
+  ['Agent permissions', 'Each CLI gets run-specific permission rules, and your API keys stay out of worker environments.'],
+  ['Sandboxed verify', 'Run verify, repro and acceptance commands in a sandbox when enabled.'],
+  ['Learned routing', 'Route tasks using provider records for similar roles, sizes and languages.'],
+  ['Usage and budgets', 'See run time, tokens and known cost, with paid API use limited by a daily budget.'],
+  ['Replay and workflows', 'Compare workers, replay a finished run or save reusable task sequences.'],
+  ['One skill library', 'Write skills once and load the task-matched skills in each supported controller and worker.'],
+  ['Your Sanchalak assistant', 'Ask about your setup and get answers from a free model.'],
+];
 ---
 <Base title="Sanchalak">
-  <div class="wrap" style="padding-top: 56px">
-    <section aria-labelledby="hero-title">
-      <p class="label">Sanchalak</p>
-      <h1 id="hero-title">Your coding agent plans and reviews. Free and cheap models write the code.</h1>
-      <p>Your coding agent stays in control while Sanchalak delegates coding to other agents and checks their work with your tests.</p>
-      <p style="display: flex; gap: 12px; flex-wrap: wrap">
-        <a class="btn primary" href={`${base}docs/guide/`}>Get started</a>
-        <a class="btn" href={`${base}early-access/`}>Early access</a>
-      </p>
-      <pre><code>npm install -g sanchalak</code></pre>
-    </section>
-
-    <section aria-labelledby="how-title" style="padding-top: 32px">
-      <h2 id="how-title">How it works</h2>
-      <div class="grid">
-        <article class="card"><h3>Plan</h3><p class="muted">Turn a feature into small tasks, with design notes, acceptance criteria and a verify command.</p></article>
-        <article class="card"><h3>Delegate</h3><p class="muted">Send each task to the first ready provider in its role chain; independent tasks can run in parallel worktrees.</p></article>
-        <article class="card"><h3>Verify</h3><p class="muted">Run your verify command and compare the worker’s report with the changes in git.</p></article>
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="label">Open source · MIT · runs on your machine</p>
+      <h1 id="hero-title">Your coding agent plans and reviews. <span>Free and cheap models write the code.</span></h1>
+      <p class="lede">Sanchalak hands implementation tasks from the agent you already use to worker agents and models, runs your tests on what they wrote, and counts only the work that passes.</p>
+      <div class="actions">
+        <a class="btn primary" href={`${base}docs/guide/`}>Read the guide</a>
+        <a class="btn" href={`${base}free/`}>See the free providers</a>
       </div>
-    </section>
+      <p class="install"><span aria-hidden="true">$</span> <code>npm install -g sanchalak</code></p>
+    </div>
 
-    <section aria-labelledby="numbers-title" style="padding-top: 32px">
-      <h2 id="numbers-title">Measured results</h2>
-      <div class="grid">
-        <article class="card"><p class="label">Pilot · equivalent Claude cost</p><h3>−56%</h3><p class="muted">6/6 hidden tests passed in both conditions.</p></article>
-        <article class="card"><p class="label">B2 · equivalent Claude cost</p><h3>−88%</h3><p class="muted">Sanchalak passed 15/15 hidden tests; Claude alone passed 14/15.</p></article>
+    <figure class="term hero-term" aria-label="Example output of sanchalak batch">
+      <div class="term-bar">sanchalak batch · example run</div>
+<pre tabindex="0"><span class="p">$</span> sanchalak batch --plan docs/plan/cart.md --tasks T1,T2,T3 --merge
+
+<span class="d">===================== SANCHALAK BATCH =====================</span>
+plan:      docs/plan/cart.md
+T1     <span class="ok">✓</span> codex · verify <span class="ok">PASS</span> · 3e1a9c2 on sanchalak/T1 · 2 file(s)
+         <span class="d">merged: 3e1a9c2, verify passed on the merged code</span>
+T2     <span class="ok">✓</span> groq · verify <span class="ok">PASS</span> · 8b07f41 on sanchalak/T2 · 1 file(s)
+         <span class="d">merged: 8b07f41, verify passed on the merged code</span>
+T3     <span class="ok">✓</span> gemini · verify <span class="ok">PASS</span> · c52d6e0 on sanchalak/T3 · 3 file(s)
+         <span class="d">merged: c52d6e0, verify passed on the merged code</span>
+result:    3/3 merged · 3 done, 0 failed
+next:      everything is merged into your branch.</pre>
+    </figure>
+  </section>
+
+  <section class="wrap sec" aria-labelledby="how-title">
+    <header class="sec-head">
+      <p class="label">How it works</p>
+      <h2 id="how-title">The controller decides. Workers type. Your tests judge.</h2>
+    </header>
+    <ol class="steps">
+      <li>
+        <span class="n">01</span>
+        <h3>Plan</h3>
+        <p>Your controller turns a feature into small tasks, each with design notes, acceptance criteria and a verify command.</p>
+        <code>docs/plan/cart.md</code>
+      </li>
+      <li>
+        <span class="n">02</span>
+        <h3>Delegate</h3>
+        <p>Each task goes to the first ready provider in its role chain. Independent tasks run side by side in their own git worktrees.</p>
+        <code>sanchalak batch --plan … --tasks T1,T2</code>
+      </li>
+      <li>
+        <span class="n">03</span>
+        <h3>Verify</h3>
+        <p>Sanchalak runs your verify command and compares the worker’s report with what actually changed in git. A task isn’t done because a worker says so.</p>
+        <code>sanchalak diff sanchalak/T1</code>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap sec" aria-labelledby="numbers-title">
+    <header class="sec-head">
+      <p class="label">Measured, with limits</p>
+      <h2 id="numbers-title">Less controller spend, same or better test results.</h2>
+      <p class="muted">Two task sets on one machine. Not a general performance claim. <a href={`${base}docs/benchmark/`}>Read the benchmark and its limits</a>.</p>
+    </header>
+    <div class="results">
+      <div class="stat"><p class="big">−56%</p><p class="muted">Pilot: equivalent Claude cost, $0.625 → $0.272</p></div>
+      <div class="stat"><p class="big">−88%</p><p class="muted">B2: equivalent Claude cost, $0.753 → $0.091</p></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Benchmark results">
+        <table class="data wide">
+          <thead><tr><th scope="col">Task set</th><th scope="col">Condition</th><th scope="col">Equivalent cost</th><th scope="col">Hidden tests</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" rowspan="2">Pilot</th><td>Claude Code alone</td><td class="num">$0.625</td><td class="num">6/6</td></tr>
+            <tr><td>With Sanchalak</td><td class="num">$0.272</td><td class="num">6/6</td></tr>
+            <tr><th scope="row" rowspan="2">B2</th><td>Claude Code alone</td><td class="num">$0.753</td><td class="num">14/15</td></tr>
+            <tr><td>With Sanchalak</td><td class="num">$0.091</td><td class="num">15/15</td></tr>
+          </tbody>
+        </table>
       </div>
-      <p><a href={`${base}docs/benchmark/`}>Read the benchmark and its limits</a></p>
-    </section>
+    </div>
+  </section>
 
-    <section aria-labelledby="features-title" style="padding-top: 32px">
-      <h2 id="features-title">At a glance</h2>
-      <div class="grid">
-        <Feature title="One controller, many workers" description="Choose a controller and route build, fix, test, docs, review and ask tasks through fallback chains." />
-        <Feature title="Quota-aware fallback" description="When a model is rate-limited, try its next model and then move to another provider." />
-        <Feature title="Your Sanchalak assistant" description="Ask about your setup and get answers from a free model." />
-        <Feature title="Free first" description="Default chains use free model options so paid quota can go to planning and review." />
-        <Feature title="Agent permissions" description="Each CLI gets run-specific permission rules, and your API keys stay out of worker environments." />
-        <Feature title="Run a whole plan" description="Batch tasks by dependency, check them, merge them and verify the merged code." />
-        <Feature title="No proof, no done" description="Run tests and lint after write tasks and check worker changes against the task scope." />
-        <Feature title="Usage and budgets" description="See run time, tokens and known cost, with paid API use limited by a daily budget." />
-        <Feature title="Replay and workflows" description="Compare workers, replay a finished run or save reusable task sequences." />
-        <Feature title="Learned routing" description="Route tasks using provider records for similar roles, sizes and languages." />
-        <Feature title="Sandboxed verify" description="Run verify, repro and acceptance commands in a sandbox when enabled." />
-        <Feature title="One skill library" description="Write skills once and load the task-matched skills in each supported controller and worker." />
+  <section class="wrap sec" aria-labelledby="features-title">
+    <header class="sec-head">
+      <p class="label">What’s in it</p>
+      <h2 id="features-title">Built for delegating real work, not demos.</h2>
+    </header>
+    <ul class="features">
+      {features.map(([title, description]) => <Feature title={title} description={description} />)}
+    </ul>
+  </section>
+
+  <section class="wrap sec" aria-labelledby="free-title">
+    <header class="sec-head">
+      <p class="label">Free first</p>
+      <h2 id="free-title">{free.length} free providers, checked weekly.</h2>
+      <p class="muted">Default chains start with free models, so your paid quota goes to planning and review.</p>
+      <p><a href={`${base}free/`}>All free providers, limits and training policies</a></p>
+    </header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Free providers">
+      <table class="data stack">
+        <thead><tr><th scope="col">Provider</th><th scope="col">What’s free</th><th scope="col">Add it</th></tr></thead>
+        <tbody>
+          {freePreview.map(([id, p]) => <tr><th scope="row">{p.label}</th><td>{p.free}</td><td><code class="num">sanchalak add {id}</code></td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap sec" aria-labelledby="works-title">
+    <header class="sec-head">
+      <p class="label">Works with</p>
+      <h2 id="works-title">Keep the agent you already use.</h2>
+    </header>
+    <dl class="works">
+      <div><dt>Controllers</dt><dd>Claude Code, Codex CLI, Antigravity CLI, OpenCode</dd></div>
+      <div><dt>Community controllers</dt><dd>Copilot CLI, Goose, Kiro</dd></div>
+      <div><dt>Workers</dt><dd>45 chat APIs and 10 coding agents</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap" aria-labelledby="next-title">
+    <div class="cta">
+      <div>
+        <h2 id="next-title">Try it on a small task.</h2>
+        <p class="muted">The demo uses only free models and tells you which workers it will use before it runs.</p>
+        <p class="install"><span aria-hidden="true">$</span> <code>npx sanchalak demo --free</code></p>
       </div>
-    </section>
-
-    <section aria-labelledby="works-title" style="padding-top: 32px">
-      <h2 id="works-title">Works with</h2>
-      <p><strong>Controllers:</strong> Claude Code, Codex CLI, Antigravity CLI and OpenCode.</p>
-      <p><strong>Community controllers:</strong> Copilot CLI, Goose and Kiro.</p>
-      <p>Connect to 45 chat APIs and 10 agents.</p>
-    </section>
-
-    <section aria-labelledby="next-title" style="padding-top: 32px">
-      <h2 id="next-title">Start with Sanchalak</h2>
-      <p>Read the guide or get early access.</p>
-      <p style="display: flex; gap: 12px; flex-wrap: wrap">
-        <a class="btn primary" href={`${base}docs/guide/`}>Get started</a>
-        <a class="btn" href={`${base}early-access/`}>Early access</a>
-      </p>
-    </section>
-  </div>
+      <div class="actions">
+        <a class="btn primary" href={`${base}docs/guide/`}>Read the guide</a>
+        <a class="btn" href={`${base}early-access/`}>Early access for teams</a>
+      </div>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 4vw, 56px); align-items: center; padding-top: clamp(48px, 8vw, 104px); padding-bottom: clamp(56px, 8vw, 104px); }
+  .hero h1 { font-size: var(--t-3xl); line-height: 1.04; letter-spacing: -0.035em; margin: 0 0 24px; }
+  .hero h1 span { color: var(--muted); }
+  .lede { font-size: var(--t-md); line-height: 1.6; color: var(--muted); max-width: 52ch; margin: 0 0 32px; }
+  .install { margin: 28px 0 0; font: 400 var(--t-sm)/1 var(--mono); color: var(--muted); }
+  .install code { color: var(--text); }
+  .hero-term pre { font-size: 12px; }
+  .hero-term { margin: 0; box-shadow: 0 1px 0 var(--border), 0 24px 48px -24px rgb(0 0 0 / 0.35); }
+
+  .sec { position: relative; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(32px, 5vw, 72px); padding-top: clamp(56px, 8vw, 96px); padding-bottom: clamp(56px, 8vw, 96px); }
+  .sec::before { content: ''; position: absolute; top: 0; left: var(--gutter); right: var(--gutter); border-top: 1px solid var(--border); }
+  .sec-head h2 { font-size: var(--t-xl); max-width: 20ch; }
+  .sec-head p:not(.label) { font-size: var(--t-sm); max-width: 40ch; }
+
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .steps li { display: flex; flex-direction: column; border-top: 2px solid var(--text); padding-top: 16px; }
+  .steps .n { font: 500 var(--t-sm)/1 var(--mono); color: var(--brand-text); margin-bottom: 20px; }
+  .steps h3 { font-size: var(--t-lg); margin: 0 0 10px; }
+  .steps p { color: var(--muted); font-size: var(--t-sm); margin: 0 0 20px; flex: 1; }
+  .steps code { font-size: 12px; color: var(--text); background: var(--surface); padding: 8px 10px; border-radius: 4px; overflow-wrap: anywhere; }
+
+  .results { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .stat { padding: 0 0 28px; }
+  .big { font: 600 clamp(3rem, 7vw, 5.5rem)/0.95 var(--font); letter-spacing: -0.05em; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+  .stat p.muted { font-size: var(--t-sm); margin: 0; }
+  .results .table-scroll { grid-column: 1 / -1; }
+
+  .features { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 32px; }
+
+  .works { margin: 0; display: grid; }
+  .works div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .works div:first-child { border-top: 1px solid var(--text); }
+  .works dt { font: 500 var(--t-xs)/1.8 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .works dd { margin: 0; font-size: var(--t-md); }
+
+  .cta { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: clamp(28px, 5vw, 56px); }
+  .cta h2 { font-size: var(--t-2xl); margin-bottom: 12px; }
+  .cta p.muted { margin: 0; max-width: 48ch; }
+
+  @media (max-width: 1024px) {
+    .hero { grid-template-columns: 1fr; }
+    .sec { grid-template-columns: 1fr; }
+    .sec-head h2 { max-width: 28ch; }
+    .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .steps, .features, .results { grid-template-columns: 1fr; }
+    .steps { gap: 40px; }
+    .works div { grid-template-columns: 1fr; gap: 4px; }
+    .hero-term pre { font-size: 11px; }
+  }
+</style>
