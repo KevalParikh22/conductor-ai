@@ -1,0 +1,62 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  return docs.map((page) => ({ params: { slug: page.id.toLowerCase() }, props: { page } }));
+}
+
+const { page } = Astro.props;
+const slug = page.id.toLowerCase();
+const docs = await getCollection('docs');
+const { Content, headings } = await render(page);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+// the real file name (GUIDE.md, not guide.md) for the edit link; filePath is relative to website/
+const repoPath = (page.filePath || `${page.id}.md`).replace(/^(\.\.\/)+/, '').replace(/^docs\//, '');
+const title = headings.find((h) => h.depth === 1)?.text || page.id.split('/').pop() || 'Docs';
+const providerPages = docs.filter((entry) => entry.id.startsWith('providers/') && entry.id.toLowerCase() !== 'providers/readme').sort((a, b) => a.id.localeCompare(b.id));
+const sidebar = [
+  ['Guide', 'guide'], ['Routing', 'routing'], ['Providers', 'providers'],
+  ['Configuration', 'configuration'], ['Controllers', 'controllers'],
+  ['Surfaces', 'surfaces'], ['Architecture', 'architecture'], ['Benchmark', 'benchmark'],
+];
+---
+
+<Base title={title}>
+  <div class="wrap docs-layout">
+    <aside aria-label="Documentation pages">
+      <nav>
+        {sidebar.map(([label, target]) => (
+          <a href={`${base}docs/${target}/`} aria-current={slug === target ? 'page' : undefined}>{label}</a>
+        ))}
+        {/* 55 provider guides: folded away so a phone reaches the page, open on a provider's own page */}
+        <details open={slug.startsWith('providers/')}>
+          <summary>Provider guides</summary>
+          <a class="provider-link" href={`${base}docs/providers/readme/`}>All providers</a>
+          {providerPages.map((entry) => (
+            <a class="provider-link" href={`${base}docs/${entry.id.toLowerCase()}/`} aria-current={slug === entry.id.toLowerCase() ? 'page' : undefined}>{entry.id.split('/').pop()?.replace(/-/g, ' ')}</a>
+          ))}
+        </details>
+      </nav>
+    </aside>
+    <article>
+      <Content />
+      <p class="edit"><a href={`https://github.com/KevalParikh22/conductor-ai/edit/phase2/docs/${repoPath}`}>Edit on GitHub</a></p>
+    </article>
+  </div>
+</Base>
+
+<style>
+  .docs-layout { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 32px; padding-top: 28px; }
+  aside nav { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 84px; }
+  aside a { color: var(--muted); text-decoration: none; text-transform: capitalize; }
+  aside a[aria-current] { color: var(--text); font-weight: 600; }
+  .provider-link { display: block; padding: 3px 0 3px 12px; font-size: 0.9rem; }
+  details summary { color: var(--muted); cursor: pointer; }
+  details[open] summary { color: var(--text); margin-bottom: 6px; }
+  article { min-width: 0; overflow-wrap: anywhere; }
+  article :global(h1) { margin-top: 0; }
+  .edit { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 16px; }
+  @media (max-width: 640px) { .docs-layout { grid-template-columns: 1fr; gap: 20px; } aside nav { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
+</style>

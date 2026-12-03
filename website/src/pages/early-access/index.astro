@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const waitlistUrl = import.meta.env.PUBLIC_WAITLIST_URL;
+---
+
+<Base title="Early access" description="Get updates about Sanchalak's hosted Team dashboard and Model Watch.">
+  <section class="wrap">
+    <p class="label">Early access</p>
+    <h1>Hosted tools for teams</h1>
+    <p>Early access is for the hosted Team dashboard and Model Watch, planned after the free product. The Sanchalak CLI stays free.</p>
+
+    {waitlistUrl ? (
+      <form class="card" action={waitlistUrl} method="post">
+        <p>
+          <label for="email">Email</label><br />
+          <input id="email" name="email" type="email" autocomplete="email" required />
+        </p>
+        <p>
+          <label for="team-size">Team size</label><br />
+          <select id="team-size" name="team_size">
+            <option value="1">Just me</option>
+            <option value="2-5">2–5</option>
+            <option value="6-20">6–20</option>
+            <option value="21+">21 or more</option>
+          </select>
+        </p>
+        <p>
+          <label for="use">What would you use it for? (optional)</label><br />
+          <textarea id="use" name="use_case" rows="4"></textarea>
+        </p>
+        <button class="btn primary" type="submit">Join the early access list</button>
+      </form>
+    ) : (
+      <div class="card">
+        <p>Sign-ups open soon</p>
+        <p><a href="https://github.com/KevalParikh22/conductor-ai">Watch the GitHub repository</a></p>
+      </div>
+    )}
+
+    <p class="muted">Read our <a href={`${base}privacy/`}>privacy page</a>.</p>
+  </section>
+</Base>
+
+<style>
+  form { max-width: 560px; }
+  label { font-weight: 500; }
+  input, select, textarea { width: 100%; max-width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  textarea { resize: vertical; }
+</style>

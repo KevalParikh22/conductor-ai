@@ -1,0 +1,62 @@
+---
+// Every page: header with the logo and navigation, footer, light/dark from the system with a toggle.
+import '../styles/global.css';
+interface Props { title: string; description?: string }
+const { title, description = 'Your coding agent plans and reviews. Free and cheap models write the code, checked by your own tests.' } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const nav = [['Docs', '/docs/'], ['Free providers', '/free/'], ['Changelog', '/changelog/'], ['Blog', '/blog/'], ['Early access', '/early-access/']];
+const here = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === 'Sanchalak' ? title : `${title} · Sanchalak`}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={`${base}/icon.svg`} type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <script is:inline>
+      try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="visually-hidden" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a class="logo" href={`${base}/`} aria-label="Sanchalak home"><img src={`${base}/mark.svg`} alt="" width="28" height="28" /><span>Sanchalak</span></a>
+        <nav aria-label="Main">
+          {nav.map(([label, href]) => <a href={`${base}${href}`} aria-current={here.startsWith(`${base}${href}`) ? 'page' : undefined}>{label}</a>)}
+          <a href="https://github.com/KevalParikh22/conductor-ai">GitHub</a>
+          <button class="theme" type="button" aria-label="Switch light or dark">◐</button>
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p class="muted">Sanchalak (संचालक, "the one who conducts") is MIT-licensed and runs on your machine with your own keys. <a href={`${base}/privacy/`}>Privacy</a> · <a href="https://github.com/KevalParikh22/conductor-ai">Source</a></p>
+      </div>
+    </footer>
+    <script is:inline>
+      document.querySelector('.theme')?.addEventListener('click', () => {
+        const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        const next = dark ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('theme', next); } catch {}
+      });
+    </script>
+  </body>
+</html>
+<style>
+  .site-header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; flex-wrap: wrap; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: -0.02em; font-size: 1.1rem; }
+  nav { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+  nav a:hover, nav a[aria-current] { color: var(--text); }
+  .theme { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; }
+  main { min-height: 60vh; }
+  .site-footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 24px 0; font-size: 0.9rem; }
+</style>

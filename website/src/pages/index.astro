@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import Feature from '../components/Feature.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+---
+<Base title="Sanchalak">
+  <div class="wrap" style="padding-top: 56px">
+    <section aria-labelledby="hero-title">
+      <p class="label">Sanchalak</p>
+      <h1 id="hero-title">Your coding agent plans and reviews. Free and cheap models write the code.</h1>
+      <p>Your coding agent stays in control while Sanchalak delegates coding to other agents and checks their work with your tests.</p>
+      <p style="display: flex; gap: 12px; flex-wrap: wrap">
+        <a class="btn primary" href={`${base}docs/guide/`}>Get started</a>
+        <a class="btn" href={`${base}early-access/`}>Early access</a>
+      </p>
+      <pre><code>npm install -g sanchalak</code></pre>
+    </section>
+
+    <section aria-labelledby="how-title" style="padding-top: 32px">
+      <h2 id="how-title">How it works</h2>
+      <div class="grid">
+        <article class="card"><h3>Plan</h3><p class="muted">Turn a feature into small tasks, with design notes, acceptance criteria and a verify command.</p></article>
+        <article class="card"><h3>Delegate</h3><p class="muted">Send each task to the first ready provider in its role chain; independent tasks can run in parallel worktrees.</p></article>
+        <article class="card"><h3>Verify</h3><p class="muted">Run your verify command and compare the worker’s report with the changes in git.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="numbers-title" style="padding-top: 32px">
+      <h2 id="numbers-title">Measured results</h2>
+      <div class="grid">
+        <article class="card"><p class="label">Pilot · equivalent Claude cost</p><h3>−56%</h3><p class="muted">6/6 hidden tests passed in both conditions.</p></article>
+        <article class="card"><p class="label">B2 · equivalent Claude cost</p><h3>−88%</h3><p class="muted">Sanchalak passed 15/15 hidden tests; Claude alone passed 14/15.</p></article>
+      </div>
+      <p><a href={`${base}docs/benchmark/`}>Read the benchmark and its limits</a></p>
+    </section>
+
+    <section aria-labelledby="features-title" style="padding-top: 32px">
+      <h2 id="features-title">At a glance</h2>
+      <div class="grid">
+        <Feature title="One controller, many workers" description="Choose a controller and route build, fix, test, docs, review and ask tasks through fallback chains." />
+        <Feature title="Quota-aware fallback" description="When a model is rate-limited, try its next model and then move to another provider." />
+        <Feature title="Your Sanchalak assistant" description="Ask about your setup and get answers from a free model." />
+        <Feature title="Free first" description="Default chains use free model options so paid quota can go to planning and review." />
+        <Feature title="Agent permissions" description="Each CLI gets run-specific permission rules, and your API keys stay out of worker environments." />
+        <Feature title="Run a whole plan" description="Batch tasks by dependency, check them, merge them and verify the merged code." />
+        <Feature title="No proof, no done" description="Run tests and lint after write tasks and check worker changes against the task scope." />
+        <Feature title="Usage and budgets" description="See run time, tokens and known cost, with paid API use limited by a daily budget." />
+        <Feature title="Replay and workflows" description="Compare workers, replay a finished run or save reusable task sequences." />
+        <Feature title="Learned routing" description="Route tasks using provider records for similar roles, sizes and languages." />
+        <Feature title="Sandboxed verify" description="Run verify, repro and acceptance commands in a sandbox when enabled." />
+        <Feature title="One skill library" description="Write skills once and load the task-matched skills in each supported controller and worker." />
+      </div>
+    </section>
+
+    <section aria-labelledby="works-title" style="padding-top: 32px">
+      <h2 id="works-title">Works with</h2>
+      <p><strong>Controllers:</strong> Claude Code, Codex CLI, Antigravity CLI and OpenCode.</p>
+      <p><strong>Community controllers:</strong> Copilot CLI, Goose and Kiro.</p>
+      <p>Connect to 45 chat APIs and 10 agents.</p>
+    </section>
+
+    <section aria-labelledby="next-title" style="padding-top: 32px">
+      <h2 id="next-title">Start with Sanchalak</h2>
+      <p>Read the guide or get early access.</p>
+      <p style="display: flex; gap: 12px; flex-wrap: wrap">
+        <a class="btn primary" href={`${base}docs/guide/`}>Get started</a>
+        <a class="btn" href={`${base}early-access/`}>Early access</a>
+      </p>
+    </section>
+  </div>
+</Base>

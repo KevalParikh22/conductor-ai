@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+const pages = [
+  ['Guide', 'guide', 'Start here: install, global vs project setup, the daily workflow, controllers, skills, CLI and UI side by side, git, editors, cloud, troubleshooting'],
+  ['Controllers', 'controllers', 'Controller formats, setup and supported capabilities'],
+  ['Surfaces', 'surfaces', 'Features available in the CLI, MCP and UI'],
+  ['Routing', 'routing', 'Which worker takes which task: rule library and your own rules'],
+  ['Provider guides', 'providers/readme', 'One setup page for each of the 45 APIs and 10 agents'],
+  ['Configuration', 'configuration', 'Roles, providers, settings, config files'],
+  ['Providers', 'providers', 'Every provider, free tiers, permissions, adding your own'],
+  ['How it works', 'architecture', 'Design, safety model, parallel runs, inspirations'],
+  ['Benchmark', 'benchmark', 'Measured results from the project benchmark'],
+];
+---
+
+<Base title="Docs" description="Sanchalak guides and reference documentation.">
+  <section class="wrap">
+    <p class="label">Documentation</p>
+    <h1>Docs</h1>
+    <div class="grid">
+      {pages.map(([title, slug, description]) => (
+        <a class="card doc-card" href={`${base}docs/${slug}/`}>
+          <h2>{title}</h2>
+          <p class="muted">{description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .doc-card { color: var(--text); text-decoration: none; }
+  .doc-card h2 { margin-top: 0; }
+</style>
