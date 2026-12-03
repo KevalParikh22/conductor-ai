@@ -15,8 +15,11 @@ for (const s of commandSkills({ plugin: true })) {
   fs.writeFileSync(path.join(skillsDir, s.name, 'SKILL.md'), s.content);
 }
 
-for (const dir of ['.claude-plugin', '.antigravity-plugin']) {
-  const manifestFile = path.join(root, dir, 'plugin.json');
+for (const manifestFile of [
+  path.join(root, 'plugin.json'),
+  path.join(root, '.claude-plugin', 'plugin.json'),
+  path.join(root, '.antigravity-plugin', 'plugin.json'),
+]) {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   manifest.version = pkg.version;
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');

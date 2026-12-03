@@ -10,6 +10,9 @@ The controller is the tool you talk to (it plans and reviews); Sanchalak writes 
 | **Antigravity CLI** (`antigravity`) | `GEMINI.md` imports `@./AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | `.agents/rules` (agy) | `.agents/agents/sanchalak-reviewer.md` | `.agents/mcp_config.json` | `.agents/hooks.json` |
 | **Codex CLI** (`codex-cli`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.codex/agents/sanchalak-reviewer.toml` | register once with `codex mcp add …` | not yet |
 | **OpenCode** (`opencode`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | `.opencode/agents/sanchalak-reviewer.md` | `opencode.json` | not yet |
+| **GitHub Copilot CLI** (community) (`copilot-cli`) | `AGENTS.md` | skills in `.agents/skills` | `.agents/skills` | a block in `AGENTS.md` | — | `.mcp.json` | not yet |
+| **Goose** (community) (`goose`) | `AGENTS.md` | — | — | a block in `AGENTS.md` | — | register once with `goose configure` | not yet |
+| **Kiro** (community) (`kiro`) | `AGENTS.md` | — | — | `.kiro/steering` (kiro) | — | `.kiro/settings/mcp.json` | not yet |
 
 ## Adding a controller
 
@@ -25,7 +28,7 @@ It is stored under `controllers` in your config (`--project` for this project on
 
 **Formats Sanchalak can write:**
 
-- rules: `claude`, `agy`, or `{ "block": "AGENTS.md" }`
+- rules: `claude`, `agy`, `kiro`, or `{ "block": "AGENTS.md" }`
 - reviewer: `claude`, `agy`, `codex-toml`, `opencode`
 - mcp: `mcpServers`, `opencode`, or a `register` note for tools that keep MCP servers in their own config
 - hooks (the push guard): `claude-settings`, `agy-hooks`

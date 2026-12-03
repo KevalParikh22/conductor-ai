@@ -28,7 +28,7 @@ test('every file sanchalak generates for a built-in controller is kept out of gi
     return re.test(p) || re.test(`${p}/`);
   });
   for (const [n, d] of Object.entries(CONTROLLERS)) {
-    const files = [d.reviewer?.file, d.rules?.dir && `${d.rules.dir}/conductor-x.md`, d.commands?.as === 'commands' ? `${d.commands.dir}/sanchalak-run.md` : `${d.commands.dir}/sanchalak-run/`, d.mcp?.file].filter(Boolean);
+    const files = [d.reviewer?.file, d.rules?.dir && `${d.rules.dir}/conductor-x.md`, d.commands ? (d.commands.as === 'commands' ? `${d.commands.dir}/sanchalak-run.md` : `${d.commands.dir}/sanchalak-run/`) : null, d.mcp?.file].filter(Boolean);
     for (const f of files) assert.ok(match(f), `${n}: ${f} is not in the git-exclude lists (src/localfiles.js)`);
   }
 });
@@ -36,7 +36,7 @@ test('every file sanchalak generates for a built-in controller is kept out of gi
 test('bad entries are caught: unknown formats, absolute or escaping paths', () => {
   const ok = { ...CONTROLLERS['codex-cli'], label: 'X' };
   assert.deepEqual(controllerErrors('copilot', ok), []);
-  assert.match(controllerErrors('copilot', { ...ok, rules: { dir: '.x', format: 'yaml' } })[0], /rules: \{ dir, format: claude \| agy \}/);
+  assert.match(controllerErrors('copilot', { ...ok, rules: { dir: '.x', format: 'yaml' } })[0], /rules: \{ dir, format: claude \| agy \| kiro \}/);
   assert.match(controllerErrors('copilot', { ...ok, reviewer: { file: '/etc/x', format: 'claude' } })[0], /reviewer/);
   assert.match(controllerErrors('copilot', { ...ok, mcp: { file: '../x.json', format: 'mcpServers' } })[0], /mcp/);
   assert.match(controllerErrors('copilot', { ...ok, hooks: { file: '.x/h.json', format: 'bash' } })[0], /hooks/);
