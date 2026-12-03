@@ -1,5 +1,6 @@
 // C6: Turn a failed workflow into a narrowly scoped fix PR. Never push to the failing branch.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -8,13 +9,18 @@ import { ciConfig } from './ci-review.mjs';
 const API = 'https://api.github.com';
 const FIX_BRANCH = 'sanchalak/ci-fix-';
 
+/**
+ * Why not to act on this event (null = go ahead). workflow_run runs with your secrets even when the failed run came
+ * from a fork, so the run's code must come from this repository itself.
+ */
 export function refuseReason(event, repo, openFixPrs = []) {
   const run = event?.workflow_run;
   if (!run) return 'not a workflow_run event';
-  if (run.head_repository?.fork || repo?.fork) return 'fork workflow runs are refused';
-  if (String(run.head_branch || '').startsWith(FIX_BRANCH)) return 'CI fix branches are refused';
-  if (run.conclusion !== 'failure') return 'workflow did not fail';
-  if (openFixPrs.length) return 'an open CI fix pull request already exists';
+  if (run.conclusion !== 'failure') return `the run did not fail (${run.conclusion || 'no conclusion'})`;
+  if (!repo || run.head_repository?.full_name !== repo) return `the failed run's code is from ${run.head_repository?.full_name || 'an unknown repository'}, not ${repo}: forks are never fixed with your secrets`;
+  if (!['push', 'pull_request'].includes(run.event)) return `runs started by "${run.event}" are not fixed`;
+  if (String(run.head_branch || '').startsWith(FIX_BRANCH)) return 'this is a Sanchalak fix branch: fixes are not fixed again';
+  if (openFixPrs.length) return `a fix pull request is already open for ${run.head_branch} (#${openFixPrs[0].number})`;
   return null;
 }
 
@@ -35,60 +41,66 @@ export function fixTask({ workflow, branch, failure }) {
 }
 
 export function prBody({ failure, changed, notes, verify }) {
-  return `Automated fix for a failed workflow.\n\n### Failure\n${failure}\n\n### Changed files\n${changed || 'No changed files reported.'}\n\n### Verification\n${verify || 'Not run.'}\n\n### Notes\n${notes || 'None.'}\n`;
+  return `Sanchalak tried to fix this failed CI run. Review it before merging: a model wrote it, and only your verify command checked it.\n\n### Failure\n${failure}\n\n### Changed files\n${changed || 'No changed files reported.'}\n\n### Verification\n${verify || 'Not run.'}\n\n### Notes\n${notes || 'None.'}\n`;
 }
 
 async function main(env = process.env, { exec = execFileSync, fetch: f = globalThis.fetch } = {}) {
-  const summary = (text) => { if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n`); };
+  const summary = (text) => { if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n`); console.log(text); };
   let event;
   try { event = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')); }
-  catch (e) { summary(`CI fix skipped: ${e.message}`); return 1; }
+  catch (e) { summary(`CI fix skipped: no event (${e.message})`); return 1; }
   const run = event.workflow_run;
-  const repoName = env.GITHUB_REPOSITORY || run?.repository?.full_name;
-  const token = env.GITHUB_TOKEN;
+  const repo = env.GITHUB_REPOSITORY;
+  // everything that can be checked without the network first: a fork is refused before any request is made
+  const early = refuseReason(event, repo, []);
+  if (early) { summary(`CI fix skipped: ${early}`); return 0; }
+  const token = env.INPUT_GITHUB_TOKEN || env.GITHUB_TOKEN;
+  if (!token) { summary('CI fix skipped: no GITHUB_TOKEN'); return 1; }
   const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
-  let open = [];
-  if (run && !run.head_repository?.fork && !String(run.head_branch || '').startsWith(FIX_BRANCH) && run.conclusion === 'failure' && repoName && token) {
-    const res = await f(`${API}/repos/${repoName}/pulls?state=open&per_page=100`, { headers });
-    if (!res.ok) { summary(`CI fix skipped: listing pull requests failed (${res.status})`); return 1; }
-    open = (await res.json()).filter((pr) => pr.head?.ref?.startsWith(FIX_BRANCH));
-  }
-  const reason = refuseReason(event, run?.repository, open);
-  if (reason) { summary(`CI fix skipped: ${reason}`); return 0; }
-  if (!repoName || !token) { summary('CI fix skipped: repository or GITHUB_TOKEN is missing'); return 1; }
+  const api = async (url, opts = {}) => {
+    const res = await f(`${API}${url}`, { ...opts, headers: { ...headers, ...(opts.body ? { 'content-type': 'application/json' } : {}) } });
+    if (!res.ok) throw new Error(`${opts.method || 'GET'} ${url} answered ${res.status}`);
+    return res;
+  };
   try {
-    const jobsRes = await f(`${API}/repos/${repoName}/actions/runs/${run.id}/jobs?per_page=100`, { headers });
-    if (!jobsRes.ok) throw new Error(`listing jobs failed (${jobsRes.status})`);
-    const jobs = (await jobsRes.json()).jobs || [];
+    const owner = repo.split('/')[0];
+    const open = await (await api(`/repos/${repo}/pulls?state=open&base=${encodeURIComponent(run.head_branch)}&per_page=100`)).json();
+    const reason = refuseReason(event, repo, open.filter((pr) => pr.head?.ref?.startsWith(FIX_BRANCH) && (!pr.head?.repo || pr.head.repo.full_name === repo || pr.head.label?.startsWith(`${owner}:`))));
+    if (reason) { summary(`CI fix skipped: ${reason}`); return 0; }
+    const jobs = ((await (await api(`/repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`)).json()).jobs || []).filter((j) => j.conclusion === 'failure');
     const logs = {};
-    for (const job of jobs.filter((item) => item.conclusion === 'failure')) {
-      const logRes = await f(`${API}/repos/${repoName}/actions/jobs/${job.id}/logs`, { headers });
-      if (logRes.ok) logs[job.id] = trimLog(await logRes.text());
-    }
+    for (const job of jobs) { try { logs[job.id] = await (await api(`/repos/${repo}/actions/jobs/${job.id}/logs`)).text(); } catch { /* a missing log: the job and step names still go in */ } }
     const failure = failureText(jobs, logs);
     const work = env.GITHUB_WORKSPACE || process.cwd();
     const branch = `${FIX_BRANCH}${run.id}`;
     const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'sanchalak.js');
-    const runner = env.RUNNER_TEMP || work;
-    const home = path.join(runner, `sanchalak-ci-fix-${run.id}`);
+    const home = path.join(env.RUNNER_TEMP || os.tmpdir(), `sanchalak-ci-fix-${run.id}`);
     fs.mkdirSync(home, { recursive: true });
     const { config } = ciConfig({ providers: env.INPUT_PROVIDERS || 'kilo-free', env, sandbox: env.INPUT_SANDBOX || 'auto', verify: env.INPUT_VERIFY || '', role: 'fix' });
+    if (!config.roles.fix.length) { summary('CI fix skipped: no provider can run (none keyless, and no key set)'); return 1; }
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config, null, 2));
     const runEnv = { ...env, SANCHALAK_HOME: home, SANCHALAK_NO_LIVE_CATALOG: '1', SANCHALAK_NO_UPDATE_CHECK: '1', NO_COLOR: '1' };
-    const git = (args) => exec('git', args, { cwd: work, env: runEnv, encoding: 'utf8' });
-    const cli = (args) => exec(process.execPath, [bin, ...args], { cwd: work, env: runEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    git(['fetch', 'origin', run.head_sha]);
+    const git = (args) => String(exec('git', args, { cwd: work, env: runEnv, encoding: 'utf8' }) ?? '');
+    const json = (args) => {
+      try { return JSON.parse(exec(process.execPath, [bin, ...args, '--json'], { cwd: work, env: runEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })); }
+      catch (e) { try { return JSON.parse(String(e.stdout || '')); } catch { return { error: String(e.stderr || e.message || e).trim().split('\n').pop() }; } }
+    };
     git(['checkout', '-B', branch, run.head_sha]);
-    cli(['fix', fixTask({ workflow: run.name, branch: run.head_branch, failure })]);
-    const verify = String(cli(['verify']) || '').trim();
-    const changed = String(git(['diff', '--name-only'])).trim();
-    if (!changed) { summary('CI fix finished without changes; no pull request was opened.'); return 0; }
-    git(['add', '--', '.']);
-    git(['commit', '-m', `fix: resolve ${run.name} CI failure`]);
-    git(['push', 'origin', `HEAD:refs/heads/${branch}`]);
-    const created = await f(`${API}/repos/${repoName}/pulls`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ title: `fix: resolve ${run.name} CI failure`, head: branch, base: run.head_branch, body: prBody({ failure, changed, notes: '', verify }) }) });
-    if (!created.ok) throw new Error(`creating pull request failed (${created.status})`);
-    summary(`CI fix pull request opened: ${(await created.json()).html_url}`);
+    // Sanchalak's own run files (.sanchalak/) must never end up in the fix commit
+    try { fs.appendFileSync(path.join(work, '.git', 'info', 'exclude'), '\n.sanchalak/\n'); } catch { /* not a plain .git folder: the add below still skips it */ }
+    const fix = json(['run', 'fix', fixTask({ workflow: run.name, branch: run.head_branch, failure })]);
+    const changed = git(['status', '--porcelain', '--untracked-files=all']).split('\n').filter(Boolean).map((l) => l.slice(3)).filter((p) => !p.startsWith('.sanchalak/'));
+    if (!changed.length) { summary(`CI fix: no change was made${fix.error ? ` (${fix.error})` : ''}; no pull request.`); return 0; }
+    const verify = json(['verify']);
+    if (verify.status !== 'PASS') { summary(`CI fix: the change does not pass verify (${verify.status || verify.error || 'no result'}${verify.cmd ? `, ${verify.cmd}` : ''}); nothing pushed, no pull request.`); return 1; }
+    git(['add', '-A', '--', '.', ':(exclude).sanchalak']);
+    git(['-c', 'user.name=sanchalak', '-c', 'user.email=sanchalak@users.noreply.github.com', 'commit', '-q', '-m', `sanchalak: fix CI failure in ${run.name} (run ${run.id})`]);
+    git(['push', 'origin', `HEAD:refs/heads/${branch}`]); // the new branch only, never --force, never an existing branch
+    let notes = '';
+    try { notes = (fs.readFileSync(path.resolve(work, fix.report), 'utf8').match(/^#+\s*Notes\b[^\n]*\n([\s\S]*?)(?=^#+\s|$(?![\s\S]))/m) || [])[1]?.trim().slice(0, 3000) || ''; } catch { /* no report */ }
+    const pr = await (await api(`/repos/${repo}/pulls`, { method: 'POST', body: JSON.stringify({ title: `Fix CI failure in ${run.name} on ${run.head_branch}`, head: branch, base: run.head_branch,
+      body: prBody({ failure, changed: changed.map((c) => `- \`${c}\``).join('\n'), notes, verify: `\`${verify.cmd || 'verify'}\`: ${verify.status}${verify.sandbox && verify.sandbox !== 'none' ? ` (sandbox: ${verify.sandbox})` : ''}` }) }) })).json();
+    summary(`CI fix: pull request opened: ${pr.html_url}`);
     return 0;
   } catch (e) { summary(`CI fix failed: ${e.message}`); return 1; }
 }

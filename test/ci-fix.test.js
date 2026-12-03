@@ -7,15 +7,7 @@ import { ciConfig } from '../scripts/ci-review.mjs';
 import { refuseReason, trimLog, failureText, fixTask, prBody, main } from '../scripts/ci-fix.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ci-fix-'));
-const event = (overrides = {}) => ({ workflow_run: { id: 42, name: 'CI', head_branch: 'feature', head_sha: 'abc123', conclusion: 'failure', head_repository: { fork: false }, ...overrides } });
-
-test('refuseReason refuses forks, fix branches, existing fix PRs, and non-failures', () => {
-  assert.match(refuseReason(event({ head_repository: { fork: true } }), {}, []), /fork/);
-  assert.match(refuseReason(event({ head_branch: 'sanchalak/ci-fix-12' }), {}, []), /fix branches/);
-  assert.match(refuseReason(event(), {}, [{ number: 3 }]), /already exists/);
-  assert.match(refuseReason(event({ conclusion: 'success' }), {}, []), /did not fail/);
-  assert.equal(refuseReason(event(), {}, []), null);
-});
+const event = (overrides = {}) => ({ workflow_run: { id: 42, name: 'CI', head_branch: 'feature', head_sha: 'abc123', conclusion: 'failure', head_repository: { full_name: 'o/r' }, event: 'push', ...overrides } });
 
 test('trimLog removes timestamps and keeps the last 120 lines', () => {
   const lines = Array.from({ length: 125 }, (_, i) => `2026-01-01T00:00:${String(i).padStart(2, '0')}Z message ${i}`);
@@ -46,18 +38,19 @@ test('main on a passing fix pushes only the fix ref and opens a PR into the fail
   const dir = tmp(), eventPath = path.join(dir, 'event.json'), summary = path.join(dir, 'summary.md');
   fs.writeFileSync(eventPath, JSON.stringify(event()));
   const gitCalls = [], fetchCalls = [];
+  fs.writeFileSync(path.join(dir, 'report.md'), '## RESULT: DONE\n## Notes\n- off-by-one in paginate\n');
   const exec = (cmd, args) => {
     if (cmd === 'git') {
       gitCalls.push(args);
-      if (args[0] === 'diff') return 'src/a.js\n';
+      if (args[0] === 'status') return ' M src/a.js\n?? .sanchalak/runs/x.json\n?? src/new.js\n';
       return '';
     }
-    if (args.includes('verify')) return 'PASS';
-    return '';
+    if (args.includes('verify')) return JSON.stringify({ status: 'PASS', cmd: 'npm test', sandbox: 'bwrap' });
+    return JSON.stringify({ winner: 'kilo-free', report: 'report.md' });
   };
   const fetch = async (url, options = {}) => {
     fetchCalls.push([url, options]);
-    if (url.endsWith('/pulls?state=open&per_page=100')) return { ok: true, json: async () => [] };
+    if (url.includes('/pulls?state=open')) return { ok: true, json: async () => [] };
     if (url.includes('/jobs?')) return { ok: true, json: async () => ({ jobs: [{ id: 7, name: 'Tests', conclusion: 'failure' }] }) };
     if (url.endsWith('/actions/jobs/7/logs')) return { ok: true, text: async () => 'error' };
     if (options.method === 'POST') return { ok: true, json: async () => ({ html_url: 'https://github.com/o/r/pull/8' }) };
@@ -70,6 +63,13 @@ test('main on a passing fix pushes only the fix ref and opens a PR into the fail
   const body = JSON.parse(pull[1].body);
   assert.equal(body.head, 'sanchalak/ci-fix-42');
   assert.equal(body.base, 'feature');
+  assert.match(body.body, /`src\/a\.js`[\s\S]*`src\/new\.js`/);
+  assert.ok(!body.body.includes('.sanchalak'), 'run files are never part of the fix');
+  assert.match(body.body, /off-by-one in paginate/);
+  assert.match(body.body, /`npm test`: PASS \(sandbox: bwrap\)/);
+  const add = gitCalls.find((a) => a[0] === 'add');
+  assert.ok(add.includes(':(exclude).sanchalak'));
+  assert.ok(gitCalls.find((a) => a.includes('commit')).includes('user.name=sanchalak'), 'a commit identity: runners have none');
 });
 
 test('main with failing verification pushes nothing and opens no PR', async () => {
@@ -77,12 +77,12 @@ test('main with failing verification pushes nothing and opens no PR', async () =
   fs.writeFileSync(eventPath, JSON.stringify(event()));
   const gitCalls = [], posted = [];
   const exec = (cmd, args) => {
-    if (cmd === 'git') { gitCalls.push(args); return args[0] === 'diff' ? 'src/a.js\n' : ''; }
-    if (args.includes('verify')) throw new Error('verification failed');
-    return '';
+    if (cmd === 'git') { gitCalls.push(args); return args[0] === 'status' ? ' M src/a.js\n' : ''; }
+    if (args.includes('verify')) { const e = new Error('exit 1'); e.stdout = JSON.stringify({ status: 'FAIL', cmd: 'npm test' }); throw e; }
+    return JSON.stringify({ winner: 'kilo-free' });
   };
   const fetch = async (url, options = {}) => {
-    if (url.endsWith('/pulls?state=open&per_page=100')) return { ok: true, json: async () => [] };
+    if (url.includes('/pulls?state=open')) return { ok: true, json: async () => [] };
     if (url.includes('/jobs?')) return { ok: true, json: async () => ({ jobs: [{ id: 7, name: 'Tests', conclusion: 'failure' }] }) };
     if (url.endsWith('/actions/jobs/7/logs')) return { ok: true, text: async () => 'error' };
     if (options.method === 'POST') posted.push(url);
@@ -95,4 +95,13 @@ test('main with failing verification pushes nothing and opens no PR', async () =
 
 test('ciConfig fills roles.fix when requested', () => {
   assert.deepEqual(ciConfig({ role: 'fix', providers: 'kilo-free', env: {} }).config.roles.fix, ['kilo-free']);
+});
+
+test('refuseReason: a fork, another repository, a scheduled run, a fix branch, an open fix PR, a success', () => {
+  assert.match(refuseReason(event({ head_repository: { full_name: 'stranger/r' } }), 'o/r'), /forks are never fixed/);
+  assert.match(refuseReason(event({ event: 'schedule' }), 'o/r'), /"schedule" are not fixed/);
+  assert.match(refuseReason(event({ head_branch: 'sanchalak/ci-fix-9' }), 'o/r'), /not fixed again/);
+  assert.match(refuseReason(event(), 'o/r', [{ number: 5 }]), /already open .*#5/);
+  assert.match(refuseReason(event({ conclusion: 'success' }), 'o/r'), /did not fail/);
+  assert.equal(refuseReason(event(), 'o/r'), null);
 });
