@@ -1,5 +1,5 @@
-name: Sanchalak review
-description: Review a pull request and report findings
+name: Sanchalak
+description: Review pull requests, or propose a fix for a failed CI run as a pull request
 inputs:
   mode:
     description: Run a pull request review or propose a fix for a failed CI run
