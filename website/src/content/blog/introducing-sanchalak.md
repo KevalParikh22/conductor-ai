@@ -4,8 +4,6 @@ date: 2026-11-23
 description: A coding agent can plan and review while Sanchalak delegates implementation and checks each change.
 ---
 
-# Introducing Sanchalak
-
 Sanchalak is an open-source tool for delegating coding work from the coding agent you already use. Your controller plans and reviews. Sanchalak sends implementation tasks to worker agents and models, then runs your checks and reports what changed. You keep the controller in charge of decisions while it spends less of its quota writing routine code.
 
 That division is the reason to use it. A controller can turn a feature into tasks with design notes, acceptance criteria and a verify command. Independent tasks can run in separate Git worktrees. After each write task, Sanchalak runs the specified checks and compares the worker’s changed-file report with Git. For a plan, it can run tasks according to their dependencies, merge checked work and verify the result. A task is not done just because a worker says it is.
