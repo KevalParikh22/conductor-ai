@@ -11,7 +11,7 @@ const { initProject } = await import('../src/init.js');
 
 test('findProjectRoot moves a legacy project directory and keeps the new directory when both exist', () => {
   const { dir } = makeRepo({ files: { '.conductor-ai/config.json': '{"version":1}' } });
-  assert.equal(findProjectRoot(dir), dir);
+  assert.equal(fs.realpathSync.native(findProjectRoot(dir)), fs.realpathSync.native(dir)); // Windows may give a short (RUNNER~1) path
   assert.equal(fs.readFileSync(path.join(dir, '.sanchalak/config.json'), 'utf8'), '{"version":1}');
   assert.ok(!fs.existsSync(path.join(dir, '.conductor-ai')));
 

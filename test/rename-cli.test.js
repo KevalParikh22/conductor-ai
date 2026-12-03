@@ -46,6 +46,7 @@ test('a worker commit falls back to sanchalak@localhost when no git identity is 
   const { dir, git } = makeRepo({ branch: null });
   git('config', '--unset', 'user.name');
   git('config', '--unset', 'user.email');
+  git('config', 'user.useConfigOnly', 'true'); // macOS git otherwise guesses an identity from the hostname
   const saved = { ...process.env };
   process.env.GIT_CONFIG_GLOBAL = path.join(temp(), 'gitconfig');
   process.env.GIT_CONFIG_NOSYSTEM = '1';
