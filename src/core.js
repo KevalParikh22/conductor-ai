@@ -32,6 +32,7 @@ import { nextStep } from './nextsteps.js';
 import { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 import { getCooldowns, setCooldown, modelKey, withSlot } from './cooldowns.js';
 import { outcome, EXIT_UNVERIFIED, EXIT_WAITING, unverifiedBlocks } from './outcome.js';
+import { wantsPair, runPair } from './pair.js';
 import { isProtected, trimReport, parseFileBlocks, applyFileBlocks, checkEvidence, writeRefusal } from './files.js';
 import { localWindow, estimateTokens } from './local.js';
 import { listAccounts, markSignedIn } from './accounts.js';
@@ -228,6 +229,12 @@ export async function dispatch(cfg, opts) {
   }
   const s0 = await dispatchOnce(cfg, opts);
   const s = await escalateIfNeeded(cfg, opts, s0);
+  // --pair: an adversary from another family tries to break work that passed its checks (src/pair.js)
+  if (wantsPair(opts.role, { opts, section, settings: cfg.settings || {} }) && outcome(s) === 'done') {
+    const runGit = (dir, args) => { try { return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+    s.pair = await runPair(cfg, { ...opts, section }, s, { dispatchOnce, runVerify, resolveChain, compactDiff, git: runGit, failureBrief });
+    if (s.runDir) writeJSON(path.join(cfg.root, s.runDir, 'summary.json'), s);
+  }
   recordLessons(cfg, opts, s);
   return s;
 }

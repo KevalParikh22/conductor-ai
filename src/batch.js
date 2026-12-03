@@ -179,7 +179,7 @@ export function markDone(root, planPath, ids) {
   return changed;
 }
 
-export async function runBatch(cfg, { planPath, tasks, role, provider, concurrency, noVerify, allowUnverified, allowScope, allowWeakPlan, noEscalate, allowNoRepro, review, noReview, replace, note, allowOpenQuestions, timeoutMs, priority, all, merge, onEvent }) {
+export async function runBatch(cfg, { planPath, tasks, role, provider, concurrency, pair, noVerify, allowUnverified, allowScope, allowWeakPlan, noEscalate, allowNoRepro, review, noReview, replace, note, allowOpenQuestions, timeoutMs, priority, all, merge, onEvent }) {
   merge = merge || all; // --all schedules by depends, which needs each task merged before its dependents start
   if (merge) assertCleanCheckout(cfg.root);
   const { items, warnings } = planBatch(cfg, { planPath, tasks, role, allowOpenQuestions, allowWeakPlan, all, merge });
@@ -225,7 +225,7 @@ export async function runBatch(cfg, { planPath, tasks, role, provider, concurren
   }, Number(cfg.settings?.hedgeCheckMs ?? 2000));
   monitor?.unref?.();
   const runOne = async (t, emit) => {
-    const base = { role: t.role, planPath, taskId: t.id, priority: prio, deferReview: true, note, noVerify, allowUnverified, allowScope, allowWeakPlan, noEscalate, allowNoRepro, review, noReview, timeoutMs, worktree: true, replace, allowOpenQuestions, onEvent: emit };
+    const base = { role: t.role, planPath, taskId: t.id, priority: prio, deferReview: true, note, noVerify, allowUnverified, allowScope, allowWeakPlan, noEscalate, allowNoRepro, review, noReview, timeoutMs, worktree: true, replace, allowOpenQuestions, pair, onEvent: emit };
     const size = taskSize({ role: t.role, mode: 'write', body: t.section || '', files: t.files || [] }).size;
     const r = { start: Date.now(), primary: t.chain[0], chain: t.chain, role: t.role, size, tries: [], done: false };
     running.set(t.id, r);
