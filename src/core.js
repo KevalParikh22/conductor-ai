@@ -63,7 +63,8 @@ export function chooseChain(cfg, role, { provider, chain, section = '', body = '
   if (hit?.providers.length) return { chain: resolveChain(cfg, role, { chain: [...hit.providers, ...own.filter((n) => !hit.providers.includes(n))] }), how: 'route', note: `route ${hit.index + 1}: ${describeRoute(hit.route)}` };
   const base = resolveChain(cfg, role, {});
   if (cfg.settings?.smartSelect === false) return { chain: base, how: 'role', note: '' };
-  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority });
+  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority,
+    lang: taskLang(files), cfg, learned: cfg.settings?.learnedRouting !== false });
   return { chain: pick.chain, how: pick.note ? 'selector' : 'role', note: pick.note };
 }
 /** Commands write workers may run without a permission prompt: the usual build/test tools, the verify command, allowCommands. */

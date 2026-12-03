@@ -11,6 +11,7 @@
 import path from 'node:path';
 import { readUsage } from './usage.js';
 import { providerKind, providerLocation } from './config.js';
+import { learnedScores, headroomShare } from './learned.js';
 
 const LARGE_BODY = 3000; // characters of task text
 const LARGE_FILES = 3;
@@ -124,13 +125,24 @@ export function smartOrder(entries, task) {
   const speed = cheapFirst || speedFirst ? stats : {};
   const secs = expectedSeconds(speed, live.map((e) => e.name));
   const fast = (e) => ((cheapFirst || speedFirst) && Object.keys(speed).length ? secs(e.name) : Infinity);
-  const key = (e, i) => (speedFirst ? [bad.has(e.name) ? 1 : 0, unreliable(e), fast(e), group(e), i] : [bad.has(e.name) ? 1 : 0, unreliable(e), group(e), fast(e), i]);
+  const learned = task.learned === false ? {} : learnedScores(live.map((e) => e.name), { role: task.role, size, lang: task.lang });
+  const knownScores = Object.values(learned).map((s) => s.score).sort((a, b) => a - b);
+  const neutralScore = knownScores.length ? knownScores[Math.floor((knownScores.length - 1) / 2)] : 0.5;
+  const quotaShares = task.learned === false ? {} : Object.fromEntries(live.map((e) => [e.name, headroomShare(task.cfg || {}, e.name)]));
+  const learnedKey = (e) => [quotaShares[e.name] < 0.1 ? 1 : 0, -Math.floor((learned[e.name]?.score ?? neutralScore) * 10), -Math.floor((quotaShares[e.name] ?? 1) * 10)];
+  const key = (e, i) => (speedFirst
+    ? [bad.has(e.name) ? 1 : 0, unreliable(e), fast(e), group(e), ...(task.learned === false ? [] : learnedKey(e)), i]
+    : [bad.has(e.name) ? 1 : 0, unreliable(e), group(e), ...(task.learned === false ? [] : learnedKey(e)), fast(e), i]);
   const ranked = live.map((e, i) => ({ e, k: key(e, i) }))
     .sort((a, b) => { for (let j = 0; j < a.k.length; j++) if (a.k[j] !== b.k[j]) return a.k[j] - b.k[j]; return 0; }).map((x) => x.e);
   const chain = [...ranked, ...entries.filter((e) => e.skip)];
   const moved = ranked.some((e, i) => e !== live[i]);
   if (!moved) return { chain: entries, note: '' };
   const parts = [`${size} task (${why}): ${speedFirst ? 'priority speed: fastest reliable first' : cheapFirst ? 'free API models first' : 'agents first'}`];
+  const firstScore = ranked[0] && learned[ranked[0].name];
+  if (firstScore && ranked[1] && (learned[ranked[1].name]?.score ?? neutralScore) < firstScore.score) parts.push(`learned: ${ranked[0].name} ${firstScore.ok}/${firstScore.n} on ${size} ${task.lang || 'unknown'} ${task.role} tasks`);
+  const lowQuota = ranked.filter((e, i) => (quotaShares[e.name] ?? 1) < 0.1 && live.indexOf(e) < i);
+  if (lowQuota.length) parts.push(`little quota left: ${lowQuota.map((e) => e.name).join(', ')}`);
   const sped = ranked.filter((e) => fast(e) !== Infinity);
   if (sped.length && ranked[0] && fast(ranked[0]) !== Infinity) parts.push(`fastest reliable first: ${sped.slice(0, 3).map((e) => (speed[e.name] ? `${e.name} ~${Math.round(speed[e.name].median)}s` : `${e.name} (new: no history yet)`)).join(', ')}`);
   const weak = live.filter((e) => unreliable(e) && !bad.has(e.name));
