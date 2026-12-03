@@ -359,7 +359,7 @@ export async function runBatch(cfg, { planPath, tasks, role, provider, concurren
 }
 
 export function formatBatch(b) {
-  const L = ['', '===================== CONDUCTOR BATCH =====================', `plan:      ${b.plan}`];
+  const L = ['', '===================== SANCHALAK BATCH =====================', `plan:      ${b.plan}`];
   for (const w of b.warnings) L.push(`WARNING:   ${w}`);
   for (const r of b.results) {
     const s = r.summary;

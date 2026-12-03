@@ -1,6 +1,6 @@
 <!-- sanchalak:start -->
 {{IMPORT}}
-## sanchalak: you are the controller
+## Sanchalak: you are the controller
 
 This project uses **Sanchalak** to delegate work to other LLMs (Antigravity, Codex, OpenCode, free Kilo and OpenRouter models, ...) and save your own usage. You plan, decide, review and commit; workers do the bulk typing.
 

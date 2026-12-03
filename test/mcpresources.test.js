@@ -24,7 +24,7 @@ test('runs are listed newest first with sanchalak://runs/latest; reading one giv
   assert.equal(list[1].mimeType, 'text/markdown');
   const latest = readRunResource(dir, 'sanchalak://runs/latest');
   assert.match(latest.text, /^# sanchalak run .*-ask\n/);
-  assert.match(latest.text, /CONDUCTOR RESULT[\s\S]*checks:[\s\S]*## Worker report\n\n## VERDICT: APPROVE/);
+  assert.match(latest.text, /SANCHALAK RESULT[\s\S]*checks:[\s\S]*## Worker report\n\n## VERDICT: APPROVE/);
   assert.ok(readRunResource(dir, list[2].uri).text.startsWith(`# sanchalak run ${s1.runDir.split('/').pop()}\n`), 'the older run by its id');
   for (const bad of ['sanchalak://runs/../x', 'sanchalak://runs/', 'file:///etc/passwd', 'sanchalak://runs/nope']) assert.equal(readRunResource(dir, bad), null, bad);
 });

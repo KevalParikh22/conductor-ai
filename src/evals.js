@@ -274,7 +274,7 @@ export function loadResult(which, exclude) {
 
 export function formatEvals(report, prev) {
   const s = report.summary;
-  const L = ['', '====================== CONDUCTOR EVAL ======================'];
+  const L = ['', '====================== SANCHALAK EVAL ======================'];
   L.push(`sanchalak ${report.version}${report.repeat > 1 ? ` · ${report.repeat} runs per task` : ''}${report.samples > 1 ? ` · best of ${report.samples} attempts per run` : ''}${report.label ? ` · ${report.label}` : ''}${report.provider ? ` · provider ${report.provider}` : report.chain ? ` · chain ${report.chain.join(',')}` : ' · your routing'}`);
   for (const r of report.results) {
     const mark = r.pass ? '✓' : '✗';

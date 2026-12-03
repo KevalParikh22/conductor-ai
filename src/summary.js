@@ -5,7 +5,7 @@ import { outcome } from './outcome.js';
 
 export function formatSummary(s) {
   const L = [];
-  L.push('', '==================== CONDUCTOR RESULT ====================');
+  L.push('', '==================== SANCHALAK RESULT ====================');
   L.push(`role:      ${s.role}${s.task ? `   task: ${s.task}` : ''}${s.plan ? `   plan: ${s.plan}` : ''}`);
   if (s.worktree) L.push(`worktree:  ${s.worktree.branch}${s.worktree.removed ? ' (removed: nothing to keep)' : `  ${s.worktree.dir}`}`);
   if (s.route) L.push(`route:     ${s.route}`);
