@@ -186,6 +186,7 @@ export async function runEvals({ ids, dir, chain, provider, samples, repeat = 1,
         outcome: s.outcome || outcomeOf(s), winner: s.winner, model: s.model, verify: s.verify?.status || null,
         attempts: s.attempts.filter((a) => !a.skipped).map((a) => `${a.provider}(${a.reason})`),
         tokens: s.samplesCost?.tokens ?? s.attempts.reduce((t, a) => t + (a.tokens?.input || 0) + (a.tokens?.output || 0), 0), // every attempt with --samples
+        promptChars: s.prompt?.chars ?? null,
         cost: s.samplesCost?.cost ?? s.attempts.reduce((t, a) => t + (a.cost || 0), 0),
         acceptance: s.acceptance ? `${s.acceptance.met}/${s.acceptance.total}` : null,
         outside: s.scope?.outside || [],
@@ -255,6 +256,7 @@ export function summarize(results, passK = 1) {
     errors: count((r) => r.outcome === 'error'),
     seconds: results.reduce((t, r) => t + (r.seconds || 0), 0),
     tokens: results.reduce((t, r) => t + (r.tokens || 0), 0),
+    promptChars: (() => { const rows = results.filter((r) => Number.isFinite(r.promptChars)); return rows.length ? Math.round(rows.reduce((t, r) => t + r.promptChars, 0) / rows.length) : 0; })(),
     cost: Math.round(results.reduce((t, r) => t + (r.cost || 0), 0) * 10000) / 10000,
     ci: ci(count((r) => r.pass), counted),
     passK: { k: passK, value: ks.length ? Math.round(ks.reduce((t, v) => t + v, 0) / ks.length) : null },
@@ -308,7 +310,7 @@ export function formatEvals(report, prev) {
     L.push(`lessons:     ${report.lessons === 'off' ? 'off' : `${withL.length} task(s) had lessons in their prompt: ${rate(withL)} passed`}${prev?.results && withL.length ? `; the same tasks in ${prev.label || 'the compared run'} (lessons ${prev.lessons || 'per-task'}): ${rate(same(prev.results))}` : ''}`);
   }
   if (s.mutants) L.push(`mutation:    ${s.mutants.killed}/${s.mutants.planted} bugs caught = ${s.mutants.score}%`);
-  L.push(`cost:        ${s.seconds}s · ${s.tokens.toLocaleString()} tokens${s.cost ? ` · $${s.cost}` : ''}`);
+  L.push(`cost:        ${s.seconds}s · ${s.tokens.toLocaleString()} tokens${s.promptChars ? ` · ${s.promptChars.toLocaleString()} prompt chars${delta('promptChars')}` : ''}${s.cost ? ` · $${s.cost}` : ''}`);
   if (report.file) L.push(`saved:       ${report.file}`);
   return L.join('\n');
 }
