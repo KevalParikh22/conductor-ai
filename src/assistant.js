@@ -75,9 +75,15 @@ export function buildContext({ question, cfg, root, guideText = '', runs = [] })
   return { system: cleanText(system), prompt };
 }
 
-export function pickRoute(cfg, chain) {
+/** API routes that can answer, models that don't train on prompts first, otherwise in chain order. */
+export function routesFor(chain) {
   const usable = (chain || []).filter((c) => c?.p && !c.skip && c.p.type !== 'cli');
-  return usable.find((c) => CATALOG[c.p.catalog]?.trains === false) || usable[0] || null;
+  const noTrain = (c) => CATALOG[c.p.catalog]?.trains === false;
+  return [...usable.filter(noTrain), ...usable.filter((c) => !noTrain(c))];
+}
+
+export function pickRoute(cfg, chain) {
+  return routesFor(chain)[0] || null;
 }
 
 export function parseStep(reply) {
@@ -96,8 +102,8 @@ export function parseStep(reply) {
 }
 
 export async function askAssistant({ question, cfg, root, run = runProvider, chain }) {
-  const route = pickRoute(cfg, chain);
-  if (!route) return { answer: 'I’m unsure which available provider can answer this. Check your setup with `sanchalak doctor`.', step: null, provider: null };
+  const routes = routesFor(chain);
+  if (!routes.length) return { answer: '', step: null, provider: null, errors: ['no API provider in the ask role is ready'] };
   const guideUrl = new URL('../docs/GUIDE.md', import.meta.url);
   const guideText = fs.existsSync(guideUrl) ? fs.readFileSync(guideUrl, 'utf8') : '';
   let runs = [];
@@ -112,12 +118,18 @@ export async function askAssistant({ question, cfg, root, run = runProvider, cha
     }
   }
   const { system, prompt } = buildContext({ question, cfg, root, guideText, runs });
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sanchalak-assistant-'));
-  let result;
-  try { result = await run(route.name, route.p, { mode: 'read', prompt, system, cwd: root || process.cwd(), runDir, quotaRe: /quota|rate.?limit|429/i }); }
-  catch (error) { return { answer: `I’m unsure: ${redactText(error?.message || error)}`, step: null, provider: route.name }; }
-  finally { fs.rmSync(runDir, { recursive: true, force: true }); }
-  const parsed = parseStep(result?.text || '');
-  return { answer: parsed.answer || (result?.reason ? `I’m unsure: ${redactText(result.reason)}` : ''), step: parsed.step, ...(parsed.refused ? { refused: parsed.refused } : {}), provider: route.name };
+  // a route that fails (no key, quota, error page) passes the question on; its error text is never shown as an answer
+  const errors = [];
+  for (const route of routes) {
+    const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sanchalak-assistant-'));
+    let result;
+    try { result = await run(route.name, route.p, { mode: 'read', prompt, system, cwd: root || process.cwd(), runDir, quotaRe: /quota|rate.?limit|429/i }); }
+    catch (error) { result = { ok: false, reason: error?.message || String(error) }; }
+    finally { fs.rmSync(runDir, { recursive: true, force: true }); }
+    if (result?.ok === false || !String(result?.text || '').trim()) { errors.push(`${route.name}: ${redactText(result?.reason || 'empty answer')}`); continue; }
+    const parsed = parseStep(result.text);
+    return { answer: parsed.answer, step: parsed.step, ...(parsed.refused ? { refused: parsed.refused } : {}), provider: route.name, errors };
+  }
+  return { answer: '', step: null, provider: null, errors };
 }
 

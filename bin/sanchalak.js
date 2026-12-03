@@ -340,7 +340,11 @@ async function main() {
     const cfg = loadConfig();
     const chain = chooseChain(cfg, 'ask', { body: question }).chain;
     const result = await askAssistant({ question, cfg, root: cfg.root, chain });
-    if (o.json) { console.log(JSON.stringify({ answer: result.answer, step: result.step, provider: result.provider })); return 0; }
+    if (o.json) { console.log(JSON.stringify({ answer: result.answer, step: result.step, provider: result.provider })); return result.provider ? 0 : 1; }
+    if (!result.provider) {
+      console.error(`No model could answer${result.errors?.length ? `:\n  ${result.errors.join('\n  ')}` : '.'}\nThe assistant uses an API provider from the ask role. Add a free one with: sanchalak setup`);
+      return 1;
+    }
     if (result.answer) console.log(result.answer);
     console.log(`(answered by ${result.provider || 'no provider'}; your keys were not sent)`);
     if (result.step) {

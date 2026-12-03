@@ -68,3 +68,15 @@ test('askAssistant returns provider answer and parsed step from injected runner'
   assert.equal(result.provider, 'private');
   assert.equal(fs.existsSync(runDir), false);
 });
+
+test('a failing route passes the question on, and its error text is never the answer', async () => {
+  const cfg = { providers: {} };
+  const chain = [{ name: 'broken', p: { type: 'openai' } }, { name: 'good', p: { type: 'openai' } }];
+  const result = await askAssistant({ question: 'help', cfg, root: process.cwd(), chain, run: async (name) => (name === 'broken' ? { ok: false, reason: 'auth (401)', text: 'No cookie auth credentials found' } : { ok: true, text: 'Run doctor.' }) });
+  assert.equal(result.answer, 'Run doctor.');
+  assert.equal(result.provider, 'good');
+  assert.deepEqual(result.errors, ['broken: auth (401)']);
+  const none = await askAssistant({ question: 'help', cfg, root: process.cwd(), chain: chain.slice(0, 1), run: async () => ({ ok: false, reason: 'auth (401)', text: 'No cookie auth credentials found' }) });
+  assert.equal(none.provider, null);
+  assert.equal(none.answer, '');
+});
