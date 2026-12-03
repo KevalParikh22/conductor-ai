@@ -503,7 +503,7 @@ async function dispatchOnce(cfg, opts) {
   let mainBefore = null;
   if (useWorktree) {
     let wt;
-    try { wt = opts.continue ? openWorktree(root, wtId) : createWorktree(root, wtId || `${role}-${stamp}`, { replace: opts.replace }); } catch (e) { throw new UsageError(e.message); }
+    try { wt = opts.continue ? openWorktree(root, wtId) : createWorktree(root, wtId || `${role}-${stamp}`, { replace: opts.replace, start: opts.startAt || 'HEAD' }); } catch (e) { throw new UsageError(e.message); }
     if (!wt.continued) writeWorktreeMeta(root, wt.id, { role, plan: opts.planPath || null, task: opts.taskId || null });
     work = wt.dir;
     wtBase = wt.base;
