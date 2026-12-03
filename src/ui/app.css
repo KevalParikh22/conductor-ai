@@ -195,7 +195,7 @@ select { appearance: none; -webkit-appearance: none; background-image: var(--che
 /* native spinners are tiny and unthemed; .num adds − / + buttons instead */
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.num { display: flex; align-items: stretch; max-width: 220px; }
+div.num { display: flex; align-items: stretch; max-width: 220px; }
 .num input { border-radius: 0; text-align: center; border-left: 0; border-right: 0; font-variant-numeric: tabular-nums; }
 .num button { width: 36px; flex: none; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--text); font: inherit; font-size: 17px; cursor: pointer; line-height: 1; }
 .num button:first-child { border-radius: 8px 0 0 8px; } .num button:last-child { border-radius: 0 8px 8px 0; }
@@ -311,7 +311,7 @@ pre.cmd::before { content: "$ "; color: var(--faint); }
 .lib { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .lib .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; overflow-wrap: anywhere; }
 .lib .item .row { gap: 6px; } .lib .item .note { display: block; margin-top: 2px; }
-.sub .mono, td.mono, .note .mono, p .mono { word-break: break-all; } /* long paths and patterns wrap instead of widening the page */
+.sub .mono, td.mono, .note .mono, p .mono { overflow-wrap: anywhere; } /* long paths and patterns wrap instead of widening the page */
 
 /* ---------- overlays: dialogs, palette, save popup, toast, offline ---------- */
 dialog { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); color: var(--text); padding: 0; width: min(520px, calc(100vw - 32px)); box-shadow: var(--shadow-pop); }
@@ -382,7 +382,7 @@ details.adv[open] > summary { margin-bottom: var(--s3); }
   .card { padding: var(--s4); }
   .roles { grid-template-columns: 1fr; }
   .setrow, .cmdrow { grid-template-columns: 1fr; }
-  .num { max-width: none; }
+  div.num { max-width: none; }
   .prow-main { padding: var(--s3) var(--s4); } .prow-body { padding-left: var(--s4); } .prow-model { display: none; }
   table { display: block; overflow-x: auto; }
   td input.secret { min-width: 140px; }
