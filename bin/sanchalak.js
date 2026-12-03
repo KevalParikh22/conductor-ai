@@ -42,6 +42,7 @@ import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
 import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
+import { replay, formatCompare } from '../src/replay.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -63,6 +64,7 @@ Work
   sanchalak diff [branch]         compact diff to review (lockfiles hidden, whitespace ignored)
   sanchalak runs                  what ran, who did it, verify results
   sanchalak retry <task> --note … the same worker fixes its task in place
+  sanchalak replay <run> --provider a,b   replay a plan task with other providers
   sanchalak skills                your skill library: one set for every controller and worker
 
 All commands and options: sanchalak help all   Ask a question: sanchalak help <question>`;
@@ -118,6 +120,7 @@ Work (normally called by the controller)
   sanchalak verify                     run the project's verify command
   sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
   sanchalak retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
+  sanchalak replay <run> --provider a,b [--json]       compare providers on the original task
   sanchalak worktree [list] | rm <id>|--all [--force]
   sanchalak help <question>            ask about this setup
 
@@ -265,7 +268,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
+const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'help'];
 
 async function notifyLimitAlerts(cfg) {
   // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
@@ -402,6 +405,16 @@ async function main() {
 
   switch (cmd) {
     case 'update': return update(o);
+    case 'replay': {
+      const id = o._[0];
+      if (!id || !o.provider) throw new UsageError('usage: sanchalak replay <run> --provider a,b [--json]');
+      const cfg = loadConfig();
+      const rows = await replay(cfg, id, String(o.provider).split(',').map((x) => x.trim()).filter(Boolean), {
+        dispatch, onEvent: o.json ? undefined : (e) => { if (e.type === 'try') process.stderr.write(`trying ${e.provider}…\n`); },
+      });
+      console.log(o.json ? JSON.stringify(rows, null, 2) : formatCompare(rows));
+      return 0;
+    }
     case 'quota': {
       const q = quotaStatus(loadConfig());
       console.log(o.json ? JSON.stringify(q, null, 2) : formatQuota(q));
