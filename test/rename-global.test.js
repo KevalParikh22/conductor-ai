@@ -109,5 +109,6 @@ test('migrateGlobalDir repairs task worktrees so their repositories still find t
   await move(config);
   const moved = path.join(config, 'sanchalak', 'worktrees', 'repo-1', 'T1');
   assert.equal(execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: moved, encoding: 'utf8' }).trim(), 'sanchalak/T1');
-  assert.ok(git('worktree', 'list', '--porcelain').includes(`worktree ${fs.realpathSync(moved)}`), 'the repository lists the new path');
+  // git spells Windows paths its own way (C:/…, short names): check it finds every worktree instead of comparing paths
+  assert.doesNotMatch(git('worktree', 'list', '--porcelain'), /^prunable/m, 'the repository still finds the worktree');
 });
