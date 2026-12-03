@@ -17,7 +17,7 @@ import { readRules, rulesDir, allControllers } from '../controllers.js';
 import { readVerifyState, switchGuards, guardsOn, GUARD_SUPPORTED } from '../guard.js';
 import { catalogStatus, addProviderAuto } from '../setup.js';
 import { detectLocal } from '../local.js';
-import { listSkills, setSkillOn, newSkill, removeSkill, saveSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../skills.js';
+import { listSkills, setSkillOn, newSkill, removeSkill, saveSkill, syncSkills, globalSkillsDir, projectSkillsDir, githubSkills, installGithubSkills } from '../skills.js';
 import { ROUTE_TEMPLATES, resolveTemplate, addTemplates } from '../routing.js';
 import { usageReport } from '../usage.js';
 import { quotaStatus, freeProviders } from '../quota.js';
@@ -240,6 +240,11 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
         case 'POST /api/skills/new': newSkill(root, String(body.name || ''), { scope: body.scope === 'project' ? 'project' : 'global', description: body.description, files: body.files, roles: body.roles, text: body.text }); return send(200, skillsState(root, syncSkills(root)));
         case 'POST /api/skills/save': saveSkill(root, String(body.name), String(body.text || '')); return send(200, skillsState(root, syncSkills(root)));
         case 'POST /api/skills/remove': removeSkill(root, String(body.name), { scope: body.scope }); return send(200, skillsState(root));
+        case 'POST /api/skills/github': return send(200, await githubSkills(String(body.url || ''))); // what a GitHub link holds, to pick from
+        case 'POST /api/skills/github/install': {
+          const added = await installGithubSkills(root, String(body.url || ''), Array.isArray(body.paths) ? body.paths.map(String) : [], { scope: body.scope === 'project' ? 'project' : 'global' });
+          return send(200, { ...skillsState(root), added: added.map((a) => a.name) });
+        }
         case 'POST /api/skills/sync': return send(200, skillsState(root, syncSkills(root)));
         case 'GET /api/local': return send(200, { local: await detectLocal() });
         case 'POST /api/route-templates': {
