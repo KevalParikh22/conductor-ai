@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { CLI, LEGACY_CLI } from './brand.js';
 
 function git(root, args, opts = {}) {
   try {
@@ -69,7 +70,7 @@ export function diffAgainst(root, base) {
 
 export const diffStat = (root) => git(root, ['diff', '--stat'], { allowFail: true }).trimEnd();
 export const failedStashCount = (root) =>
-  git(root, ['stash', 'list'], { allowFail: true }).split('\n').filter((l) => /conductor(-ai)?: failed attempt/.test(l)).length;
+  git(root, ['stash', 'list'], { allowFail: true }).split('\n').filter((l) => [CLI, ...LEGACY_CLI].some((n) => l.includes(`${n}: failed attempt`))).length;
 
 // ---------------- git control files ----------------
 // .git/config and .git/hooks can make git run programs (hooks, fsmonitor, filters, diff drivers). They are not in

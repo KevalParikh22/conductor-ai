@@ -40,7 +40,8 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "sanchalak": "bin/sanchalak.js"
+    "sanchalak": "bin/sanchalak.js",
+    "conductor-ai": "bin/conductor-ai.js"
   },
   "files": [
     "bin",

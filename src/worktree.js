@@ -6,10 +6,18 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { GLOBAL_DIR } from './util.js';
+import { LEGACY_BRANCH_PREFIXES } from './brand.js';
 import { copyIntoWorktree } from './localfiles.js';
 
 export const BRANCH_PREFIX = 'sanchalak/';
-const LEGACY_PREFIX = 'conductor/'; // branches made before the rename still show up and can be removed
+// branches made before the rename still show up and can be removed
+const PREFIXES = [BRANCH_PREFIX, ...LEGACY_BRANCH_PREFIXES];
+// an id may come as a branch name from anywhere: accept the new and the old prefixes
+const bareId = (id) => {
+  const s = String(id);
+  const prefix = PREFIXES.find((p) => s.startsWith(p));
+  return prefix ? s.slice(prefix.length) : s;
+};
 
 // Ignored dependency folders shared into each worktree (as symlinks) so verify can run without a reinstall.
 export const DEFAULT_LINKS = ['node_modules', 'vendor', '.venv', 'venv'];
@@ -117,7 +125,7 @@ export function openWorktree(root, id) {
   return { id: sid, branch, dir, base, linked, continued: true };
 }
 
-const metaFile = (root, id) => path.join(worktreesDir(root), '.meta', `${safeId(id)}.json`);
+const metaFile = (root, id) => path.join(worktreesDir(root), '.meta', `${safeId(bareId(id))}.json`);
 /** What a worktree was made for (role, plan, task) and who last worked in it, so `sanchalak retry` can continue it. */
 export function readWorktreeMeta(root, id) {
   try { return JSON.parse(fs.readFileSync(metaFile(root, id), 'utf8')); } catch { return null; }
@@ -147,7 +155,7 @@ export function listWorktrees(root) {
   for (const block of out.split('\n\n')) {
     const dir = block.match(/^worktree (.+)$/m)?.[1];
     const ref = block.match(/^branch refs\/heads\/(.+)$/m)?.[1];
-    const prefix = [BRANCH_PREFIX, LEGACY_PREFIX].find((p) => ref?.startsWith(p));
+    const prefix = PREFIXES.find((p) => ref?.startsWith(p));
     if (!dir || !prefix) continue;
     const ahead = Number(git(root, ['rev-list', '--count', `HEAD..${ref}`], { allowFail: true }) || 0);
     const dirty = fs.existsSync(dir) && !!(git(dir, ['status', '--porcelain'], { allowFail: true }) || '').trim();
@@ -158,8 +166,7 @@ export function listWorktrees(root) {
 
 /** Remove a task's worktree. The branch is deleted only when merged, unless force. */
 export function removeWorktree(root, id, { force = false } = {}) {
-  const sid = safeId(id);
-  const branch = BRANCH_PREFIX + sid;
+  const sid = safeId(bareId(id));
   const dir = path.join(worktreesDir(root), sid);
   const notes = [];
   if (fs.existsSync(dir)) {
@@ -171,7 +178,7 @@ export function removeWorktree(root, id, { force = false } = {}) {
   const io = path.join(worktreesDir(root), '.io');
   if (fs.existsSync(io)) for (const f of fs.readdirSync(io)) if (f.startsWith(`${sid}-`)) fs.rmSync(path.join(io, f), { recursive: true, force: true });
   fs.rmSync(metaFile(root, sid), { force: true });
-  for (const b of [branch, LEGACY_PREFIX + sid]) if (branchExists(root, b)) {
+  for (const b of PREFIXES.map((p) => p + sid)) if (branchExists(root, b)) {
     if (git(root, ['branch', force ? '-D' : '-d', b], { allowFail: true }) !== null) notes.push(`deleted branch ${b}`);
     else notes.push(`kept branch ${b}: it has commits that are not merged (merge it, or use --force to discard)`);
   }
