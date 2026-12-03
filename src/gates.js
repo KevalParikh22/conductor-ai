@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as git from './git.js';
 import { detectVerify, runVerify } from './verify.js';
 import { globToRegex } from './routing.js';
@@ -146,13 +147,29 @@ const NOT_CONTRACT = new Set(['require', 'import', 'describe', 'test', 'it', 'ex
   'typeof', 'await', 'async', 'return', 'function', 'new', 'throw', 'catch', 'if', 'for', 'while', 'switch', 'fetch', 'console']);
 
 /** Functions and classes the task itself names in code spans: `toQuery(...)`, `new LRUCache(2)`, `class Cart`. */
+// Functions Node's own modules export (execFileSync, readFileSync, createHash…): a task that says "run it with
+// `execFileSync(…)`" is naming a tool to use, not something the worker must define
+let nodeNames;
+const nodeBuiltinNames = () => {
+  if (nodeNames) return nodeNames;
+  nodeNames = new Set();
+  const req = createRequire(import.meta.url);
+  // the everyday modules, not all of builtinModules: loading punycode, sys or wasi prints deprecation warnings
+  for (const m of ['fs', 'fs/promises', 'path', 'os', 'child_process', 'crypto', 'util', 'url', 'http', 'https', 'net', 'events', 'stream',
+    'zlib', 'buffer', 'timers', 'readline', 'assert', 'worker_threads', 'dns', 'querystring', 'module', 'vm', 'perf_hooks', 'async_hooks']) {
+    try { for (const k of Object.keys(req(`node:${m}`))) nodeNames.add(k); } catch { /* not in this Node */ }
+  }
+  return nodeNames;
+};
+
 export function contractNames(section) {
   const names = new Set();
   for (const [, span] of String(section || '').matchAll(/`([^`\n]+)`/g)) {
-    for (const m of span.matchAll(/(?<![\w$.])(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)\s*\(/g)) names.add(m[1]);
+    // a call is name( with nothing between: "PARTIAL (pair: still failing)" is text, not a call
+    for (const m of span.matchAll(/(?<![\w$.])(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)\(/g)) names.add(m[1]);
     for (const m of span.matchAll(/(?:class|new)\s+([A-Z][\w$]*)/g)) names.add(m[1]);
   }
-  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis));
+  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis) && !nodeBuiltinNames().has(n));
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

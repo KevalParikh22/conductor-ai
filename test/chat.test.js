@@ -57,6 +57,9 @@ test('syntax and contract checks', () => {
   assert.deepEqual(syntaxErrors(dir, ['src/a.js', 'b.json', 'src/ok.js', 'gone.js']).map((e) => e.file), ['src/a.js', 'b.json']);
   assert.deepEqual(contractNames("- **acceptance:** `toQuery({ b: 2 })` sorts; `new LRUCache(0)` throws; `encodeURIComponent(x)`; `arr.map(f)`; `keys()`"), ['toQuery', 'LRUCache', 'keys']);
   assert.deepEqual(missingContract(dir, '`toQuery(x)` `new LRUCache(2)` `keys()` `parseCSV(t)`'), ['parseCSV']);
+  // two plans that made every worker fail: a Node built-in to use, and a word before "(" in quoted text
+  assert.deepEqual(contractNames('checks; `node --check` through `execFileSync(process.execPath, [\'--check\', file])`; `createHash(\'sha1\')`'), []);
+  assert.deepEqual(contractNames('set `s.status` to `RESULT: PARTIAL (pair: still failing)` instead'), []);
 });
 
 test('a chat model that answers as if it had tools gets one repair turn, with the chat-only prompt and the project map', async () => {
