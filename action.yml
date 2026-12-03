@@ -1,6 +1,10 @@
 name: Sanchalak review
 description: Review a pull request and report findings
 inputs:
+  mode:
+    description: Run a pull request review or propose a fix for a failed CI run
+    required: false
+    default: review
   providers:
     description: Comma-separated provider names to try
     required: false
@@ -24,12 +28,19 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Review pull request
+    - name: Run Sanchalak
       shell: bash
       env:
+        INPUT_MODE: ${{ inputs.mode }}
         INPUT_PROVIDERS: ${{ inputs.providers }}
         INPUT_SANDBOX: ${{ inputs.sandbox }}
         INPUT_VERIFY: ${{ inputs.verify }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: node "${{ github.action_path }}/scripts/ci-review.mjs"
+      run: |
+        case "$INPUT_MODE" in
+          review) script=ci-review.mjs ;;
+          fix) script=ci-fix.mjs ;;
+          *) echo "Unsupported mode: $INPUT_MODE" >&2; exit 1 ;;
+        esac
+        node "${{ github.action_path }}/scripts/$script"

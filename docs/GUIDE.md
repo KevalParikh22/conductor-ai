@@ -375,6 +375,8 @@ On your machine, use signed-in agents for `build` and APIs for docs, tests and q
 
 **Review every pull request:** copy [`docs/ci/sanchalak-review.yml`](ci/sanchalak-review.yml) into `.github/workflows/`. It reviews the PR diff, runs the repository's verify command, and creates or updates one comment with the verdict and findings. On a fork PR, GitHub withholds secrets and gives the job a read-only token, so only keyless providers run and the result goes to the job summary. Free keyless routes may log prompts; send private code only to providers whose terms you accept.
 
+**Fix a failing CI run:** copy [`docs/ci/sanchalak-fix.yml`](ci/sanchalak-fix.yml) into `.github/workflows/` and change its `workflows: [CI]` value to the `name:` of your CI workflow. After a failed run, Sanchalak reads the failed job logs, tries a targeted fix, runs your repository's verify command, and opens a pull request against the failed branch only when verification passes. It pushes only a new `sanchalak/ci-fix-*` branch to open that PR; it never pushes to your branches, and it refuses runs from forks. The workflow needs `contents: write` to create the fix branch (and `pull-requests: write` to open the PR). Set `OPENROUTER_API_KEY` in the `env:` block if your selected provider needs it; keyless providers can run without it.
+
 **Mixed chains** work anywhere: `"test": ["ollama", "opencode", "kilo-free"]` uses Ollama on your laptop and falls through to Kilo in CI.
 
 ---
