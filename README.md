@@ -8,6 +8,8 @@
 
 ### Your coding agent plans and reviews. Free and cheap models write the code.
 
+Formerly conductor-ai.
+
 [![CI](https://github.com/KevalParikh22/conductor-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/KevalParikh22/conductor-ai/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/package-json/v/KevalParikh22/conductor-ai?color=4f46e5&label=version)](CHANGELOG.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org)
@@ -25,7 +27,7 @@
 > [!NOTE]
 > **Early and moving fast (v0.11, public alpha), solo-maintained.** The full test suite (300+ tests) runs in CI on Linux, macOS and Windows with Node 20, 22 and 24. Day-to-day use with real agents so far is on **Linux**; macOS and Windows pass the same tests but haven't been tried by hand yet, so reports from either are very welcome. The agents it drives change their CLI flags often; each one is a small preset you can override in config.
 >
-> **Not affiliated with** Conductor (conductor.build, a Mac app for parallel Claude Code agents) or Conductor OSS (Orkes, workflow orchestration). The only command is `sanchalak` (`conductor` alone is not used).
+> **Not affiliated with** Conductor (conductor.build, a Mac app for parallel Claude Code agents) or Conductor OSS (Orkes, workflow orchestration). The only command is `sanchalak`.
 
 Your best agent's quota runs out fast when it types every line, and its strength is judgement: planning, design and catching bugs. **Sanchalak** keeps the agent you work in (Claude Code, Codex CLI, Antigravity CLI or OpenCode) as the controller and quality gate, and hands the typing to Antigravity, Codex, OpenCode, free Kilo / OpenRouter / Groq / Gemini models, Kimi or local models. When one hits its limit, the next one takes over.
 
