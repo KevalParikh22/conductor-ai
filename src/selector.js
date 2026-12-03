@@ -8,12 +8,37 @@
 //   - a provider whose recent work mostly failed (< 60%, its reply or sanchalak's checks on it) goes after the reliable
 //     ones, and one whose last 3 attempts all failed (not counting rate limits, which cooldowns handle) goes last;
 //   - under priority speed, the fastest reliable provider goes first, before the free-first rule.
+import path from 'node:path';
 import { readUsage } from './usage.js';
 import { providerKind, providerLocation } from './config.js';
+import { learnedScores, headroomShare } from './learned.js';
 
 const LARGE_BODY = 3000; // characters of task text
 const LARGE_FILES = 3;
 const LARGE_DIFF = 40_000; // bytes
+
+const FILE_LANGUAGES = {
+  c: 'c', cc: 'cpp', cpp: 'cpp', cs: 'csharp', css: 'css', go: 'go', h: 'c', hpp: 'cpp', html: 'html', java: 'java',
+  js: 'javascript', jsx: 'javascript', kt: 'kotlin', kts: 'kotlin', php: 'php', py: 'python', rb: 'ruby', rs: 'rust',
+  scss: 'css', sh: 'shell', sql: 'sql', svelte: 'svelte', swift: 'swift', ts: 'typescript', tsx: 'typescript', vue: 'vue',
+};
+
+/** Most common language in the task files; ties follow the first file in the list. */
+export function taskLang(files = []) {
+  const list = files || [];
+  const counts = new Map();
+  const langOf = (file) => FILE_LANGUAGES[path.extname(String(file)).slice(1).toLowerCase()] || null;
+  for (const file of list) {
+    const lang = langOf(file);
+    if (lang) counts.set(lang, (counts.get(lang) || 0) + 1);
+  }
+  let best = null, max = 0;
+  for (const file of list) {
+    const lang = langOf(file);
+    if (lang && counts.get(lang) > max) { best = lang; max = counts.get(lang); }
+  }
+  return best;
+}
 
 /** "small" or "large", with the reason. */
 export function taskSize({ role, mode, body = '', files = [], diffBytes = 0 }) {
@@ -100,15 +125,27 @@ export function smartOrder(entries, task) {
   const speed = cheapFirst || speedFirst ? stats : {};
   const secs = expectedSeconds(speed, live.map((e) => e.name));
   const fast = (e) => ((cheapFirst || speedFirst) && Object.keys(speed).length ? secs(e.name) : Infinity);
-  const key = (e, i) => (speedFirst ? [bad.has(e.name) ? 1 : 0, unreliable(e), fast(e), group(e), i] : [bad.has(e.name) ? 1 : 0, unreliable(e), group(e), fast(e), i]);
+  const learned = task.learned === false ? {} : learnedScores(live.map((e) => e.name), { role: task.role, size, lang: task.lang });
+  const knownScores = Object.values(learned).map((s) => s.score).sort((a, b) => a - b);
+  const neutralScore = knownScores.length ? knownScores[Math.floor((knownScores.length - 1) / 2)] : 0.5;
+  const quotaShares = task.learned === false ? {} : Object.fromEntries(live.map((e) => [e.name, headroomShare(task.cfg || {}, e.name)]));
+  const learnedKey = (e) => [quotaShares[e.name] < 0.1 ? 1 : 0, -Math.floor((learned[e.name]?.score ?? neutralScore) * 10), -Math.floor((quotaShares[e.name] ?? 1) * 10)];
+  const key = (e, i) => (speedFirst
+    ? [bad.has(e.name) ? 1 : 0, unreliable(e), fast(e), group(e), ...(task.learned === false ? [] : learnedKey(e)), i]
+    : [bad.has(e.name) ? 1 : 0, unreliable(e), group(e), ...(task.learned === false ? [] : learnedKey(e)), fast(e), i]);
   const ranked = live.map((e, i) => ({ e, k: key(e, i) }))
     .sort((a, b) => { for (let j = 0; j < a.k.length; j++) if (a.k[j] !== b.k[j]) return a.k[j] - b.k[j]; return 0; }).map((x) => x.e);
   const chain = [...ranked, ...entries.filter((e) => e.skip)];
   const moved = ranked.some((e, i) => e !== live[i]);
   if (!moved) return { chain: entries, note: '' };
   const parts = [`${size} task (${why}): ${speedFirst ? 'priority speed: fastest reliable first' : cheapFirst ? 'free API models first' : 'agents first'}`];
+  const firstScore = ranked[0] && learned[ranked[0].name];
+  const learnedDecided = !!(firstScore && ranked[1] && Math.floor((learned[ranked[1].name]?.score ?? neutralScore) * 10) < Math.floor(firstScore.score * 10));
+  if (learnedDecided) parts.push(`learned: ${ranked[0].name} ${firstScore.ok}/${firstScore.n} on ${firstScore.level === 'role+size+lang' ? `${size} ${task.lang} ` : firstScore.level === 'role+size' ? `${size} ` : ''}${task.role} tasks`);
+  const lowQuota = ranked.filter((e, i) => (quotaShares[e.name] ?? 1) < 0.1 && live.indexOf(e) < i);
+  if (lowQuota.length) parts.push(`little quota left: ${lowQuota.map((e) => e.name).join(', ')}`);
   const sped = ranked.filter((e) => fast(e) !== Infinity);
-  if (sped.length && ranked[0] && fast(ranked[0]) !== Infinity) parts.push(`fastest reliable first: ${sped.slice(0, 3).map((e) => (speed[e.name] ? `${e.name} ~${Math.round(speed[e.name].median)}s` : `${e.name} (new: no history yet)`)).join(', ')}`);
+  if (sped.length && ranked[0] && fast(ranked[0]) !== Infinity) parts.push(`${learnedDecided ? 'measured speed' : 'fastest reliable first'}: ${sped.slice(0, 3).map((e) => (speed[e.name] ? `${e.name} ~${Math.round(speed[e.name].median)}s` : `${e.name} (new: no history yet)`)).join(', ')}`);
   const weak = live.filter((e) => unreliable(e) && !bad.has(e.name));
   if (weak.length) parts.push(`after the reliable ones: ${weak.map((e) => `${e.name} (${Math.round(stats[e.name].okRate * 100)}% of recent work passed)`).join(', ')}`);
   if (bad.size) parts.push(`moved last: ${[...bad.keys()].join(', ')} (failed 3 times in a row)`);

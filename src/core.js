@@ -18,7 +18,7 @@ import { lessonsPrompt, demoteByLessons, lessonsFromRun, addLesson, resolveLesso
 import { rulesPrompt } from './controllers.js';
 import { recordVerify } from './guard.js';
 import { autoModel, autoFallbacks, cliFallbacks, modelFamily } from './models.js';
-import { smartOrder, taskSize, isFree as isFreeProvider } from './selector.js';
+import { smartOrder, taskSize, taskLang, isFree as isFreeProvider } from './selector.js';
 import { taskProviders, matchRoute, describeRoute } from './routing.js';
 import { compactDiff } from './diffview.js';
 import { snapshot as snapshotLocal } from './localfiles.js';
@@ -63,7 +63,8 @@ export function chooseChain(cfg, role, { provider, chain, section = '', body = '
   if (hit?.providers.length) return { chain: resolveChain(cfg, role, { chain: [...hit.providers, ...own.filter((n) => !hit.providers.includes(n))] }), how: 'route', note: `route ${hit.index + 1}: ${describeRoute(hit.route)}` };
   const base = resolveChain(cfg, role, {});
   if (cfg.settings?.smartSelect === false) return { chain: base, how: 'role', note: '' };
-  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority });
+  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority,
+    lang: taskLang(files), cfg, learned: cfg.settings?.learnedRouting !== false });
   return { chain: pick.chain, how: pick.note ? 'selector' : 'role', note: pick.note };
 }
 /** Commands write workers may run without a permission prompt: the usual build/test tools, the verify command, allowCommands. */
@@ -710,7 +711,8 @@ async function dispatchOnce(cfg, opts) {
         }
         // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
         if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
-          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
+          const lang = taskLang([...(opts.files || []), ...taskFiles(section)]);
+          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, ...(lang ? { lang } : {}), project: path.basename(root),
             ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null,
             ...(res.rateLimit ? { rateLimit: res.rateLimit } : {}) };
           // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
