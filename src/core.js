@@ -433,14 +433,17 @@ async function dispatchOnce(cfg, opts) {
     }
     return packs[k];
   };
+  // E3: a short task that names no files gets up to 3 likely ones as context (never as allowed files); found once per run
+  let likely;
+  const likelyFiles = () => (likely ??= mode === 'write' && settings.promptOptimizer !== false && ![...(opts.files || []), ...taskFiles(section)].length
+    ? thinTaskFiles(work, section || body, { protectedPaths: settings.protectedPaths || [] }) : []);
   // V13: small = a local model's prompt: no project map, a shorter AGENTS.md and context pack, fewer file bytes
   const chatContext = ({ small = false } = {}) => {
     let ctx = '';
     const sections = { agents: 0, notes: 0, map: 0, files: 0, pack: 0 };
     const optimize = settings.promptOptimizer !== false;
     const listedFiles = [...(opts.files || []), ...taskFiles(section)];
-    const thinFiles = mode === 'write' && optimize && listedFiles.length === 0
-      ? thinTaskFiles(work, section || body, { protectedPaths: settings.protectedPaths || [] }) : [];
+    const thinFiles = likelyFiles();
     // squeezed part by part (so section sizes add up), never the file contents: a file may hold its own ``` fences
     const sq = (t) => (optimize ? squeeze(t) : t);
     const agents = path.join(work, 'AGENTS.md');
@@ -586,13 +589,11 @@ async function dispatchOnce(cfg, opts) {
     // the context (same for every attempt and repair turn) comes first, so it can be cached as a prefix (H8)
     const context = inline ? chatContext({ small: local && settings.localPromptProfile !== false }) : { text: '', sections: {} };
     const stable = context.text;
-    const listedFiles = [...(opts.files || []), ...taskFiles(section)];
-    const thinFiles = mode === 'write' && settings.promptOptimizer !== false && listedFiles.length === 0
-      ? thinTaskFiles(work, section || body, { protectedPaths: settings.protectedPaths || [] }) : [];
-    const likelyFiles = thinFiles.length ? `\nLikely relevant files (not listed in the task):\n${thinFiles.map((f) => `- ${f}`).join('\n')}\n` : '';
+    const thinFiles = likelyFiles();
+    const likelyList = thinFiles.length ? `\nLikely relevant files (not listed in the task):\n${thinFiles.map((f) => `- ${f}`).join('\n')}\n` : '';
     const userPrompt = inline
       ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
-      : agentPrompt + likelyFiles + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+      : agentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
     // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
     if (chain.slice(ci + 1).some((x) => !x.skip)) {
       const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });

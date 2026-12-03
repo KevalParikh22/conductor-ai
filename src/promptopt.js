@@ -47,10 +47,15 @@ export function squeeze(text) {
 const wordsIn = (text) => String(text).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9_$]{4,}/g) || [];
 
 /** Suggest existing project files for a short task that does not name any files. */
+// plan field labels and values every task has: matching on them would pick src/build.js for any build task
+const PLAN_WORDS = new Set(['role', 'build', 'test', 'docs', 'review', 'status', 'todo', 'done', 'provider', 'files', 'steps', 'step', 'acceptance', 'verify', 'depends', 'node', 'pass', 'passes', 'task']);
+
 export function thinTaskFiles(root, body, { max = 3, protectedPaths = [] } = {}) {
   const text = String(body || '');
   if (text.length >= 600) return [];
-  const words = new Set(wordsIn(text));
+  // the task's own words: no field labels (**role:**), no `- **eta:** 1h` lines
+  const prose = text.split('\n').filter((l) => !/^\s*-\s*\*\*(role|provider|status|eta|depends on|files|verify)(:\*\*|\*\*:)/i.test(l)).join('\n').replace(/\*\*[a-z ]+:\*\*/gi, ' ');
+  const words = new Set(wordsIn(prose).filter((w) => !PLAN_WORDS.has(w)));
   if (!words.size) return [];
   const map = repoMap(root, { budget: 1 << 20, maxFiles: 400 });
   const ranked = [];

@@ -27,3 +27,14 @@ test('empty tasks and tasks without two matching words produce no suggestions', 
   assert.deepEqual(thinTaskFiles(root, ''), []);
   assert.deepEqual(thinTaskFiles(root, 'improve unrelated behavior'), []);
 });
+
+test('plan field labels never pick files; the task words do', async () => {
+  const { makeRepo } = await import('./helpers.js');
+  const { dir } = makeRepo({ files: {
+    'src/build.js': 'export function buildStatus() {}\n',
+    'src/cart.js': 'export function applyDiscount(cart) {}\nexport function cartTotal(cart) {}\n',
+  } });
+  const section = '### T4: discount rounding\n- **role:** build\n- **status:** todo\n- **steps:** applyDiscount rounds the cart total down\n- **acceptance:**\n  - [ ] cartTotal is in whole cents';
+  const files = thinTaskFiles(dir, section);
+  assert.deepEqual(files, ['src/cart.js']);
+});
