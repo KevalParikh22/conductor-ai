@@ -1,9 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import http from 'node:http';
-import https from 'node:https';
 import { GLOBAL_DIR } from '../util.js';
-import { writeSecrets } from '../config.js';
 
 const DIR = path.join(GLOBAL_DIR, 'team');
 const CONFIG = path.join(DIR, 'config.json');
@@ -15,6 +12,12 @@ const FIELDS = {
   saving: ['type', 'id', 'ts', 'source', 'tokens', 'project'],
 };
 const cleanRecord = (record) => Object.fromEntries((FIELDS[record?.type] || []).filter((k) => Object.hasOwn(record || {}, k)).map((k) => [k, record[k]]));
+
+/** Only https, or plain http to this machine (for testing): records never cross a network unencrypted. */
+export function safeTeamUrl(url) {
+  let u; try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === 'https:' || (u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname));
+}
 
 export function teamConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { return {}; }
@@ -61,6 +64,7 @@ function request(fetcher, url, body, token) {
 export async function syncOutbox({ fetch: fetcher, dryRun = false, now = Date.now, env = process.env } = {}) {
   const cfg = teamConfig(), records = readOutbox();
   if (!cfg.url || !cfg.device_id || !(env[TOKEN] || process.env[TOKEN])) return { sent: 0, duplicates: 0, left: records.length };
+  if (!safeTeamUrl(cfg.url)) return { sent: 0, duplicates: 0, left: records.length, error: `team server address must be https: ${cfg.url}` };
   if (dryRun) return records.reduce((batches, _, i) => i % 500 ? batches : [...batches, { schema: 1, device_id: cfg.device_id, records: records.slice(i, i + 500) }], []);
   if (cfg.next_try && new Date(cfg.next_try).getTime() > now()) return { sent: 0, duplicates: 0, left: records.length };
   let sent = 0, duplicates = 0, failures = 0, remaining = records.length;
@@ -88,14 +92,16 @@ export async function syncOutbox({ fetch: fetcher, dryRun = false, now = Date.no
     const remove = new Map(); for (const line of lines) remove.set(line, (remove.get(line) || 0) + 1);
     const kept = current.filter((line) => { const n = remove.get(line) || 0; if (n) { remove.set(line, n - 1); return false; } return true; });
     if (kept.length) fs.writeFileSync(OUTBOX, kept.join('\n') + '\n', { mode: 0o600 }); else { try { fs.unlinkSync(OUTBOX); } catch { /* already gone */ } }
-    cfg.failures = 0; delete cfg.next_try; saveTeamConfig(cfg);
+    cfg.failures = 0; delete cfg.next_try; cfg.last_sync = new Date(now()).toISOString(); saveTeamConfig(cfg);
   }
   return { sent, duplicates, left: readOutbox().length };
 }
 
-let lastAuto = 0;
+/** After a command: at most once a minute across CLI processes (the time is kept in the team config), 5 s at most. */
 export async function autoSync() {
-  if (process.env.CI || process.argv.includes('--json') || Date.now() - lastAuto < 60_000 || !teamEnabled()) return;
-  lastAuto = Date.now();
+  if (process.env.CI || process.argv.includes('--json') || !teamEnabled()) return;
+  const cfg = teamConfig();
+  if (cfg.last_auto && Date.now() - Date.parse(cfg.last_auto) < 60_000) return;
+  try { saveTeamConfig({ ...cfg, last_auto: new Date().toISOString() }); } catch { return; }
   try { await Promise.race([syncOutbox(), new Promise((resolve) => { const timer = setTimeout(resolve, 5000); timer.unref?.(); })]); } catch { /* never break a run */ }
 }

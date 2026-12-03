@@ -80,3 +80,11 @@ test('lines appended during a sync are kept', async () => {
   assert.equal(result.sent, 1);
   assert.deepEqual(sync.readOutbox(), [run('during')]);
 });
+
+test('only https or a local http address is accepted for the team server', () => {
+  assert.equal(sync.safeTeamUrl('https://team.example.com'), true);
+  assert.equal(sync.safeTeamUrl('http://127.0.0.1:8080'), true);
+  assert.equal(sync.safeTeamUrl('http://localhost'), true);
+  assert.equal(sync.safeTeamUrl('http://team.example.com'), false);
+  assert.equal(sync.safeTeamUrl('not a url'), false);
+});
