@@ -72,7 +72,7 @@ export function headroom(cfg, name, { tokens = 0, now, usage } = {}) {
   return null;
 }
 
-// ---- views: conductor-ai quota, conductor-ai free, and the quota field in status (Q4)
+// ---- views: sanchalak quota, sanchalak free, and the quota field in status (Q4)
 
 const UNIT = { requests: 'requests', tokens: 'tokens' };
 const human = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : String(n));
@@ -104,10 +104,10 @@ export function tightest(q) {
   return out;
 }
 
-/** Text for `conductor-ai quota`. */
+/** Text for `sanchalak quota`. */
 export function formatQuota(q) {
   const names = Object.keys(q);
-  if (!names.length) return 'No enabled provider has known free limits yet. See the free ones you can add: conductor-ai free';
+  if (!names.length) return 'No enabled provider has known free limits yet. See the free ones you can add: sanchalak free';
   const L = [];
   for (const name of names) {
     const s = q[name];
@@ -121,7 +121,7 @@ export function formatQuota(q) {
     }
     if (s.forecast) L.push(`  at your pace (last 7 days) this runs out in about ${inWords(s.forecast.runsOutInMs)}`);
   }
-  L.push('', 'Counts are what conductor-ai sent from this machine; a provider\'s own count wins when it reports one. Your limits: "limits" on a provider in the config.');
+  L.push('', 'Counts are what sanchalak sent from this machine; a provider\'s own count wins when it reports one. Your limits: "limits" on a provider in the config.');
   return L.join('\n');
 }
 
@@ -131,11 +131,11 @@ export function freeProviders(cfg, catalogRows, directory = freeDirectory()) {
     const e = CATALOG[c.id];
     return { id: c.id, name: c.name, label: c.label, category: c.category, added: c.added, enabled: c.enabled,
       key: !c.apiKeyEnv || c.apiKeyOptional ? 'not needed' : c.keySet ? 'set' : 'needed',
-      limits: e.limits || [], free: c.free || '', bonus: e.bonus || null, trains: e.trains, add: c.added ? null : `conductor-ai add ${c.id}` };
+      limits: e.limits || [], free: c.free || '', bonus: e.bonus || null, trains: e.trains, add: c.added ? null : `sanchalak add ${c.id}` };
   });
   const rank = (r) => (r.category === 'local' ? 3 : r.enabled ? 0 : r.added ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
-  // checked by hand, not addable yet: shown after everything conductor-ai can already use
+  // checked by hand, not addable yet: shown after everything sanchalak can already use
   const known = new Set(Object.keys(CATALOG));
   for (const d of directory?.providers || []) {
     if (!d?.id || known.has(d.id)) continue;
@@ -146,7 +146,7 @@ export function freeProviders(cfg, catalogRows, directory = freeDirectory()) {
 }
 
 const limitShort = (l) => `${l.requests ? `${human(l.requests)} requests` : `${human(l.tokens)} tokens`} ${l.per === '5h' ? 'per 5 hours' : l.per === 'hour' ? 'an hour' : `a ${l.per}`}${l.when ? ` (${l.when})` : ''}`;
-/** Text for `conductor-ai free`. */
+/** Text for `sanchalak free`. */
 export function formatFree(rows) {
   const L = [];
   const dir = rows.filter((r) => r.category === 'directory');
@@ -159,10 +159,10 @@ export function formatFree(rows) {
     if (extra.length) L.push(`         ${''.padEnd(16)} ${extra.join(' · ')}`);
   }
   if (dir.length) {
-    L.push('', 'More free providers (not in conductor-ai yet: sign up on their site)');
+    L.push('', 'More free providers (not in sanchalak yet: sign up on their site)');
     for (const r of dir) L.push(`  ${r.label.padEnd(22)} ${r.free}${r.signup ? `  ${r.signup}` : ''}`);
     L.push(`  ${freeDirectory().source || 'Checked on each provider\'s own page'}`);
   }
-  L.push('', 'Limits and bonuses come from each provider\'s own pages (checked dates in docs/providers/). Your use against them: conductor-ai quota');
+  L.push('', 'Limits and bonuses come from each provider\'s own pages (checked dates in docs/providers/). Your use against them: sanchalak quota');
   return L.join('\n');
 }

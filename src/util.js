@@ -2,12 +2,12 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { LEGACY_GLOBAL_DIRS } from './brand.js';
 
+export const envOf = (name, env = process.env) => env[`SANCHALAK_${name}`] ?? env[`CONDUCTOR_AI_${name}`];
 const CONFIG_ROOT = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-export const GLOBAL_DIR = process.env.CONDUCTOR_HOME || path.join(CONFIG_ROOT, 'conductor-ai');
-// shortcut: one-time move of the pre-rename folder ~/.config/conductor; drop this once nobody has the old name
-// Other tools are called "conductor" too (the reason for the rename), so ~/.config/conductor moves only when it holds
-// our own files: a config.json shaped like ours, or our secrets.env.
+export const GLOBAL_DIR = process.env.SANCHALAK_HOME ?? process.env.CONDUCTOR_HOME ?? path.join(CONFIG_ROOT, 'sanchalak');
+// One-time moves of the pre-rename folders under ~/.config; only folders with config.json belong to this app.
 export function isOurOldDir(dir) {
   try {
     if (fs.existsSync(path.join(dir, 'secrets.env'))) return true;
@@ -15,17 +15,33 @@ export function isOurOldDir(dir) {
     return c !== null && typeof c === 'object' && typeof c.version === 'number' && ['providers', 'roles', 'settings', 'controller', 'routes'].some((k) => k in c);
   } catch { return false; }
 }
-if (!process.env.CONDUCTOR_HOME) {
-  const old = path.join(CONFIG_ROOT, 'conductor');
-  try { if (!fs.existsSync(GLOBAL_DIR) && isOurOldDir(old)) fs.renameSync(old, GLOBAL_DIR); } catch { /* keep going without the old settings */ }
+/**
+ * Move a pre-rename settings folder (~/.config/conductor-ai, else ~/.config/conductor) to GLOBAL_DIR, once.
+ * Only the CLI calls this, at start-up: never on import, so loading a module (a test, a library user) can't move a real
+ * home folder. Nothing moves when a home folder is set explicitly, when GLOBAL_DIR already exists, or when the old
+ * folder isn't ours. Returns the folder that was moved, or null.
+ */
+export function migrateGlobalDir({ env = process.env, configRoot = CONFIG_ROOT, target = GLOBAL_DIR } = {}) {
+  if (env.SANCHALAK_HOME !== undefined || env.CONDUCTOR_HOME !== undefined || fs.existsSync(target)) return null;
+  for (const name of LEGACY_GLOBAL_DIRS) {
+    const old = path.join(configRoot, name);
+    if (!isOurOldDir(old)) continue;
+    try { fs.renameSync(old, target); return old; } catch { return null; } // keep going with fresh settings
+  }
+  return null;
 }
 
 /** Marker lines older versions wrote into user files (.gitignore, AGENTS.md, CLAUDE.md, .git/info/exclude), in the new spelling. */
 export const legacyMarkers = (t) => t
-  .replace(/<!-- conductor:/g, '<!-- conductor-ai:')
-  .replace('# >>> conductor: local files, not committed (conductor init --share', '# >>> conductor-ai: local files, not committed (conductor-ai init --share')
-  .replace('# <<< conductor\n', '# <<< conductor-ai\n')
-  .replace('# >>> conductor skills', '# >>> conductor-ai skills').replace('# <<< conductor skills', '# <<< conductor-ai skills');
+  .replace(/<!-- conductor:/g, '<!-- sanchalak:')
+  .replace(/<!-- conductor-ai:/g, '<!-- sanchalak:')
+  .replace(/# >>> conductor-ai:/g, '# >>> sanchalak:')
+  .replace(/# <<< conductor-ai\b/g, '# <<< sanchalak')
+  .replace(/# >>> conductor-ai skills/g, '# >>> sanchalak skills').replace(/# <<< conductor-ai skills/g, '# <<< sanchalak skills')
+  .replace(/conductor-ai init --share/g, 'sanchalak init --share')
+  .replace('# >>> conductor: local files, not committed (conductor init --share', '# >>> sanchalak: local files, not committed (sanchalak init --share')
+  .replace('# <<< conductor\n', '# <<< sanchalak\n')
+  .replace('# >>> conductor skills', '# >>> sanchalak skills').replace('# <<< conductor skills', '# <<< sanchalak skills');
 
 export function readJSON(file, fallback = undefined) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
@@ -57,7 +73,7 @@ export function deepDiff(base, eff) {
   return out;
 }
 
-/** Names of the variables conductor-ai loaded from its secret files (kept away from CLI workers). */
+/** Names of the variables sanchalak loaded from its secret files (kept away from CLI workers). */
 export const SECRET_VARS = new Set();
 
 /** Parse a KEY=VALUE env file. Does not override variables already set, but every key in it counts as a secret. */
@@ -72,14 +88,14 @@ export function loadEnvFile(file) {
     if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
     vars[m[1]] = v;
     if (process.env[m[1]] === undefined) process.env[m[1]] = v;
-    SECRET_VARS.add(m[1]); // also when the shell exports it too: it is still one of conductor-ai's keys
+    SECRET_VARS.add(m[1]); // also when the shell exports it too: it is still one of sanchalak's keys
   }
   return vars;
 }
 
 /**
  * The environment for commands that run project code (verify, plan repro commands, acceptance checks): yours, minus
- * conductor-ai's keys. NODE_TEST_CONTEXT is set when conductor-ai itself runs under node --test.
+ * sanchalak's keys. NODE_TEST_CONTEXT is set when sanchalak itself runs under node --test.
  */
 export function codeEnv() {
   const env = { ...process.env };
@@ -129,7 +145,7 @@ export function runShell(line, opts = {}) {
   return run(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], { ...opts, verbatim: true });
 }
 
-// Worker processes still running: killed with their whole process group if conductor-ai itself is stopped.
+// Worker processes still running: killed with their whole process group if sanchalak itself is stopped.
 const live = new Set();
 function onSignal(sig) {
   for (const k of live) k('SIGKILL');
@@ -147,7 +163,7 @@ function untrack(kill) {
 /**
  * Run a process. Never throws for non-zero exits.
  * On POSIX it runs in its own process group, so a timeout stops the helpers it started too: an agent's child
- * processes can hold its output pipes open, and killing only the agent would leave conductor-ai waiting forever.
+ * processes can hold its output pipes open, and killing only the agent would leave sanchalak waiting forever.
  * idleTimeoutMs stops it when it prints nothing for that long.
  * @returns {Promise<{code:number|null, stdout:string, stderr:string, timedOut:boolean, idle?:boolean, error?:string}>}
  */

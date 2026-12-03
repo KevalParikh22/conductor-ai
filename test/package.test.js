@@ -10,8 +10,8 @@ const allowed = pkg.files.filter((f) => !f.startsWith('!'));
 test('npm pack ships only allowed files: no tests, benchmark, eval solutions, plans, state or secrets', () => {
   const files = packageFiles();
   assert.deepEqual(packageProblems(files, allowed), []);
-  assert.ok(files.includes('bin/conductor-ai.js') && files.includes('src/core.js'), 'the program itself is in');
-  assert.ok(files.some((f) => /^evals\/[^/]+\/hidden\//.test(f)), 'eval tasks are in (conductor-ai eval run needs them)');
+  assert.ok(files.includes('bin/sanchalak.js') && files.includes('src/core.js'), 'the program itself is in');
+  assert.ok(files.some((f) => /^evals\/[^/]+\/hidden\//.test(f)), 'eval tasks are in (sanchalak eval run needs them)');
   assert.ok(files.some((f) => /^evals\/[^/]+\/mutants\//.test(f)), 'mutants are in (they score a task)');
   assert.ok(!files.some((f) => /\/solution\//.test(f)), 'reference solutions are not');
 });
@@ -23,9 +23,9 @@ test('the check catches what must not ship', () => {
 });
 
 test('published docs must not mention the internal account pool', () => {
-  assert.deepEqual(docMentions(['docs/x.md'], () => 'run conductor-ai accounts add'), ['docs/x.md: mentions conductor-ai accounts (internal feature)']);
+  assert.deepEqual(docMentions(['docs/x.md'], () => 'run sanchalak accounts add'), ['docs/x.md: mentions sanchalak accounts (internal feature)']);
   assert.deepEqual(docMentions(['docs/x.md'], () => 'clean'), []);
-  assert.deepEqual(docMentions(['src/a.js'], () => 'conductor-ai accounts'), [], 'only .md files are docs');
+  assert.deepEqual(docMentions(['src/a.js'], () => 'sanchalak accounts'), [], 'only .md files are docs');
   const files = packageFiles();
   assert.deepEqual(docMentions(files, (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), [], 'the real package is clean');
 });

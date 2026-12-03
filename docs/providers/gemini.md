@@ -6,12 +6,12 @@ Google's Gemini models through AI Studio.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that conductor-ai applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Free tier on most models, with daily limits shown in AI Studio. |
 | Key | `GEMINI_API_KEY` from https://aistudio.google.com/api-keys |
 | Endpoint | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | Default model | `gemini-3.8-flash` |
-| conductor-ai name | `gemini-api` |
+| Sanchalak name | `gemini-api` |
 | Privacy | Free-tier prompts are used to improve Google products (paid tier: not used). |
 | Provider docs | https://aistudio.google.com/docs/openai |
 | Checked | 2026-11 |
@@ -19,25 +19,25 @@ Google's Gemini models through AI Studio.
 ## Set up
 
 1. Create an API key: https://aistudio.google.com/api-keys
-2. Add it to conductor-ai. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add gemini
+   sanchalak add gemini
    ```
 3. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
 Save the key (hidden input; or pipe it in):
 ```bash
-conductor-ai keys set GEMINI_API_KEY
+sanchalak keys set GEMINI_API_KEY
 ```
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -48,13 +48,13 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models gemini-api --all`. Put `gemini-api` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models gemini-api --all`. Put `gemini-api` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells conductor-ai where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `gemini-api`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `gemini-api`.
 
 ## Troubleshooting
 
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from, then `conductor-ai keys set GEMINI_API_KEY`.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models gemini-api --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear gemini-api` resets it.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set GEMINI_API_KEY`.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models gemini-api --all`.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear gemini-api` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

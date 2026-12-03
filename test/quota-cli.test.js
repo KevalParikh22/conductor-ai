@@ -1,4 +1,4 @@
-// Quota center (phase 2, Q4): conductor-ai quota, conductor-ai free, and each provider's tightest limit in status.
+// Quota center (phase 2, Q4): sanchalak quota, sanchalak free, and each provider's tightest limit in status.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isolateHome } from './helpers.js';
 
 const home = isolateHome();
-const CLI = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+const CLI = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
 const { loadConfig } = await import('../src/config.js');
 const { statusData } = await import('../src/status.js');
 const { formatQuota, freeProviders, formatFree, tightest, inWords } = await import('../src/quota.js');
@@ -22,9 +22,9 @@ fs.writeFileSync(path.join(home, 'usage.jsonl'), [
   { ts: ago(40), provider: 'kilo-free', kind: 'chat', ok: true },
   { ts: ago(1), kind: 'saving', source: 'diff', tokens: 400 },
 ].map((e) => JSON.stringify(e)).join('\n') + '\n');
-const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, CONDUCTOR_HOME: home, CI: '1' }, encoding: 'utf8' });
+const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, SANCHALAK_HOME: home, CI: '1' }, encoding: 'utf8' });
 
-test('conductor-ai quota shows used / limit, what is left and when it resets; --json parses', () => {
+test('sanchalak quota shows used / limit, what is left and when it resets; --json parses', () => {
   const json = cli('quota', '--json');
   assert.equal(json.status, 0, json.stderr);
   const q = JSON.parse(json.stdout);
@@ -34,11 +34,11 @@ test('conductor-ai quota shows used / limit, what is left and when it resets; --
   assert.match(text, /per hour\s+3 \/ 200 requests\s+197 left, resets in \d+m/);
 });
 
-test('conductor-ai free lists free providers with limits, bonus, data use and the command to add them', () => {
+test('sanchalak free lists free providers with limits, bonus, data use and the command to add them', () => {
   const r = cli('free');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /freemodel\s+key needed\s+1M tokens a month/);
-  assert.match(r.stdout, /conductor-ai add freemodel/);
+  assert.match(r.stdout, /sanchalak add freemodel/);
   assert.match(r.stdout, /bonus: \$50 credit on sign-up/);
   assert.match(r.stdout, /mistral[\s\S]*uses prompts for training/);
   assert.match(r.stdout, /e\.g\. 30 requests a minute/, 'a sentence is not cut at "e.g."');
@@ -61,7 +61,7 @@ test('views: tightest picks the limit closest to running out; empty and wording 
   const q = { limits: [{ per: 'month', requests: { limit: 1000, used: 100, left: 900 } }, { per: 'minute', requests: { limit: 20, used: 19, left: 1 }, resetsInMs: 30_000 }] };
   assert.deepEqual(tightest(q), { per: 'minute', unit: 'requests', left: 1, limit: 20, resetsInMs: 30_000 });
   assert.equal(tightest({ limits: [] }), null);
-  assert.match(formatQuota({}), /conductor-ai free/);
+  assert.match(formatQuota({}), /sanchalak free/);
   assert.equal(inWords(30_000), '1m');
   assert.equal(inWords(3 * 3600e3), '3h');
   assert.equal(inWords(3 * 86400e3), '3 days');
@@ -75,8 +75,8 @@ test('free also lists hand-checked providers that are not in the catalog yet, on
     { id: 'groq', name: 'Groq again', signupUrl: 'https://console.groq.com', free: 'already in the catalog' },
   ] });
   const text = formatFree(rows);
-  assert.match(text, /More free providers \(not in conductor-ai yet: sign up on their site\)\n  Acme AI\s+100 requests a day  https:\/\/acme\.example\/signup/);
+  assert.match(text, /More free providers \(not in sanchalak yet: sign up on their site\)\n  Acme AI\s+100 requests a day  https:\/\/acme\.example\/signup/);
   assert.doesNotMatch(text, /Groq again/);
   assert.equal(rows.filter((r) => r.id === 'groq').length, 1);
-  assert.equal(rows.at(-1).id, 'acme', 'after everything conductor-ai can already use');
+  assert.equal(rows.at(-1).id, 'acme', 'after everything sanchalak can already use');
 });

@@ -51,8 +51,8 @@ export function detectVerify(root, settings = {}) {
 
 export async function runVerify(root, settings, logFile) {
   const cmd = detectVerify(root, settings);
-  if (!cmd) return { status: 'SKIPPED', cmd: '', note: 'no verify command: set it in AGENTS.md or conductor-ai settings' };
-  // verify runs code the worker may have written: it gets your environment minus conductor-ai's API keys
+  if (!cmd) return { status: 'SKIPPED', cmd: '', note: 'no verify command: set it in AGENTS.md or sanchalak settings' };
+  // verify runs code the worker may have written: it gets your environment minus sanchalak's API keys
   const r = await runShell(cmd, { cwd: root, env: codeEnv(), timeoutMs: (settings.timeoutSec || 1200) * 1000 });
   if (logFile) fs.writeFileSync(logFile, `$ ${cmd}\n--- exit ${r.code}\n${r.stdout}\n${r.stderr}`);
   return { status: r.code === 0 ? 'PASS' : 'FAIL', cmd, log: logFile, tail: (r.stdout + r.stderr).split('\n').slice(-25).join('\n') };

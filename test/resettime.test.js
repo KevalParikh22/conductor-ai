@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resetSeconds } from '../src/providers.js';
-import { DEFAULT_SETTINGS } from '../src/presets.js';
+import { isolateHome } from './helpers.js';
+
+isolateHome(); // load app code only with a throwaway settings folder
+const { resetSeconds } = await import('../src/providers.js');
+const { DEFAULT_SETTINGS } = await import('../src/presets.js');
 
 test('resetSeconds reads local clock times and absolute reset timestamps', () => {
   const now = new Date(2026, 10, 22, 14, 0, 0);

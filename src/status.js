@@ -22,7 +22,7 @@ export function statusData(cfg) {
       name, type: p.type, preset: p.preset, model: p.model || '', enabled: !!p.enabled,
       accounts: accountsEnabled() ? accountStatus(cfg, name) : [],
       quota: tightest(quota[name]),
-      location: providerLocation(p), kind: providerKind(p), ready: r.ready && !c, reason: c ? `cooling down until ${untilText(c.until)} (${c.reason}): conductor-ai cooldown --clear ${name}` : optional ? `optional: add ${p.apiKeyEnv} to use it` : r.reason,
+      location: providerLocation(p), kind: providerKind(p), ready: r.ready && !c, reason: c ? `cooling down until ${untilText(c.until)} (${c.reason}): sanchalak cooldown --clear ${name}` : optional ? `optional: add ${p.apiKeyEnv} to use it` : r.reason,
       label: p.type === 'cli' ? (CLI_PRESETS[p.preset]?.label || p.bin) : name, notes: p.notes || '',
     };
   });

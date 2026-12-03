@@ -43,7 +43,7 @@ after(() => server.close());
 const { loadConfig } = await import('../src/config.js');
 const { dispatch, getCooldowns, clearCooldowns, UsageError } = await import('../src/core.js');
 const { runOpenAI } = await import('../src/providers.js');
-process.env.AGY_ARGS_LOG = path.join(fs.mkdtempSync(path.join(fs.realpathSync(process.env.CONDUCTOR_HOME), 'agy-')), 'args.json');
+process.env.AGY_ARGS_LOG = path.join(fs.mkdtempSync(path.join(fs.realpathSync(process.env.SANCHALAK_HOME), 'agy-')), 'args.json');
 
 function cfgFor(dir, extraProviders = {}) {
   const cfg = loadConfig(dir);
@@ -81,7 +81,7 @@ test('build falls back from a rate-limited agent to the next, stashing partial w
   assert.deepEqual(s.changed, ['src/add.js']);
   assert.equal(s.verify.status, 'PASS');
   assert.ok(!fs.existsSync(path.join(dir, 'src/partial.js')), 'partial work must be stashed, not left in the tree');
-  assert.match(git('stash', 'list'), /conductor-ai: failed attempt by antigravity-cli T1/);
+  assert.match(git('stash', 'list'), /sanchalak: failed attempt by antigravity-cli T1/);
   assert.ok(getCooldowns()['antigravity-cli'], 'rate-limited provider cools down');
 
   // second run skips the cooling-down provider without calling it

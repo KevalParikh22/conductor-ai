@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { isolateHome, tmpdir, fakeBins } from './helpers.js';
 
-process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
+process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 const { createUiServer } = await import('../src/ui/server.js');
 const { accountDir, accountKey } = await import('../src/accounts.js');
@@ -14,7 +14,7 @@ test('UI manages global CLI accounts and requires confirmation before deleting a
   const ui = createUiServer({ cwd: dir, token: 'tok' });
   const port = await ui.listen(0);
   const call = async (method, route, body) => {
-    const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-conductor-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-sanchalak-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, json: await r.json() };
   };
   try {
@@ -31,7 +31,7 @@ test('UI manages global CLI accounts and requires confirmation before deleting a
     assert.equal(fs.existsSync(accountDir('codex-cli', 'work2')), true);
     const get = await call('GET', '/api/accounts');
     assert.ok(get.json.providers['codex-cli']);
-    assert.match(fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8'), /conductor-ai accounts login/);
+    assert.match(fs.readFileSync(new URL('../src/ui/index.html', import.meta.url), 'utf8'), /sanchalak accounts login/);
     assert.ok(home);
   } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });
@@ -42,7 +42,7 @@ test('UI account status shows cooldowns and the other account actions work', asy
   const ui = createUiServer({ cwd: dir, token: 'tok' });
   const port = await ui.listen(0);
   const call = async (method, route, body) => {
-    const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-conductor-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: { 'x-sanchalak-token': 'tok', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, json: await r.json() };
   };
   try {
@@ -77,10 +77,10 @@ test('the served UI page has the account badge and the terminal sign-in dialog',
     assert.match(r.headers.get('content-type') || '', /text\/html/);
     const page = await r.text();
     assert.equal(page, html); // the UI server serves this exact page
-    for (const text of ['Supports several accounts', 'data-account-signin', 'conductor-ai never sees your password or token']) {
+    for (const text of ['Supports several accounts', 'data-account-signin', 'sanchalak never sees your password or token']) {
       assert.ok(page.includes(text), `the served page is missing: ${text}`);
     }
-    assert.match(page, /<dialog id="account-signin"[\s\S]*conductor-ai never sees your password or token[\s\S]*<\/dialog>/);
-    assert.ok(page.includes('cmd(`conductor-ai accounts login ${provider} ${label}`)'));
+    assert.match(page, /<dialog id="account-signin"[\s\S]*sanchalak never sees your password or token[\s\S]*<\/dialog>/);
+    assert.ok(page.includes('cmd(`sanchalak accounts login ${provider} ${label}`)'));
   } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
 });

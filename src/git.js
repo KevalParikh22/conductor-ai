@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { CLI, LEGACY_CLI } from './brand.js';
 
 function git(root, args, opts = {}) {
   try {
-    // core.fsmonitor names a program git runs on status/diff: never let a repo's config run one through conductor-ai
+    // core.fsmonitor names a program git runs on status/diff: never let a repo's config run one through sanchalak
     return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, ...opts }).toString();
   } catch (e) {
     if (opts.allowFail) return e.stdout?.toString() ?? '';
@@ -69,12 +70,12 @@ export function diffAgainst(root, base) {
 
 export const diffStat = (root) => git(root, ['diff', '--stat'], { allowFail: true }).trimEnd();
 export const failedStashCount = (root) =>
-  git(root, ['stash', 'list'], { allowFail: true }).split('\n').filter((l) => /conductor(-ai)?: failed attempt/.test(l)).length;
+  git(root, ['stash', 'list'], { allowFail: true }).split('\n').filter((l) => [CLI, ...LEGACY_CLI].some((n) => l.includes(`${n}: failed attempt`))).length;
 
 // ---------------- git control files ----------------
 // .git/config and .git/hooks can make git run programs (hooks, fsmonitor, filters, diff drivers). They are not in
 // `git status`, so a worker that wrote them would go unnoticed and its code would run on the next git command.
-// conductor-ai snapshots them before a worker runs and puts them back afterwards, before it runs git again.
+// sanchalak snapshots them before a worker runs and puts them back afterwards, before it runs git again.
 
 // info/exclude can hide a worker's new files from git status (and so from the scope and evidence checks), and
 // info/attributes can mark files -diff to hide their changes from review

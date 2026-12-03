@@ -2,12 +2,12 @@
 
 # Provider setup guides
 
-conductor-ai can use **47 chat APIs** and **10 coding agents**. Each has a guide below. The quickest way to add any of them:
+Sanchalak can use **47 chat APIs** and **10 coding agents**. Each has a guide below. The quickest way to add any of them:
 
 ```bash
-conductor-ai setup            # finds what you have, adds a free provider, tests
-conductor-ai providers        # everything you can add, with status
-conductor-ai add <name>       # key, model, test, roles: one command
+sanchalak setup            # finds what you have, adds a free provider, tests
+sanchalak providers        # everything you can add, with status
+sanchalak add <name>       # key, model, test, roles: one command
 ```
 
 Not listed? Any OpenAI-compatible endpoint works: see [Adding your own](../PROVIDERS.md#adding-your-own).
@@ -31,75 +31,75 @@ Not listed? Any OpenAI-compatible endpoint works: see [Adding your own](../PROVI
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| Kilo Gateway | optional | ":free" models with no key at all: 200 requests an hour per IP | `conductor-ai add kilo` | [guide](kilo.md) |
-| OVHcloud AI Endpoints | optional | Works without a key at 2 requests a minute per model; a key | `conductor-ai add ovh` | [guide](ovh.md) |
-| Google Gemini API | `GEMINI_API_KEY` | Free tier on most models, with daily limits shown in AI Studio | `conductor-ai add gemini` | [guide](gemini.md) |
-| Groq | `GROQ_API_KEY` | Free plan with per-model limits, e | `conductor-ai add groq` | [guide](groq.md) |
-| FreeModel | `FREEMODEL_API_KEY` | 1M tokens a month, no card; requests stop with HTTP 402 when they run out | `conductor-ai add freemodel` | [guide](freemodel.md) |
-| AgentRouter | `AGENTROUTER_API_KEY` | Free credit for coding use | `conductor-ai add agentrouter` | [guide](agentrouter.md) |
-| Cerebras | `CEREBRAS_API_KEY` | Free accounts with lower per-minute limits | `conductor-ai add cerebras` | [guide](cerebras.md) |
-| NVIDIA NIM | `NVIDIA_API_KEY` | Free for prototyping | `conductor-ai add nvidia` | [guide](nvidia.md) |
-| Cohere | `COHERE_API_KEY` | Trial key: 1000 calls a month, 20 a minute | `conductor-ai add cohere` | [guide](cohere.md) |
+| Kilo Gateway | optional | ":free" models with no key at all: 200 requests an hour per IP | `sanchalak add kilo` | [guide](kilo.md) |
+| OVHcloud AI Endpoints | optional | Works without a key at 2 requests a minute per model; a key | `sanchalak add ovh` | [guide](ovh.md) |
+| Google Gemini API | `GEMINI_API_KEY` | Free tier on most models, with daily limits shown in AI Studio | `sanchalak add gemini` | [guide](gemini.md) |
+| Groq | `GROQ_API_KEY` | Free plan with per-model limits, e | `sanchalak add groq` | [guide](groq.md) |
+| FreeModel | `FREEMODEL_API_KEY` | 1M tokens a month, no card; requests stop with HTTP 402 when they run out | `sanchalak add freemodel` | [guide](freemodel.md) |
+| AgentRouter | `AGENTROUTER_API_KEY` | Free credit for coding use | `sanchalak add agentrouter` | [guide](agentrouter.md) |
+| Cerebras | `CEREBRAS_API_KEY` | Free accounts with lower per-minute limits | `sanchalak add cerebras` | [guide](cerebras.md) |
+| NVIDIA NIM | `NVIDIA_API_KEY` | Free for prototyping | `sanchalak add nvidia` | [guide](nvidia.md) |
+| Cohere | `COHERE_API_KEY` | Trial key: 1000 calls a month, 20 a minute | `sanchalak add cohere` | [guide](cohere.md) |
 
 ## Gateways and aggregators (many models, one key)
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| OpenRouter | `OPENROUTER_API_KEY` | ":free" models: 50 requests a day, or 1000 a day after buying $10 of credits | `conductor-ai add openrouter` | [guide](openrouter.md) |
-| OpenCode Zen | `OPENCODE_API_KEY` | — | `conductor-ai add opencode-zen` | [guide](opencode-zen.md) |
-| Requesty | `REQUESTY_API_KEY` | — | `conductor-ai add requesty` | [guide](requesty.md) |
-| Vercel AI Gateway | `AI_GATEWAY_API_KEY` | Some preview models are free; otherwise credits | `conductor-ai add vercel` | [guide](vercel.md) |
-| Hugging Face | `HF_TOKEN` | Monthly included credits | `conductor-ai add huggingface` | [guide](huggingface.md) |
-| Cloudflare Workers AI | `CLOUDFLARE_API_KEY` | 10,000 Neurons a day free | `conductor-ai add cloudflare` | [guide](cloudflare.md) |
-| Poe | `POE_API_KEY` | — | `conductor-ai add poe` | [guide](poe.md) |
-| AI/ML API | `AIMLAPI_API_KEY` | — | `conductor-ai add aimlapi` | [guide](aimlapi.md) |
+| OpenRouter | `OPENROUTER_API_KEY` | ":free" models: 50 requests a day, or 1000 a day after buying $10 of credits | `sanchalak add openrouter` | [guide](openrouter.md) |
+| OpenCode Zen | `OPENCODE_API_KEY` | — | `sanchalak add opencode-zen` | [guide](opencode-zen.md) |
+| Requesty | `REQUESTY_API_KEY` | — | `sanchalak add requesty` | [guide](requesty.md) |
+| Vercel AI Gateway | `AI_GATEWAY_API_KEY` | Some preview models are free; otherwise credits | `sanchalak add vercel` | [guide](vercel.md) |
+| Hugging Face | `HF_TOKEN` | Monthly included credits | `sanchalak add huggingface` | [guide](huggingface.md) |
+| Cloudflare Workers AI | `CLOUDFLARE_API_KEY` | 10,000 Neurons a day free | `sanchalak add cloudflare` | [guide](cloudflare.md) |
+| Poe | `POE_API_KEY` | — | `sanchalak add poe` | [guide](poe.md) |
+| AI/ML API | `AIMLAPI_API_KEY` | — | `sanchalak add aimlapi` | [guide](aimlapi.md) |
 
 ## Model makers
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| OpenAI | `OPENAI_API_KEY` | — | `conductor-ai add openai` | [guide](openai.md) |
-| Anthropic (Claude API) | `ANTHROPIC_API_KEY` | — | `conductor-ai add anthropic` | [guide](anthropic.md) |
-| xAI (Grok) | `XAI_API_KEY` | — | `conductor-ai add xai` | [guide](xai.md) |
-| Mistral | `MISTRAL_API_KEY` | Free mode keys for testing, rate-limited | `conductor-ai add mistral` | [guide](mistral.md) |
-| DeepSeek | `DEEPSEEK_API_KEY` | — | `conductor-ai add deepseek` | [guide](deepseek.md) |
-| Moonshot (Kimi API) | `MOONSHOT_API_KEY` | — | `conductor-ai add moonshot` | [guide](moonshot.md) |
-| Qwen (Alibaba Model Studio) | `DASHSCOPE_API_KEY` | — | `conductor-ai add qwen` | [guide](qwen.md) |
-| Z.ai (GLM) | `ZAI_API_KEY` | — | `conductor-ai add zhipu` | [guide](zhipu.md) |
-| MiniMax | `MINIMAX_API_KEY` | — | `conductor-ai add minimax` | [guide](minimax.md) |
+| OpenAI | `OPENAI_API_KEY` | — | `sanchalak add openai` | [guide](openai.md) |
+| Anthropic (Claude API) | `ANTHROPIC_API_KEY` | — | `sanchalak add anthropic` | [guide](anthropic.md) |
+| xAI (Grok) | `XAI_API_KEY` | — | `sanchalak add xai` | [guide](xai.md) |
+| Mistral | `MISTRAL_API_KEY` | Free mode keys for testing, rate-limited | `sanchalak add mistral` | [guide](mistral.md) |
+| DeepSeek | `DEEPSEEK_API_KEY` | — | `sanchalak add deepseek` | [guide](deepseek.md) |
+| Moonshot (Kimi API) | `MOONSHOT_API_KEY` | — | `sanchalak add moonshot` | [guide](moonshot.md) |
+| Qwen (Alibaba Model Studio) | `DASHSCOPE_API_KEY` | — | `sanchalak add qwen` | [guide](qwen.md) |
+| Z.ai (GLM) | `ZAI_API_KEY` | — | `sanchalak add zhipu` | [guide](zhipu.md) |
+| MiniMax | `MINIMAX_API_KEY` | — | `sanchalak add minimax` | [guide](minimax.md) |
 
 ## Fast and open-model hosts
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| SambaNova | `SAMBANOVA_API_KEY` | — | `conductor-ai add sambanova` | [guide](sambanova.md) |
-| Together AI | `TOGETHER_API_KEY` | — | `conductor-ai add together` | [guide](together.md) |
-| Fireworks AI | `FIREWORKS_API_KEY` | — | `conductor-ai add fireworks` | [guide](fireworks.md) |
-| DeepInfra | `DEEPINFRA_API_KEY` | — | `conductor-ai add deepinfra` | [guide](deepinfra.md) |
-| Hyperbolic | `HYPERBOLIC_API_KEY` | — | `conductor-ai add hyperbolic` | [guide](hyperbolic.md) |
-| Novita AI | `NOVITA_API_KEY` | — | `conductor-ai add novita` | [guide](novita.md) |
-| Nebius Token Factory | `NEBIUS_API_KEY` | — | `conductor-ai add nebius` | [guide](nebius.md) |
-| Baseten | `BASETEN_API_KEY` | — | `conductor-ai add baseten` | [guide](baseten.md) |
-| Featherless | `FEATHERLESS_API_KEY` | — | `conductor-ai add featherless` | [guide](featherless.md) |
-| Chutes | `CHUTES_API_KEY` | Some models are listed at $0 | `conductor-ai add chutes` | [guide](chutes.md) |
-| Inference.net | `INFERENCE_API_KEY` | — | `conductor-ai add inference-net` | [guide](inference-net.md) |
-| Scaleway Generative APIs | `SCW_SECRET_KEY` | First 1,000,000 tokens free | `conductor-ai add scaleway` | [guide](scaleway.md) |
+| SambaNova | `SAMBANOVA_API_KEY` | — | `sanchalak add sambanova` | [guide](sambanova.md) |
+| Together AI | `TOGETHER_API_KEY` | — | `sanchalak add together` | [guide](together.md) |
+| Fireworks AI | `FIREWORKS_API_KEY` | — | `sanchalak add fireworks` | [guide](fireworks.md) |
+| DeepInfra | `DEEPINFRA_API_KEY` | — | `sanchalak add deepinfra` | [guide](deepinfra.md) |
+| Hyperbolic | `HYPERBOLIC_API_KEY` | — | `sanchalak add hyperbolic` | [guide](hyperbolic.md) |
+| Novita AI | `NOVITA_API_KEY` | — | `sanchalak add novita` | [guide](novita.md) |
+| Nebius Token Factory | `NEBIUS_API_KEY` | — | `sanchalak add nebius` | [guide](nebius.md) |
+| Baseten | `BASETEN_API_KEY` | — | `sanchalak add baseten` | [guide](baseten.md) |
+| Featherless | `FEATHERLESS_API_KEY` | — | `sanchalak add featherless` | [guide](featherless.md) |
+| Chutes | `CHUTES_API_KEY` | Some models are listed at $0 | `sanchalak add chutes` | [guide](chutes.md) |
+| Inference.net | `INFERENCE_API_KEY` | — | `sanchalak add inference-net` | [guide](inference-net.md) |
+| Scaleway Generative APIs | `SCW_SECRET_KEY` | First 1,000,000 tokens free | `sanchalak add scaleway` | [guide](scaleway.md) |
 
 ## Cloud platforms
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| Azure OpenAI | `AZURE_OPENAI_API_KEY` | — | `conductor-ai add azure-openai` | [guide](azure-openai.md) |
-| Amazon Bedrock | `AWS_BEARER_TOKEN_BEDROCK` | — | `conductor-ai add bedrock` | [guide](bedrock.md) |
+| Azure OpenAI | `AZURE_OPENAI_API_KEY` | — | `sanchalak add azure-openai` | [guide](azure-openai.md) |
+| Amazon Bedrock | `AWS_BEARER_TOKEN_BEDROCK` | — | `sanchalak add bedrock` | [guide](bedrock.md) |
 
 ## Local and self-hosted (free, private)
 
 | Provider | Key | Free tier | Add | Guide |
 |---|---|---|---|---|
-| Ollama | none | Free: runs on your machine | `conductor-ai add ollama` | [guide](ollama.md) |
-| LM Studio | none | Free: runs on your machine | `conductor-ai add lmstudio` | [guide](lmstudio.md) |
-| llama.cpp server | optional | Free: runs on your machine | `conductor-ai add llamacpp` | [guide](llamacpp.md) |
-| vLLM | optional | Free: runs on your hardware | `conductor-ai add vllm` | [guide](vllm.md) |
-| LocalAI | optional | Free: runs on your machine | `conductor-ai add localai` | [guide](localai.md) |
-| Jan | none | Free: runs on your machine | `conductor-ai add jan` | [guide](jan.md) |
-| LiteLLM proxy | optional | Free: self-hosted | `conductor-ai add litellm` | [guide](litellm.md) |
+| Ollama | none | Free: runs on your machine | `sanchalak add ollama` | [guide](ollama.md) |
+| LM Studio | none | Free: runs on your machine | `sanchalak add lmstudio` | [guide](lmstudio.md) |
+| llama.cpp server | optional | Free: runs on your machine | `sanchalak add llamacpp` | [guide](llamacpp.md) |
+| vLLM | optional | Free: runs on your hardware | `sanchalak add vllm` | [guide](vllm.md) |
+| LocalAI | optional | Free: runs on your machine | `sanchalak add localai` | [guide](localai.md) |
+| Jan | none | Free: runs on your machine | `sanchalak add jan` | [guide](jan.md) |
+| LiteLLM proxy | optional | Free: self-hosted | `sanchalak add litellm` | [guide](litellm.md) |

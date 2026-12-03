@@ -17,7 +17,7 @@ const { wantProviders, ROUTE_TEMPLATES, resolveTemplate } = await import('../src
 const { controllerWorker } = await import('../src/presets.js');
 const { modelSizeB } = await import('../src/models.js');
 const { detectLocal } = await import('../src/local.js');
-const bin = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+const bin = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
 
 test('setup never turns on the controller\'s own CLI as a worker', () => {
   const { dir } = makeRepo();
@@ -124,7 +124,7 @@ test('init writes the detected verify command into AGENTS.md (Node and PHP)', as
 test('runs list shows verify failures and partial results, not just "done"', async () => {
   const { listRuns } = await import('../src/runs.js');
   const { dir } = makeRepo();
-  const put = (id, s) => { const d = path.join(dir, '.conductor-ai', 'runs', id); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'summary.json'), JSON.stringify({ role: 'build', attempts: [], ...s })); };
+  const put = (id, s) => { const d = path.join(dir, '.sanchalak', 'runs', id); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'summary.json'), JSON.stringify({ role: 'build', attempts: [], ...s })); };
   put('20261107-000001-build', { winner: 'x', status: '## RESULT: DONE', verify: { status: 'FAIL' } });
   put('20261107-000002-build', { winner: 'x', status: '## RESULT: PARTIAL' });
   put('20261107-000003-build', { winner: 'x', status: '## RESULT: DONE', verify: { status: 'PASS' } });
@@ -149,7 +149,7 @@ test('status, doctor and the UI data agree: a default provider with no key is op
 
 test('CLI: a typo gets a suggestion; piped output has no colour codes; long descriptions are cut at a word', () => {
   const run = (...a) => { try { return execFileSync(process.execPath, [bin, ...a], { stdio: 'pipe', env: { ...process.env, FORCE_COLOR: '' } }).toString(); } catch (e) { return e.stderr.toString() + e.stdout.toString(); } };
-  assert.match(run('bulid'), /Did you mean: conductor-ai build\?/);
+  assert.match(run('bulid'), /Did you mean: sanchalak build\?/);
   assert.doesNotMatch(run('xyzzy'), /Did you mean/);
   const list = run('providers');
   assert.doesNotMatch(list, /\x1b\[/, 'no ANSI codes when piped');
@@ -166,18 +166,18 @@ test('UI: the open page lives in the address, and links never drop the token', (
   assert.match(html, /\[data-goto\][^\n]*preventDefault/);
 });
 
-test('switching to Antigravity says how to register conductor-ai with agy, unless it already is', async () => {
+test('switching to Antigravity says how to register sanchalak with agy, unless it already is', async () => {
   const { initProject, agyHasConductor } = await import('../src/init.js');
   const cfgFile = path.join(home, 'agy-mcp.json');
   assert.equal(agyHasConductor(cfgFile), false, 'missing file');
   fs.writeFileSync(cfgFile, '');
   assert.equal(agyHasConductor(cfgFile), false, 'empty file');
-  fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { 'conductor-ai': { command: 'conductor-ai', args: ['mcp'] } } }));
+  fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { 'sanchalak': { command: 'sanchalak', args: ['mcp'] } } }));
   assert.equal(agyHasConductor(cfgFile), true);
   const { dir } = makeRepo();
   const r = initProject(dir, { controller: 'antigravity' });
-  assert.ok(fs.existsSync(path.join(dir, '.agents/skills/conduct-plan/SKILL.md')), 'skills written where agy reads them');
-  assert.ok(r.notes.some((n) => /agy mcp add conductor-ai conductor-ai mcp/.test(n)) || agyHasConductor(), 'register hint unless already registered');
+  assert.ok(fs.existsSync(path.join(dir, '.agents/skills/sanchalak-plan/SKILL.md')), 'skills written where agy reads them');
+  assert.ok(r.notes.some((n) => /agy mcp add sanchalak sanchalak mcp/.test(n)) || agyHasConductor(), 'register hint unless already registered');
 });
 
 test('UI: picking a controller is a project action, not part of Save (Save to global used to be silently overridden)', () => {
@@ -192,7 +192,7 @@ test('init --verify sets the Verify line; without any verify command init says r
   const { dir, git } = makeRepo();
   git('rm', '-q', 'package.json'); git('commit', '-qm', 'no scripts');
   let r = initProject(dir, {});
-  assert.ok(r.notes.some((n) => /No verify command found[\s\S]*unverified[\s\S]*conductor-ai init --verify/.test(n)));
+  assert.ok(r.notes.some((n) => /No verify command found[\s\S]*unverified[\s\S]*sanchalak init --verify/.test(n)));
   r = initProject(dir, { verify: 'make check' });
   assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /^- \*\*Verify \(must pass before any task is "done"\):\*\* `make check`$/m);
   assert.ok(r.lines.some((l) => /updated +AGENTS\.md \(Verify: make check\)/.test(l)));
@@ -207,7 +207,7 @@ test('init --verify sets the Verify line; without any verify command init says r
 test('runs list shows unverified work', async () => {
   const { listRuns, formatRuns } = await import('../src/runs.js');
   const { dir } = makeRepo();
-  const d = path.join(dir, '.conductor-ai', 'runs', '20261111-000001-build'); fs.mkdirSync(d, { recursive: true });
+  const d = path.join(dir, '.sanchalak', 'runs', '20261111-000001-build'); fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, 'summary.json'), JSON.stringify({ role: 'build', mode: 'write', attempts: [], winner: 'x', status: '## RESULT: DONE', verify: { status: 'SKIPPED' }, changed: [] }));
   const rows = listRuns(dir);
   assert.equal(rows[0].state, 'unverified');

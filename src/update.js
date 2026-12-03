@@ -1,9 +1,9 @@
-// E4: tell the user when a newer conductor-ai is on npm. At most one registry request a day, never in CI or when output
+// E4: tell the user when a newer sanchalak is on npm. At most one registry request a day, never in CI or when output
 // isn't a terminal, and never when the user opted out. A failed check is silent and waits a day before trying again.
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
-import { GLOBAL_DIR } from './util.js';
+import { GLOBAL_DIR, envOf } from './util.js';
 import { VERSION } from './version.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -20,7 +20,7 @@ export function newer(a, b) {
 /** The latest version on npm. Sends only the request itself. */
 export function registryLatest({ timeoutMs = 1500 } = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.get('https://registry.npmjs.org/conductor-ai/latest', { headers: { accept: 'application/json' }, timeout: timeoutMs }, (res) => {
+    const req = https.get('https://registry.npmjs.org/sanchalak/latest', { headers: { accept: 'application/json' }, timeout: timeoutMs }, (res) => {
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`registry answered ${res.statusCode}`)); }
       let body = '';
       res.setEncoding('utf8');
@@ -34,7 +34,7 @@ export function registryLatest({ timeoutMs = 1500 } = {}) {
 
 /** { latest, current, newer }, or null when the check is off or failed. */
 export async function checkForUpdate({ now = Date.now(), current = VERSION, fetchLatest = registryLatest, file = path.join(GLOBAL_DIR, 'update.json'), env = process.env, isTTY = process.stdout.isTTY } = {}) {
-  if (env.CI || env.NO_UPDATE_NOTIFIER || env.CONDUCTOR_AI_NO_UPDATE_CHECK || !isTTY) return null;
+  if (env.CI || env.NO_UPDATE_NOTIFIER || envOf('NO_UPDATE_CHECK', env) || !isTTY) return null;
   let cache = {};
   try { cache = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { /* first check */ }
   const result = (latest) => (latest ? { latest, current, newer: newer(latest, current) } : null);
@@ -47,4 +47,4 @@ export async function checkForUpdate({ now = Date.now(), current = VERSION, fetc
 }
 
 /** The one-line notice, or '' when there is nothing newer. */
-export const updateNotice = (u) => (u?.newer ? `conductor-ai ${u.latest} is out (you have ${u.current}): npm install -g conductor-ai@latest · conductor-ai update` : '');
+export const updateNotice = (u) => (u?.newer ? `sanchalak ${u.latest} is out (you have ${u.current}): npm install -g sanchalak@latest · sanchalak update` : '');

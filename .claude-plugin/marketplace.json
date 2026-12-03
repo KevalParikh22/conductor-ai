@@ -1,15 +1,15 @@
 {
-  "name": "conductor-ai",
+  "name": "sanchalak",
   "owner": {
     "name": "Keval Parikh",
     "url": "https://github.com/KevalParikh22"
   },
   "plugins": [
     {
-      "name": "conductor-ai",
+      "name": "sanchalak",
       "source": "./",
-      "description": "Plan, delegate, review and hand off work to cheaper worker LLMs with conductor-ai"
+      "description": "Plan, delegate, review and hand off work to cheaper worker LLMs with sanchalak"
     }
   ],
-  "description": "conductor-ai: one controller plans and reviews, cheaper worker LLMs do the coding"
+  "description": "sanchalak: one controller plans and reviews, cheaper worker LLMs do the coding"
 }

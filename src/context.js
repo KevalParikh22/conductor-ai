@@ -1,11 +1,11 @@
 // What a chat model (no tools) is shown so it doesn't have to guess: a short map of the project, with the names each
-// code file defines. Agents can look for themselves; chat models can't (H7: conductor-ai does the "find" step).
+// code file defines. Agents can look for themselves; chat models can't (H7: sanchalak does the "find" step).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const CODE = /\.(m?js|cjs|jsx|tsx?|py|php|go|rb|java|kt|rs|cs|swift)$/i;
-const SKIP = /(^|\/)(node_modules|vendor|dist|build|coverage|\.git|\.conductor-ai|\.claude|\.agents|\.gemini|docs\/plan)\//;
+const SKIP = /(^|\/)(node_modules|vendor|dist|build|coverage|\.git|\.sanchalak|\.claude|\.agents|\.gemini|docs\/plan)\//;
 const SECRET = /(^|\/)(\.env[^/]*|auth\.json|secrets?\.[^/]+|env\.php|id_[a-z0-9]+|[^/]+\.pem|[^/]+\.key)$/i;
 
 // top-level definitions: export/function/class/const in JS/TS, def/class in Python, function/class in PHP, func in Go
@@ -107,7 +107,7 @@ export function architectureExcerpt(root, files, { budget = 3000 } = {}) {
 }
 
 /**
- * Facts conductor-ai gathers before a worker starts, so it doesn't have to guess or explore blind: the task's files,
+ * Facts sanchalak gathers before a worker starts, so it doesn't have to guess or explore blind: the task's files,
  * who calls the code in them, how the work is checked, and the architecture notes that concern them.
  * kind 'agent': compact (paths and lines to open); kind 'chat': the same, plus caller code lines (it can't open files).
  */
@@ -147,7 +147,7 @@ export function contextPack(root, { files = [], verifyCmd = '', kind = 'agent', 
     if (map) parts.push(`- **Project map** (files and the names they define):\n${map.split('\n').map((l) => `  ${l}`).join('\n')}`);
   }
   if (!parts.length) return '';
-  let text = `\n## Context (gathered by conductor-ai, so you don't have to search)\n${parts.join('\n')}\n`;
+  let text = `\n## Context (gathered by sanchalak, so you don't have to search)\n${parts.join('\n')}\n`;
   if (text.length > budget) text = `${text.slice(0, budget)}\n… (cut to fit)\n`;
   return text;
 }

@@ -85,7 +85,7 @@ test('FreeModel and AgentRouter follow groq in the free catalog with the documen
     model: 'gpt-6.1-sol',
     free: 'Free credit for coding use ($50 on sign-up); the model list changes as capacity comes and goes.',
     privacy: 'Community gateway that relays to upstream providers; its terms forbid using outputs to train models and non-coding bulk use.',
-    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. conductor-ai runs it through the Codex CLI, which it requires.',
+    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. sanchalak runs it through the Codex CLI, which it requires.',
     verified: '2026-11',
   });
 });
@@ -154,13 +154,13 @@ test('URL placeholders must be filled', () => {
 
 test('CLI: providers lists the catalog; keys set reads stdin; add --yes without a key explains what to do', () => {
   const { dir } = makeRepo();
-  const bin = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
-  const run = (args, input) => execFileSync(process.execPath, [bin, ...args], { cwd: dir, input, env: { ...process.env, CONDUCTOR_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
+  const bin = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
+  const run = (args, input) => execFileSync(process.execPath, [bin, ...args], { cwd: dir, input, env: { ...process.env, SANCHALAK_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
   const list = run(['providers', '--json']);
   assert.equal(JSON.parse(list).length, Object.keys(CATALOG).length);
   assert.match(run(['keys', 'set', 'CEREBRAS_API_KEY'], 'csk-test-123\n'), /saved CEREBRAS_API_KEY/);
   assert.match(fs.readFileSync(path.join(home, 'secrets.env'), 'utf8'), /^CEREBRAS_API_KEY=csk-test-123$/m);
-  try { run(['add', 'mistral', '--yes']); assert.fail('should fail without a key'); } catch (e) { assert.match(e.stderr.toString(), /MISTRAL_API_KEY is not set.*conductor-ai keys set MISTRAL_API_KEY/s); }
+  try { run(['add', 'mistral', '--yes']); assert.fail('should fail without a key'); } catch (e) { assert.match(e.stderr.toString(), /MISTRAL_API_KEY is not set.*sanchalak keys set MISTRAL_API_KEY/s); }
 });
 
 test('an API provider with no model gets one picked from its live list when it runs', async () => {

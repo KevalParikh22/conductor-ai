@@ -30,13 +30,13 @@ test('checks at most once a day, and reports a newer version', async () => {
   assert.equal(fetchLatest.calls, 1);
   await checkForUpdate({ ...opts, now: now + DAY + 1 });
   assert.equal(fetchLatest.calls, 2, 'a day later it asks again');
-  assert.match(updateNotice({ latest: '0.15.0', current: '0.14.0', newer: true }), /conductor-ai 0\.15\.0 is out \(you have 0\.14\.0\)/);
+  assert.match(updateNotice({ latest: '0.15.0', current: '0.14.0', newer: true }), /sanchalak 0\.15\.0 is out \(you have 0\.14\.0\)/);
   assert.equal(updateNotice({ latest: '0.14.0', current: '0.14.0', newer: false }), '');
   assert.equal(updateNotice(null), '');
 });
 
 test('never asks in CI, a non-terminal, or when the user opted out', async () => {
-  for (const [env, isTTY] of [[{ CI: 'true' }, true], [{ NO_UPDATE_NOTIFIER: '1' }, true], [{ CONDUCTOR_AI_NO_UPDATE_CHECK: '1' }, true], [{}, false]]) {
+  for (const [env, isTTY] of [[{ CI: 'true' }, true], [{ NO_UPDATE_NOTIFIER: '1' }, true], [{ SANCHALAK_NO_UPDATE_CHECK: '1' }, true], [{}, false]]) {
     const fetchLatest = counter('9.9.9');
     assert.equal(await checkForUpdate({ fetchLatest, file: path.join(tmpdir('upd-'), 'u.json'), env, isTTY }), null);
     assert.equal(fetchLatest.calls, 0, JSON.stringify({ env, isTTY }));
