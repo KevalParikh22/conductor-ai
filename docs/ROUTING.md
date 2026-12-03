@@ -14,6 +14,8 @@ You write this down once instead of typing `--provider` on every command.
 3. **Rules are checked top to bottom, and the first match wins.** Keep risky rules (security, database) at the top, above broad ones like "all `.php` files".
 4. **A task no rule matches** goes to the smart selector as before: free models for small tasks, agents for big ones.
 
+The selector can also use **learned routing**: recent verified outcomes and quota headroom reorder providers within the selector's groups, after your rules and plan pins have selected the chain. It never adds providers. Set `settings.learnedRouting: false` to turn learned routing off.
+
 The full order, highest first:
 
 | # | What decides | Example |
