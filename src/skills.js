@@ -21,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 import { GLOBAL_DIR, legacyMarkers } from './util.js';
 import { PROJECT_DIRNAME, readScope, writeScope } from './config.js';
 import { globToRegex } from './routing.js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execFile } from 'node:child_process';
+import os from 'node:os';
 import { readBlock, writeBlock } from './localfiles.js';
 import { CONTROLLERS } from './presets.js';
 
@@ -39,11 +40,21 @@ export function parseSkill(text) {
   const m = String(text).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   const meta = { metadata: {} };
   let inMeta = false;
-  for (const line of (m?.[1] || '').split(/\r?\n/)) {
+  const lines = (m?.[1] || '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/^metadata:\s*$/.test(line)) { inMeta = true; continue; }
     const kv = line.match(/^(\s*)([\w-]+):\s*(.*)$/);
     if (!kv) continue;
-    const val = kv[3].trim().replace(/^["']|["']$/g, '');
+    let val = kv[3].trim();
+    // YAML block scalars (description: > or |-, then indented lines), common in published skills
+    const block = val.match(/^([>|])[-+]?$/);
+    if (block) {
+      const more = [];
+      while (i + 1 < lines.length && (lines[i + 1].trim() === '' || lines[i + 1].match(/^\s*/)[0].length > kv[1].length)) more.push(lines[++i].trim());
+      while (more.length && more.at(-1) === '') more.pop();
+      val = block[1] === '>' ? more.join(' ').replace(/ {2,}/g, ' ').trim() : more.join('\n');
+    } else val = val.replace(/^["']|["']$/g, '');
     if (inMeta && kv[1].length) meta.metadata[kv[2]] = val;
     else { inMeta = false; meta[kv[2]] = val; }
   }
@@ -102,9 +113,85 @@ export function addSkill(root, src, { scope = 'global', name } = {}) {
   const n = name || parseSkill(fs.readFileSync(skillFile, 'utf8')).name || path.basename(from);
   if (!NAME_RE.test(n)) throw new Error(`"${n}" is not a valid skill name (lowercase letters, digits and dashes)`);
   const dir = path.join(scope === 'project' ? projectSkillsDir(root) : globalSkillsDir(), n);
-  if (isFile) { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(abs, path.join(dir, 'SKILL.md')); } else fs.cpSync(from, dir, { recursive: true });
+  if (isFile) { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(abs, path.join(dir, 'SKILL.md')); } else fs.cpSync(from, dir, { recursive: true, filter: (f) => path.basename(f) !== '.git' }); // a repo that is one skill: not its git history
   return { name: n, dir };
 }
+
+// Skills from GitHub: a repo URL (or a /tree/<ref>/<folder> link into one) is shallow-cloned into a temp folder,
+// searched for skill folders, and the ones you pick are copied in with addSkill. Only github.com over https, with the
+// URL rebuilt from checked parts and passed to git as one argument, so nothing in it reaches a shell.
+const GH_PART = /^[A-Za-z0-9_.-]{1,100}$/;
+/** https://github.com/owner/repo[.git][/tree/<ref>[/<folder>]] → { owner, repo, ref, sub, cloneUrl } (throws on anything else) */
+export function parseGithubUrl(input) {
+  let u;
+  try { u = new URL(String(input).trim()); } catch { throw new Error('paste a GitHub link, like https://github.com/anthropics/skills'); }
+  if (u.protocol !== 'https:' || !/^(www\.)?github\.com$/i.test(u.hostname)) throw new Error('only https://github.com links are supported');
+  const [owner, rawRepo, kind, ref, ...rest] = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const repo = (rawRepo || '').replace(/\.git$/, '');
+  if (!GH_PART.test(owner || '') || !GH_PART.test(repo) || repo === '.' || repo === '..') throw new Error('the link needs an owner and a repository: https://github.com/<owner>/<repo>');
+  if (kind && kind !== 'tree' && kind !== 'blob') throw new Error('link to the repository, or to a folder in it (…/tree/<branch>/<folder>)');
+  if (ref && (!/^[A-Za-z0-9._/-]{1,200}$/.test(ref) || ref.startsWith('-') || ref.includes('..'))) throw new Error(`"${ref}" is not a branch or tag name`);
+  // a blob link points at a file (usually a SKILL.md): its folder is the skill
+  const parts = kind === 'blob' ? rest.slice(0, -1) : rest;
+  if (parts.some((p) => p === '..' || p === '.' || !p)) throw new Error('that folder path is not valid');
+  return { owner, repo, ref: ref || null, sub: parts.join('/'), cloneUrl: `https://github.com/${owner}/${repo}.git` };
+}
+
+/** Skill folders (with a SKILL.md) under dir, at most 5 levels down, skipping .git and node_modules. */
+export function findSkills(dir, sub = '') {
+  const start = path.join(dir, sub);
+  if (!start.startsWith(dir) || !fs.existsSync(start)) throw new Error(sub ? `no folder "${sub}" in the repository` : 'the repository is empty');
+  const out = [];
+  const walk = (d, depth) => {
+    if (fs.existsSync(path.join(d, 'SKILL.md'))) {
+      const s = parseSkill(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'));
+      const name = s.name || path.basename(d === dir ? dir : d);
+      let files = 0; const count = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { if (e.name === '.git') continue; if (e.isDirectory()) count(path.join(x, e.name)); else files++; } };
+      count(d);
+      out.push({ path: path.relative(dir, d).split(path.sep).join('/'), name, description: s.description || '', license: s.license || '', validName: NAME_RE.test(name), otherFiles: files - 1 });
+      return; // a skill's own subfolders are its resources, not more skills
+    }
+    if (depth >= 5) return;
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory() && e.name !== '.git' && e.name !== 'node_modules') walk(path.join(d, e.name), depth + 1);
+  };
+  walk(start, 0);
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Shallow-clone a GitHub link and run fn(dir, parsed) on it; the clone is always removed afterwards.
+ * shortcut: clones again for the install step after the list step, which is fine for skill repos (small, depth 1).
+ */
+export async function withGithubClone(url, fn, { timeoutMs = 90_000, clone = gitClone } = {}) {
+  const g = parseGithubUrl(url);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sanchalak-skills-'));
+  try {
+    await clone(g, path.join(tmp, 'repo'), timeoutMs);
+    return await fn(path.join(tmp, 'repo'), g);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+function gitClone(g, dest, timeoutMs) {
+  const args = ['clone', '--depth', '1', '--quiet', ...(g.ref ? ['--branch', g.ref] : []), '--', g.cloneUrl, dest];
+  return new Promise((ok, bad) => execFile('git', args, { timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (e, _o, err) => {
+    if (!e) return ok();
+    const msg = String(err || e.message);
+    bad(new Error(e.killed ? 'GitHub took too long to answer' : /not found|could not read Username|Authentication/i.test(msg) ? `${g.owner}/${g.repo} was not found, or is private` : /Remote branch .* not found/i.test(msg) ? `no branch or tag "${g.ref}" in ${g.owner}/${g.repo}` : `git clone failed: ${msg.trim().split('\n').pop()}`));
+  }));
+}
+
+/** List the skills a GitHub link holds. → { repo, ref, sub, skills: [...] } */
+export const githubSkills = (url, opts) => withGithubClone(url, (dir, g) => ({ repo: `${g.owner}/${g.repo}`, ref: g.ref, sub: g.sub, skills: findSkills(dir, g.sub) }), opts);
+
+/** Install the picked skill folders (paths from githubSkills) from a GitHub link. → [{ name, dir }] */
+export const installGithubSkills = (root, url, paths, { scope = 'global', ...opts } = {}) => withGithubClone(url, (dir) => {
+  const found = new Map(findSkills(dir).map((s) => [s.path, s]));
+  const pick = [...new Set(paths)];
+  if (!pick.length) throw new Error('pick at least one skill');
+  for (const p of pick) { if (!found.has(p)) throw new Error(`no skill at "${p}" in the repository`); if (!found.get(p).validName) throw new Error(`"${found.get(p).name}" is not a valid skill name (lowercase letters, digits and dashes)`); }
+  const out = pick.map((p) => addSkill(root, path.join(dir, p), { scope }));
+  syncSkills(root);
+  return out;
+}, opts);
 
 /** Delete a skill from the library (and its synced copies in this project). */
 export function removeSkill(root, name, { scope } = {}) {

@@ -241,6 +241,7 @@ function copyIcon(text, done = 'Copied', label = 'Copy') { return `<button class
 let lessonsData = null, rulesData = null, statsData = null, guardData = null; // V3: same actions as the CLI and MCP
 // Skills page: the library, which skill's editor is open, unsaved edits, and a delete waiting for its confirm
 let skillsData = null, skNew = false, skOpen = null, skRm = null; const skDraft = {};
+let skGh = null; // the From GitHub panel: { url, busy: 'find'|'install'|null, found, pick: Set of skill paths, scope }
 function loadSkills() { api('GET', '/api/skills').then((d) => { skillsData = d; if (tab === 'skills') render(); }, (e) => { toast(e.message); skillsData = { skills: [], dirs: { global: '', project: '' } }; if (tab === 'skills') render(); }); }
 const syncNote = (r) => { if (!r) return ''; const n = r.added.length + r.updated.length + r.removed.length; return n ? ` · agents' copies: ${r.added.length} added, ${r.updated.length} updated, ${r.removed.length} removed` : ''; };
 async function skillsCall(path, body, done) { try { skillsData = await api('POST', path, body); render(); toast(done + syncNote(skillsData.sync), 4000); return true; } catch (e) { toast(e.message, 5000); return false; } }
@@ -582,7 +583,7 @@ const views = {
       </table></div>`).join('');
   },
   skills() {
-    const head = `<div class="head"><h1>Skills</h1><span class="spacer"></span><button class="btn primary" id="sk-new-open">${icon('plus')} New skill</button>
+    const head = `<div class="head"><h1>Skills</h1><span class="spacer"></span><button class="btn" id="sk-gh-open">${icon('ext')} From GitHub</button><button class="btn primary" id="sk-new-open">${icon('plus')} New skill</button>
       <p class="sub">One skill library for your controller and every worker. Skills that are on are copied into <span class="mono">.claude/skills</span> and <span class="mono">.agents/skills</span> for agents, and API workers get the text of the ones that match their task.</p></div>`;
     if (!skillsData) { loadSkills(); return head + '<div class="skel t" aria-busy="true"></div>'; }
     const SCOPE = { builtin: ['built in', 'Ships with Sanchalak. Switch it off, or add a skill with the same name to override it.'], global: ['your library', 'All your projects'], project: ['this project', 'Only this project'] };
@@ -601,6 +602,21 @@ const views = {
       </div>
       <p class="note">Leave all three "only" fields empty to give it to every task. You write the instructions next.</p>
       <div class="row"><button class="btn primary" id="sk-create">Create and edit</button><button class="btn ghost" id="sk-new-cancel">Cancel</button></div></div>` : '';
+    const have = new Set(skillsData.skills.filter((x) => x.scope !== 'builtin').map((x) => x.name));
+    const gh = !skGh ? '' : `<div class="card"><h2>Install skills from GitHub</h2>
+      <p class="note" style="margin-top:-4px">Paste a repository, or a link to one folder in it. Sanchalak downloads a copy, lists the skills it holds, and adds the ones you pick.</p>
+      <div class="row"><input id="sk-gh-url" type="text" inputmode="url" placeholder="https://github.com/anthropics/skills" value="${esc(skGh.url)}" style="flex:1;min-width:220px" aria-label="GitHub link" spellcheck="false" autocomplete="off">
+        <button class="btn" id="sk-gh-find" ${skGh.busy ? 'disabled' : ''}>${skGh.busy === 'find' ? 'Looking…' : 'Find skills'}</button><button class="btn ghost" id="sk-gh-cancel">Cancel</button></div>
+      ${skGh.found ? (skGh.found.skills.length ? `<p class="note" style="margin:12px 0 6px">${skGh.found.skills.length} skill${skGh.found.skills.length === 1 ? '' : 's'} in <b>${esc(skGh.found.repo)}</b>${skGh.found.sub ? ` / <span class="mono">${esc(skGh.found.sub)}</span>` : ''}. Pick the ones to add:</p>
+        <div class="ghlist">${skGh.found.skills.map((x) => `<label class="ghrow ${x.validName ? '' : 'bad'}"><input type="checkbox" data-skgh="${esc(x.path)}" ${skGh.pick.has(x.path) ? 'checked' : ''} ${x.validName ? '' : 'disabled'}>
+          <span><b>${esc(x.name)}</b>${have.has(x.name) ? ' <span class="pill warn" title="Installing replaces your copy">replaces yours</span>' : ''}${x.license ? ` <span class="pill">${esc(x.license.length > 40 ? x.license.slice(0, 38) + '…' : x.license)}</span>` : ''}
+            <span class="note ghdesc" title="${esc(x.description)}">${esc(x.description || 'No description')}</span>
+            <span class="note mono" style="display:block">${esc(x.path || '(repository root)')}${x.otherFiles ? ` · ${x.otherFiles} other file${x.otherFiles === 1 ? '' : 's'}` : ''}${x.validName ? '' : ' · name not allowed (lowercase letters, digits and dashes)'}</span></span></label>`).join('')}</div>
+        <div class="callout" style="margin:12px 0">${icon('warn')}<div>A skill tells your agents what to do, and any scripts in its folder can run on this machine when an agent uses it. Only add skills you have read, from people you trust, and check each one's licence.</div></div>
+        <div class="row"><label class="f" for="sk-gh-scope" style="margin:0">Add to</label><select id="sk-gh-scope" style="max-width:260px"><option value="global" ${skGh.scope === 'project' ? '' : 'selected'}>Your library (all projects)</option><option value="project" ${skGh.scope === 'project' ? 'selected' : ''}>This project only</option></select>
+          <button class="btn primary" id="sk-gh-install" ${skGh.pick.size && !skGh.busy ? '' : 'disabled'}>${skGh.busy === 'install' ? 'Installing…' : `Install ${skGh.pick.size || ''} skill${skGh.pick.size === 1 ? '' : 's'}`}</button>
+          ${skGh.found.skills.length > 1 ? `<button class="btn ghost small" id="sk-gh-all">${skGh.pick.size === skGh.found.skills.filter((x) => x.validName).length ? 'Select none' : 'Select all'}</button>` : ''}</div>`
+        : `<p class="note" style="margin-top:12px">No <span class="mono">SKILL.md</span> folders in ${esc(skGh.found.repo)}${skGh.found.sub ? ` / ${esc(skGh.found.sub)}` : ''}.</p>`) : ''}</div>`;
     const list = skillsData.skills;
     const row = (s) => { const [scope, scopeWhy] = SCOPE[s.scope] || [s.scope, '']; const open = skOpen === s.name;
       return `<div class="skill ${s.on ? '' : 'off'}">
@@ -618,7 +634,7 @@ const views = {
                ${skRm === s.name ? `<span class="note">Delete this skill's folder?</span><button class="btn small danger" data-skrm="${esc(s.name)}|${esc(s.scope)}">Delete</button><button class="btn small ghost" id="sk-rm-cancel">Keep</button>` : `<button class="btn small ghost" data-skrmask="${esc(s.name)}">Delete…</button>`}`}</div></div>` : ''}
       </div>`; };
     const on = list.filter((s) => s.on).length;
-    return `${head}${form}
+    return `${head}${gh}${form}
       <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Library</h2><span class="note">${on} of ${list.length} on in this project</span><span class="spacer"></span>
         <button class="btn small" id="sk-sync" title="Copy the skills that are on into .claude/skills and .agents/skills, and remove copies of ones that are off">↻ Sync to agents</button></div>
         ${list.length ? list.map(row).join('') : `<div class="empty">${icon('skills')}<h2>No skills yet</h2><p class="note">A skill is a SKILL.md with instructions your workers follow: conventions, steps, examples. Create one, or add a folder with <span class="mono">sanchalak skills add &lt;folder&gt;</span>.</p></div>`}</div>
@@ -924,7 +940,25 @@ function bind() {
     if (q) $('#set-adv').open = !$('#set-adv').hidden;
   };
   // Skills
-  const sko = $('#sk-new-open'); if (sko) sko.onclick = () => { skNew = true; render(); $('#sk-name').focus(); };
+  const gho = $('#sk-gh-open'); if (gho) gho.onclick = () => { skGh = skGh || { url: '', busy: null, found: null, pick: new Set(), scope: 'global' }; skNew = false; render(); $('#sk-gh-url').focus(); };
+  const ghc = $('#sk-gh-cancel'); if (ghc) ghc.onclick = () => { skGh = null; render(); };
+  const ghu = $('#sk-gh-url'); if (ghu) { ghu.oninput = () => { skGh.url = ghu.value; }; ghu.onkeydown = (e) => { if (e.key === 'Enter') $('#sk-gh-find').click(); }; }
+  const ghs = $('#sk-gh-scope'); if (ghs) ghs.onchange = () => { skGh.scope = ghs.value; };
+  const ghf = $('#sk-gh-find'); if (ghf) ghf.onclick = async () => {
+    const url = skGh.url.trim(); if (!/^https:\/\/(www\.)?github\.com\/[^/]+\/[^/]+/i.test(url)) { toast('Paste a GitHub link, like https://github.com/anthropics/skills'); ghu.focus(); return; }
+    skGh.busy = 'find'; skGh.found = null; render();
+    try { const f = await api('POST', '/api/skills/github', { url }); skGh.found = f; skGh.pick = new Set(f.skills.filter((x) => x.validName).length === 1 ? f.skills.filter((x) => x.validName).map((x) => x.path) : []); }
+    catch (e) { toast(e.message, 6000); }
+    skGh.busy = null; render();
+  };
+  document.querySelectorAll('[data-skgh]').forEach((c) => c.onchange = () => { if (c.checked) skGh.pick.add(c.dataset.skgh); else skGh.pick.delete(c.dataset.skgh); render(); });
+  const gha = $('#sk-gh-all'); if (gha) gha.onclick = () => { const ok = skGh.found.skills.filter((x) => x.validName).map((x) => x.path); skGh.pick = new Set(skGh.pick.size === ok.length ? [] : ok); render(); };
+  const ghi = $('#sk-gh-install'); if (ghi) ghi.onclick = async () => {
+    skGh.busy = 'install'; render();
+    try { const r = await api('POST', '/api/skills/github/install', { url: skGh.url.trim(), paths: [...skGh.pick], scope: skGh.scope }); skillsData = r; skGh = null; render(); toast(`Installed ${r.added.join(', ')}`, 5000); }
+    catch (e) { skGh.busy = null; render(); toast(e.message, 6000); }
+  };
+  const sko = $('#sk-new-open'); if (sko) sko.onclick = () => { skNew = true; skGh = null; render(); $('#sk-name').focus(); };
   const skc = $('#sk-new-cancel'); if (skc) skc.onclick = () => { skNew = false; render(); };
   const skn = $('#sk-create'); if (skn) skn.onclick = async () => {
     const name = $('#sk-name').value.trim(), v = (id) => $(id).value.trim();

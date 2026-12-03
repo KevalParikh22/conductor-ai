@@ -372,6 +372,11 @@ details.adv[open] > summary { margin-bottom: var(--s3); }
 .skill-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .skill.off .skill-txt { opacity: .6; }
 .skill-edit { margin: var(--s3) 0 0 calc(36px + var(--s3)); display: grid; gap: var(--s2); }
+.ghlist { display: grid; gap: 2px; max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s1); }
+.ghrow { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s2); border-radius: var(--r-sm); cursor: pointer; }
+.ghrow:hover { background: var(--panel-2); } .ghrow input { margin-top: 4px; } .ghrow > span { min-width: 0; }
+.ghdesc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.ghrow.bad { opacity: .55; cursor: not-allowed; }
 .skill-edit textarea { width: 100%; font: 13px/1.55 var(--mono); resize: vertical; min-height: 220px; }
 
 /* ---------- responsive ---------- */

@@ -7,7 +7,7 @@ import { loadConfig, findProjectRoot, validateConfig, GLOBAL_CONFIG, GLOBAL_SECR
 import { dispatch, formatSummary, UsageError, clearCooldowns, getCooldowns, chooseChain, extractTask, taskFiles, parseDuration } from '../src/core.js';
 import { runBatch, formatBatch, planBatch } from '../src/batch.js';
 import { listWorktrees, removeWorktree, readWorktreeMeta } from '../src/worktree.js';
-import { listSkills, setSkillOn, newSkill, addSkill, removeSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../src/skills.js';
+import { listSkills, setSkillOn, newSkill, addSkill, githubSkills, installGithubSkills, removeSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../src/skills.js';
 import { statusReport, statusData } from '../src/status.js';
 import { runVerify, detectVerify } from '../src/verify.js';
 import { checkPlan, formatPlanCheck, planWarnings } from '../src/plancheck.js';
@@ -144,7 +144,7 @@ Experimental (works, may change; not covered by the alpha's promises)
 Exit codes: 0 ok · 2 usage/unsafe state · 3 every provider failed (controller takes over) · 4 unverified · 5 waiting for your answer (--provider manual)`;
 
 /** sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync: one skill library for every controller. */
-function skillsCmd(o) {
+async function skillsCmd(o) {
   const root = findProjectRoot();
   const [sub = 'list', name] = o._;
   const scope = o.project ? 'project' : 'global';
@@ -157,7 +157,7 @@ function skillsCmd(o) {
       if (!all.length) {
         console.log(`No skills yet. Your library: ${globalSkillsDir()} (all projects) and ${rel(root, projectSkillsDir(root))} (this project).`);
         console.log('Make one:   sanchalak skills new php-conventions --description "How PHP is written here" --files "*.php"');
-        console.log('Or add one: sanchalak skills add ./path/to/skill-folder');
+        console.log('Or add one: sanchalak skills add ./path/to/skill-folder   (or a GitHub link: sanchalak skills add https://github.com/<owner>/<repo>)');
         return 0;
       }
       console.log('Skills for this project (✓ on, ○ off). Controllers load them natively; workers get the ones that match their task.\n');
@@ -177,6 +177,19 @@ function skillsCmd(o) {
     }
     case 'add': {
       need();
+      if (/^https?:\/\//i.test(name)) { // a GitHub link: list what it holds, install one or (with --all) every skill in it
+        const found = await githubSkills(name);
+        if (!found.skills.length) throw new UsageError(`no SKILL.md folders in ${found.repo}${found.sub ? `/${found.sub}` : ''}`);
+        if (found.skills.length > 1 && !o.all) {
+          console.log(`${found.repo} has ${found.skills.length} skills:\n`);
+          for (const s of found.skills) console.log(`  ${s.name.padEnd(28)} ${fit(s.description, termWidth() - 34)}\n  ${''.padEnd(28)} ${s.path}${s.otherFiles ? ` · ${s.otherFiles} other file${s.otherFiles === 1 ? '' : 's'}` : ''}`);
+          console.log(`\nAdd one with its folder link (…/tree/<branch>/<path>), or all of them with --all.`);
+          return 0;
+        }
+        const added = await installGithubSkills(root, name, found.skills.map((s) => s.path), { scope });
+        console.log(`✓ added ${added.map((a) => a.name).join(', ')} to the ${scope} library from ${found.repo}`);
+        synced(); return 0;
+      }
       const r = addSkill(root, name, { scope, name: o.name });
       console.log(`✓ added ${r.name} to the ${scope} library (${r.dir})`);
       synced(); return 0;
@@ -195,7 +208,7 @@ function skillsCmd(o) {
       return 0;
     }
     case 'sync': synced(); return 0;
-    default: throw new UsageError('usage: sanchalak skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path> [--project] | on|off <name> | rm <name> | sync');
+    default: throw new UsageError('usage: sanchalak skills [list] | new <name> [--project] [--description …] [--files …] [--roles …] | add <path or GitHub link> [--project] [--all] | on|off <name> | rm <name> | sync');
   }
 }
 

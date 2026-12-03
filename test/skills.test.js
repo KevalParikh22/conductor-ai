@@ -16,7 +16,7 @@ fakeBins({
 });
 const { initProject } = await import('../src/init.js');
 const { readBlock } = await import('../src/localfiles.js');
-const { builtinSkillsDir, listSkills, newSkill, setSkillOn, syncSkills, skillsForTask, skillMatches, removeSkill, saveSkill, addSkill, parseSkill } = await import('../src/skills.js');
+const { builtinSkillsDir, listSkills, newSkill, setSkillOn, syncSkills, skillsForTask, skillMatches, removeSkill, saveSkill, addSkill, parseSkill, parseGithubUrl, findSkills, githubSkills, installGithubSkills } = await import('../src/skills.js');
 const { dispatch, clearCooldowns } = await import('../src/core.js');
 const { loadConfig } = await import('../src/config.js');
 const bin = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
@@ -208,4 +208,75 @@ test('built-in skills: karpathy-guidelines is built in, active by default, overr
   assert.ok(overridden);
   assert.equal(overridden.scope, 'global');
   assert.equal(overridden.overrides, true);
+});
+
+test('GitHub links: only https github.com, rebuilt from checked parts; branch and folder come from /tree/ and /blob/ links', () => {
+  assert.deepEqual(parseGithubUrl('https://github.com/anthropics/skills'), { owner: 'anthropics', repo: 'skills', ref: null, sub: '', cloneUrl: 'https://github.com/anthropics/skills.git' });
+  assert.deepEqual(parseGithubUrl('https://github.com/anthropics/skills.git'), parseGithubUrl('https://github.com/anthropics/skills'));
+  const t = parseGithubUrl('https://github.com/anthropics/skills/tree/main/skills/pdf');
+  assert.deepEqual([t.ref, t.sub], ['main', 'skills/pdf']);
+  assert.equal(parseGithubUrl('https://github.com/o/r/blob/v2/a/b/SKILL.md').sub, 'a/b', 'a SKILL.md link means its folder');
+  for (const bad of ['http://github.com/o/r', 'https://gitlab.com/o/r', 'https://github.com/o', 'git@github.com:o/r.git', 'https://github.com/o/r/tree/--upload-pack=x', 'https://github.com/o/r/pulls', 'file:///etc', 'not a url']) {
+    assert.throws(() => parseGithubUrl(bad), Error, bad);
+  }
+});
+
+test('installing skills from a GitHub repo: finds every SKILL.md folder, installs the picked ones, never the .git folder', async () => {
+  const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
+  const src = path.join(home, 'gh-fixture');
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), t); };
+  put('README.md', 'not a skill');
+  put('.git/HEAD', 'ref');
+  put('skills/pdf/SKILL.md', '---\nname: pdf-tools\ndescription: "Work with PDFs"\nlicense: Apache-2.0\n---\nBody');
+  put('skills/pdf/scripts/fill.py', 'print(1)');
+  put('skills/pdf/scripts/nested/SKILL.md', '---\nname: inner\n---\nresource, not a skill of its own');
+  put('skills/Bad Name/SKILL.md', '---\nname: Bad Name\ndescription: x\n---\n');
+  put('node_modules/x/SKILL.md', '---\nname: dep\n---\n');
+  const found = findSkills(src);
+  assert.deepEqual(found.map((x) => [x.path, x.name, x.validName, x.otherFiles]), [['skills/Bad Name', 'Bad Name', false, 0], ['skills/pdf', 'pdf-tools', true, 2]]);
+  assert.equal(found[1].license, 'Apache-2.0');
+  assert.deepEqual(findSkills(src, 'skills/pdf').map((x) => x.path), ['skills/pdf'], 'a folder link narrows the search');
+  assert.throws(() => findSkills(src, 'nope'), /no folder "nope"/);
+
+  // the same flow the UI runs, with the clone replaced by a copy of the fixture (no network in tests)
+  const clone = async (g, dest) => { assert.equal(g.cloneUrl, 'https://github.com/o/r.git'); fs.cpSync(src, dest, { recursive: true }); };
+  const listed = await githubSkills('https://github.com/o/r', { clone });
+  assert.deepEqual([listed.repo, listed.skills.length], ['o/r', 2]);
+  await assert.rejects(installGithubSkills(dir, 'https://github.com/o/r', ['skills/Bad Name'], { clone }), /not a valid skill name/);
+  await assert.rejects(installGithubSkills(dir, 'https://github.com/o/r', ['../../etc'], { clone }), /no skill at/);
+  await assert.rejects(installGithubSkills(dir, 'https://github.com/o/r', [], { clone }), /pick at least one/);
+  const added = await installGithubSkills(dir, 'https://github.com/o/r', ['skills/pdf'], { scope: 'project', clone });
+  assert.deepEqual(added.map((a) => a.name), ['pdf-tools']);
+  const inst = path.join(dir, '.sanchalak', 'skills', 'pdf-tools');
+  assert.ok(fs.existsSync(path.join(inst, 'scripts', 'fill.py')), 'the skill\'s own files come along');
+  assert.ok(listSkills(dir).some((x) => x.name === 'pdf-tools' && x.scope === 'project'));
+
+  // a repository that is itself one skill: its git history is not copied
+  const one = path.join(home, 'gh-one'); fs.mkdirSync(path.join(one, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(one, '.git', 'HEAD'), 'x'); fs.writeFileSync(path.join(one, 'SKILL.md'), '---\nname: solo\ndescription: d\n---\n');
+  await installGithubSkills(dir, 'https://github.com/o/r', [''], { scope: 'project', clone: async (g, dest) => fs.cpSync(one, dest, { recursive: true }) });
+  assert.ok(fs.existsSync(path.join(dir, '.sanchalak', 'skills', 'solo', 'SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(dir, '.sanchalak', 'skills', 'solo', '.git')));
+});
+
+test('the UI server refuses anything but a GitHub link before cloning', async () => {
+  const { createUiServer } = await import('../src/ui/server.js');
+  const { dir } = makeRepo({ files: { '.gitignore': '.sanchalak/\n' } });
+  const ui = createUiServer({ cwd: dir, token: 'tok' });
+  const port = await ui.listen(0);
+  const post = (p, body) => fetch(`http://127.0.0.1:${port}${p}`, { method: 'POST', headers: { 'x-sanchalak-token': 'tok', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    for (const url of ['https://evil.example/o/r', 'file:///etc/passwd', '']) {
+      const r = await post('/api/skills/github', { url });
+      assert.notEqual(r.status, 200, url);
+      assert.match((await r.json()).error, /GitHub|github\.com/);
+    }
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/skills/github`, { method: 'POST', headers: { 'x-sanchalak-token': 'bad' }, body: '{}' })).status, 401);
+  } finally { ui.server.closeAllConnections?.(); ui.server.close(); }
+});
+
+test('SKILL.md descriptions written as YAML blocks (> folded, | literal) read as text, as many published skills use them', () => {
+  const s = parseSkill('---\nname: a\ndescription: >\n  Folded line one\n  and two.\nlicense: MIT\nmetadata:\n  files: "*.php"\n---\nBody');
+  assert.deepEqual([s.description, s.license, s.metadata.files, s.body], ['Folded line one and two.', 'MIT', '*.php', 'Body']);
+  assert.equal(parseSkill('---\nname: b\ndescription: |-\n  Line one\n  Line two\n---\nB').description, 'Line one\nLine two');
 });
