@@ -44,7 +44,7 @@ import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
 import { replay, formatCompare } from '../src/replay.js';
 import { startPlay, runPlay, listPlays, readPlay, playCompareRows } from '../src/playground.js';
-import { listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, runWorkflow } from '../src/workflows.js';
+import { listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, runWorkflow, formatWorkflowRun } from '../src/workflows.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -445,7 +445,8 @@ async function main() {
       }
       if (sub === 'show') {
         if (!name) throw new UsageError('usage: sanchalak workflow show <name>');
-        const wf = loadWorkflow(root, name);
+        let wf;
+        try { wf = loadWorkflow(root, name); } catch (e) { throw new UsageError(e.message); }
         console.log(o.json ? JSON.stringify(wf, null, 2) : `${wf.name}: ${wf.description}\n${wf.steps.map((s, i) => `${i + 1}. ${s.role}${s.review ? ' (review)' : ''}: ${s.task}`).join('\n')}`);
         return 0;
       }
@@ -454,13 +455,13 @@ async function main() {
         if (!wfName || !stepsOpt) throw new UsageError('usage: sanchalak workflow new <name> --steps build,test[,docs] [--review] [--global]');
         const roles = String(stepsOpt).split(',').map((x) => x.trim());
         const wf = { name: wfName, description: `${wfName} workflow`, steps: roles.map((role, i) => ({ role, task: '{{task}}', ...(o.review && i === roles.length - 1 ? { review: true } : {}) })) };
-        saveWorkflow(root, wf, { scope: o.global ? 'global' : 'project' });
+        try { saveWorkflow(root, wf, { scope: o.global ? 'global' : 'project' }); } catch (e) { throw new UsageError(e.message); }
         console.log(`saved ${wfName} workflow (${o.global ? 'global' : 'project'})`);
         return 0;
       }
       if (sub === 'rm') {
         if (!name) throw new UsageError('usage: sanchalak workflow rm <name> [--global]');
-        removeWorkflow(root, name, { ...(o.global ? { scope: 'global' } : {}) });
+        try { removeWorkflow(root, name, { ...(o.global ? { scope: 'global' } : {}) }); } catch (e) { throw new UsageError(e.message); }
         console.log(`removed ${name}`);
         return 0;
       }
@@ -471,7 +472,7 @@ async function main() {
         try { wf = loadWorkflow(root, wfName); } catch (e) { throw new UsageError(e.message); }
         const cfg = loadConfig();
         const result = await runWorkflow(cfg, wf, { task, files: String(o.files || '').split(',').map((x) => x.trim()).filter(Boolean) }, { dispatch, onEvent: o.json ? undefined : (e) => { if (e.type === 'workflow-step' && e.status === 'running') process.stderr.write(`step ${e.index + 1}: ${e.step.role}…\n`); } });
-        console.log(o.json ? JSON.stringify(result, null, 2) : result.steps.map((s, i) => `${i + 1}. ${s.role}: ${s.status}`).join('\n'));
+        console.log(o.json ? JSON.stringify(result, null, 2) : formatWorkflowRun(result));
         return result.steps.every((s) => s.status === 'done') ? 0 : 1;
       }
       throw new UsageError('usage: sanchalak workflow list | show <name> | run <name> "task" | new <name> --steps build,test[,docs] | rm <name>');

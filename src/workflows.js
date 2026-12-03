@@ -139,3 +139,19 @@ export async function runWorkflow(cfg, wf, { task, files = [] } = {}, { dispatch
   }
   return { workflow: wf.name, task, steps, branch };
 }
+
+/** The run as a table: one row per step, then the branch to review and merge. */
+export function formatWorkflowRun(result) {
+  const rows = result.steps.map((st, i) => {
+    const sm = st.summary || {};
+    const tried = (sm.attempts || []).filter((a) => !a.skipped);
+    return [String(i + 1), `${st.role}${st.review ? '+review' : ''}`, sm.winner || '-', st.status === 'skipped' ? 'skipped' : (st.outcome || st.status), sm.verify?.status || '-',
+      sm.changed ? String(sm.changed.length) : '-', tried.length ? `${Math.round(tried.reduce((n, a) => n + (a.seconds || 0), 0))}s` : '-'];
+  });
+  const head = ['step', 'role', 'provider', 'outcome', 'verify', 'files', 'time'];
+  const w = head.map((h, c) => Math.max(h.length, ...rows.map((r) => r[c].length)));
+  const line = (r) => r.map((x, c) => x.padEnd(w[c])).join('  ').trimEnd();
+  const out = [`workflow ${result.workflow}: ${result.task}`, line(head), ...rows.map(line)];
+  if (result.branch) out.push('', `review it with: sanchalak diff ${result.branch}`, `then: git merge --no-ff ${result.branch}`);
+  return out.join('\n');
+}

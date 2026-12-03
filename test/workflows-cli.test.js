@@ -29,7 +29,7 @@ test('workflow CLI creates, lists, shows, protects built-ins, and rejects unknow
   assert.match(r.stdout, /test/);
 
   r = run('workflow', 'rm', 'build-test');
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2, "refusing to remove a built-in is a usage error");
   assert.match(r.stderr, /built in/);
 
   r = run('workflow', 'run', 'missing', 'task');
