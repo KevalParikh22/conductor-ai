@@ -1,0 +1,30 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const posts = (await getCollection('blog')).sort((a, b) => {
+  return new Date(b.data.date).valueOf() - new Date(a.data.date).valueOf();
+});
+---
+
+<Base title="Blog" description="Notes and updates from the Sanchalak project.">
+  <section class="wrap">
+    <p class="label">Sanchalak</p>
+    <h1>Blog</h1>
+    <div class="grid">
+      {posts.map((post) => (
+        <a class="card post-card" href={`${base}blog/${post.id}/`}>
+          <p class="label"><time datetime={new Date(post.data.date).toISOString()}>{new Date(post.data.date).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
+          <h2>{post.data.title}</h2>
+          <p class="muted">{post.data.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .post-card { color: var(--text); text-decoration: none; }
+  .post-card h2 { margin-top: 0; }
+</style>

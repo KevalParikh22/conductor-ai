@@ -10,4 +10,11 @@ const docs = defineCollection({
   }),
 });
 
-export const collections = { docs };
+const blog = defineCollection({
+  loader: glob({
+    pattern: '*.md',
+    base: './src/content/blog',
+  }),
+});
+
+export const collections = { docs, blog };
