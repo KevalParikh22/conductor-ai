@@ -45,3 +45,11 @@ test('dispatch starts its worktree at startAt and records that base', async () =
   assert.equal(fs.readFileSync(path.join(summary.worktree.dir, 'src/result.js'), 'utf8'), 'done');
   removeWorktree(dir, 'T1', { force: true });
 });
+
+test('a start that is not a commit, or looks like an option, is refused before git sees it', async () => {
+  const { makeRepo } = await import('./helpers.js');
+  const { createWorktree } = await import('../src/worktree.js');
+  const { dir } = makeRepo();
+  assert.throws(() => createWorktree(dir, 'bad-1', { start: '--orphan' }), /"--orphan" is not a commit/);
+  assert.throws(() => createWorktree(dir, 'bad-2', { start: 'nope' }), /"nope" is not a commit/);
+});

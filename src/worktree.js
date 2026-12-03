@@ -56,8 +56,11 @@ export function createWorktree(root, id, { replace = false, links = DEFAULT_LINK
     }
     removeWorktree(root, sid, { force: true });
   }
+  // the start must be a commit of this repository: a value like "--orphan" would otherwise reach git as an option
+  const commit = String(start).startsWith('-') ? null : git(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${start}^{commit}`], { allowFail: true })?.trim();
+  if (!commit) throw new Error(`"${start}" is not a commit in this repository`);
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  git(root, ['worktree', 'add', '-q', '-b', branch, dir, start]);
+  git(root, ['worktree', 'add', '-q', '-b', branch, dir, commit]);
   const linked = linkIgnored(root, dir, links);
   // sanchalak's own files (AGENTS.md, skills…) are git-ignored, so the checkout lacks them: copy them in
   const copied = copyIntoWorktree(root, dir);
@@ -69,7 +72,7 @@ export function createWorktree(root, id, { replace = false, links = DEFAULT_LINK
     const add = [...linked, ...copied].map((n) => `/${n}`).filter((l) => !cur.split('\n').includes(l));
     if (add.length) { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.appendFileSync(abs, `${cur && !cur.endsWith('\n') ? '\n' : ''}${add.join('\n')}\n`); }
   }
-  return { id: sid, branch, dir, base: git(root, ['rev-parse', start]).trim(), linked };
+  return { id: sid, branch, dir, base: commit, linked };
 }
 
 /** Symlink the ignored dependency folders (node_modules, .venv…) from the main checkout into `dir`. */
