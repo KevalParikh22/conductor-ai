@@ -140,11 +140,12 @@ export function smartOrder(entries, task) {
   if (!moved) return { chain: entries, note: '' };
   const parts = [`${size} task (${why}): ${speedFirst ? 'priority speed: fastest reliable first' : cheapFirst ? 'free API models first' : 'agents first'}`];
   const firstScore = ranked[0] && learned[ranked[0].name];
-  if (firstScore && ranked[1] && (learned[ranked[1].name]?.score ?? neutralScore) < firstScore.score) parts.push(`learned: ${ranked[0].name} ${firstScore.ok}/${firstScore.n} on ${size} ${task.lang || 'unknown'} ${task.role} tasks`);
+  const learnedDecided = !!(firstScore && ranked[1] && Math.floor((learned[ranked[1].name]?.score ?? neutralScore) * 10) < Math.floor(firstScore.score * 10));
+  if (learnedDecided) parts.push(`learned: ${ranked[0].name} ${firstScore.ok}/${firstScore.n} on ${firstScore.level === 'role+size+lang' ? `${size} ${task.lang} ` : firstScore.level === 'role+size' ? `${size} ` : ''}${task.role} tasks`);
   const lowQuota = ranked.filter((e, i) => (quotaShares[e.name] ?? 1) < 0.1 && live.indexOf(e) < i);
   if (lowQuota.length) parts.push(`little quota left: ${lowQuota.map((e) => e.name).join(', ')}`);
   const sped = ranked.filter((e) => fast(e) !== Infinity);
-  if (sped.length && ranked[0] && fast(ranked[0]) !== Infinity) parts.push(`fastest reliable first: ${sped.slice(0, 3).map((e) => (speed[e.name] ? `${e.name} ~${Math.round(speed[e.name].median)}s` : `${e.name} (new: no history yet)`)).join(', ')}`);
+  if (sped.length && ranked[0] && fast(ranked[0]) !== Infinity) parts.push(`${learnedDecided ? 'measured speed' : 'fastest reliable first'}: ${sped.slice(0, 3).map((e) => (speed[e.name] ? `${e.name} ~${Math.round(speed[e.name].median)}s` : `${e.name} (new: no history yet)`)).join(', ')}`);
   const weak = live.filter((e) => unreliable(e) && !bad.has(e.name));
   if (weak.length) parts.push(`after the reliable ones: ${weak.map((e) => `${e.name} (${Math.round(stats[e.name].okRate * 100)}% of recent work passed)`).join(', ')}`);
   if (bad.size) parts.push(`moved last: ${[...bad.keys()].join(', ')} (failed 3 times in a row)`);
