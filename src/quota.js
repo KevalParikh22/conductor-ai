@@ -116,7 +116,7 @@ export function nearLimit(cfg, name, { now = Date.now(), usage = readUsage(now -
     return { text: `${name}: ${human(limit.left)} of ${human(limit.limit)} ${UNIT[limit.unit]} left this ${limit.per} (resets in ${inWords(limit.resetsInMs)})` };
   }
   const midnight = new Date(now);
-  midnight.setUTCHours(24, 0, 0, 0);
+  midnight.setHours(24, 0, 0, 0); // your local midnight: "runs out today" means your day
   if (q.forecast && q.forecast.runsOutInMs < midnight.getTime() - now) {
     return { text: `${name}: at your pace this runs out in about ${inWords(q.forecast.runsOutInMs)}` };
   }
