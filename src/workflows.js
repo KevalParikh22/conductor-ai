@@ -1,18 +1,29 @@
 // Workflows: reusable, ordered sequences of worker tasks.
 import fs from 'node:fs';
 import path from 'node:path';
-import { GLOBAL_DIR } from './util.js';
+import { GLOBAL_DIR, timestamp } from './util.js';
 import { PROJECT_DIRNAME } from './config.js';
-import { ROLES } from './presets.js';
+import { outcome } from './outcome.js';
+
+export const WORKFLOW_ROLES = ['build', 'fix', 'test', 'docs']; // roles that change code; review is a flag on a step
 
 export const BUILTIN_WORKFLOWS = [
-  { name: 'implement', description: 'Implement a task, then review the changes.', steps: [
+  { name: 'build-test', description: 'Build it, then add tests for it, with an independent review.', steps: [
     { role: 'build', task: '{{task}}' },
-    { role: 'review', task: 'Review the implementation of: {{task}}', review: true },
+    { role: 'test', task: 'Write tests for this change: {{task}}\nWhat the previous step said:\n{{previous}}', review: true },
+  ] },
+  { name: 'fix-test', description: 'Fix the bug, then add a regression test that fails without the fix.', steps: [
+    { role: 'fix', task: '{{task}}' },
+    { role: 'test', task: 'Add a regression test for this fix: {{task}}\nWhat the fix changed:\n{{previous}}' },
+  ] },
+  { name: 'build-test-docs', description: 'Build it, test it, then update the docs.', steps: [
+    { role: 'build', task: '{{task}}' },
+    { role: 'test', task: 'Write tests for this change: {{task}}\nWhat the previous step said:\n{{previous}}' },
+    { role: 'docs', task: 'Update the docs for this change: {{task}}' },
   ] },
 ];
 
-const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const NAME_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const projectWorkflowsDir = (root) => path.join(root, PROJECT_DIRNAME, 'workflows');
 export const globalWorkflowsDir = () => path.join(GLOBAL_DIR, 'workflows');
 const fileFor = (dir, name) => path.join(dir, `${name}.json`);
@@ -25,7 +36,9 @@ export function validateWorkflow(wf) {
   if (!Array.isArray(wf.steps) || wf.steps.length < 1 || wf.steps.length > 8) problems.push('workflow must have 1 to 8 steps');
   for (const [i, step] of (Array.isArray(wf.steps) ? wf.steps : []).entries()) {
     if (!step || typeof step !== 'object' || Array.isArray(step)) { problems.push(`step ${i + 1} must be an object`); continue; }
-    if (!ROLES[step.role]) problems.push(`step ${i + 1} has an unknown role`);
+    if (!WORKFLOW_ROLES.includes(step.role)) problems.push(`step ${i + 1}: role must be ${WORKFLOW_ROLES.join(', ')}`);
+    if (step.provider != null && typeof step.provider !== 'string') problems.push(`step ${i + 1} provider must be a name`);
+    if (step.files != null && (!Array.isArray(step.files) || step.files.some((f) => typeof f !== 'string'))) problems.push(`step ${i + 1} files must be a list of paths`);
     if (typeof step.task !== 'string' || !step.task.trim()) problems.push(`step ${i + 1} needs a task`);
     if (step.review != null && typeof step.review !== 'boolean') problems.push(`step ${i + 1} review must be a boolean`);
   }
@@ -89,22 +102,25 @@ export async function runWorkflow(cfg, wf, { task, files = [] } = {}, { dispatch
   if (problems.length) throw new Error(`invalid workflow: ${problems.join('; ')}`);
   if (typeof dispatch !== 'function') throw new Error('dispatch is required');
   const steps = [];
-  let previous = '', worktreeId = wf.name, branch;
+  // a worktree of this run's own: running the same workflow again never collides with an earlier run
+  let previous = '', branch;
+  const worktreeId = `wf-${wf.name}-${timestamp()}`;
   for (let i = 0; i < wf.steps.length; i++) {
     const step = wf.steps[i];
     const stepTask = fillTemplate(step.task, { task, files: files.join(', '), previous });
     onEvent?.({ type: 'workflow-step', index: i, status: 'running', step });
     try {
       const summary = await dispatch(cfg, {
-        role: step.role, task: stepTask, files,
-        taskId: `${wf.name}-${i + 1}`,
+        role: step.role, task: stepTask, files: step.files || files,
+        ...(step.provider ? { provider: step.provider } : {}),
         worktree: i === 0,
         worktreeId,
         continue: i > 0,
         review: step.review === true,
       });
-      const status = summary?.exitCode === 0 || summary?.winner || summary?.status === 'DONE' || summary?.status === 'RESULT: DONE' ? 'done' : 'failed';
-      const record = { ...step, task: stepTask, status, summary };
+      // done means the run's checks passed, not just that a worker answered
+      const status = summary && outcome(summary) === 'done' ? 'done' : 'failed';
+      const record = { ...step, task: stepTask, status, outcome: summary ? outcome(summary) : null, summary };
       steps.push(record);
       branch ||= summary?.worktree?.branch || summary?.branch;
       if (status === 'failed') {

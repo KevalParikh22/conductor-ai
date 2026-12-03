@@ -9,7 +9,7 @@ process.env.SANCHALAK_HOME = path.join(temp, 'global');
 const { BUILTIN_WORKFLOWS, validateWorkflow, listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, fillTemplate, runWorkflow } = await import('../src/workflows.js');
 const root = path.join(temp, 'project');
 fs.mkdirSync(root, { recursive: true });
-const wf = (name, task = '{{task}}') => ({ name, description: `${name} workflow`, steps: [{ role: 'build', task }, { role: 'review', task: 'review {{previous}}', review: true }, { role: 'test', task: 'check' }] });
+const wf = (name, task = '{{task}}') => ({ name, description: `${name} workflow`, steps: [{ role: 'build', task }, { role: 'test', task: 'review {{previous}}', review: true }, { role: 'test', task: 'check' }] });
 
 test('fills task, files, and previous template variables', () => {
   assert.equal(fillTemplate('{{task}}: {{files}} / {{previous}}', { task: 'ship', files: 'a.js, b.js', previous: 'done' }), 'ship: a.js, b.js / done');
@@ -24,7 +24,7 @@ test('runs ordered steps on one worktree and passes review mode', async () => {
     onEvent: (e) => events.push(e),
     dispatch: async (_cfg, opts) => {
       calls.push(opts);
-      return { exitCode: 0, report: 'report.md', worktree: { branch: 'sanchalak/chain' } };
+      return { winner: 'codex-cli', status: '## RESULT: DONE', report: 'report.md', worktree: { branch: 'sanchalak/chain' } };
     },
   });
   assert.equal(calls[0].worktree, true);
@@ -42,7 +42,7 @@ test('runs ordered steps on one worktree and passes review mode', async () => {
 test('a failed step stops the workflow and skips remaining steps', async () => {
   let calls = 0;
   const result = await runWorkflow({ root }, wf('stop'), { task: 'do it' }, {
-    dispatch: async () => ({ exitCode: ++calls === 2 ? 1 : 0 }),
+    dispatch: async () => (++calls === 2 ? { winner: null } : { winner: 'codex-cli', status: '## RESULT: DONE' }),
   });
   assert.equal(calls, 2);
   assert.deepEqual(result.steps.map((s) => s.status), ['done', 'failed', 'skipped']);
@@ -60,7 +60,7 @@ test('project workflows override global workflows, which override built-ins', ()
 });
 
 test('validates role, step-count boundaries, and workflow name', () => {
-  assert.match(validateWorkflow({ ...wf('bad-role'), steps: [{ role: 'nope', task: 'x' }] }).join(' '), /unknown role/);
+  assert.match(validateWorkflow({ ...wf('bad-role'), steps: [{ role: 'nope', task: 'x' }] }).join(' '), /role must be build, fix, test, docs/);
   assert.match(validateWorkflow({ ...wf('zero'), steps: [] }).join(' '), /1 to 8/);
   assert.match(validateWorkflow({ ...wf('many'), steps: Array(9).fill({ role: 'build', task: 'x' }) }).join(' '), /1 to 8/);
   assert.match(validateWorkflow(wf('Bad_Name')).join(' '), /name/);
@@ -77,4 +77,27 @@ test('load and remove saved workflow', () => {
   assert.equal(loadWorkflow(root, 'temporary').name, 'temporary');
   assert.equal(removeWorkflow(root, 'temporary').source, 'project');
   assert.throws(() => loadWorkflow(root, 'temporary'), /no workflow/);
+});
+
+test('each run gets its own worktree, steps pass their provider and files, and the built-ins are the planned ones', async () => {
+  const ids = [];
+  const flow = { name: 'twice', description: 'x', steps: [{ role: 'build', task: '{{task}}', provider: 'kilo-free', files: ['src/x.js'] }] };
+  for (let i = 0; i < 2; i++) {
+    await runWorkflow({ root }, flow, { task: 't', files: ['src/a.js'] }, { dispatch: async (_c, o) => { ids.push(o); return { winner: 'kilo-free', status: '## RESULT: DONE' }; } });
+    await new Promise((r) => setTimeout(r, 1100));
+  }
+  assert.notEqual(ids[0].worktreeId, ids[1].worktreeId);
+  assert.match(ids[0].worktreeId, /^wf-twice-/);
+  assert.equal(ids[0].provider, 'kilo-free');
+  assert.deepEqual(ids[0].files, ['src/x.js']);
+  assert.deepEqual(BUILTIN_WORKFLOWS.map((w) => w.name), ['build-test', 'fix-test', 'build-test-docs']);
+  for (const w of BUILTIN_WORKFLOWS) assert.deepEqual(validateWorkflow(w), [], w.name);
+});
+
+test('a step whose checks failed is not done, even though a worker answered', async () => {
+  const result = await runWorkflow({ root }, { name: 'checks', description: 'x', steps: [{ role: 'build', task: 'a' }, { role: 'test', task: 'b' }] }, { task: 't' }, {
+    dispatch: async () => ({ winner: 'codex-cli', status: '## RESULT: DONE', verify: { status: 'FAIL' } }),
+  });
+  assert.deepEqual(result.steps.map((x) => x.status), ['failed', 'skipped']);
+  assert.equal(result.steps[0].outcome, 'verify-failed');
 });
