@@ -43,6 +43,7 @@ import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount,
 import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
 import { replay, formatCompare } from '../src/replay.js';
+import { startPlay, runPlay, listPlays, readPlay, playCompareRows } from '../src/playground.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -120,6 +121,8 @@ Work (normally called by the controller)
   sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
   sanchalak retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
   sanchalak replay <run> --provider a,b [--json]       compare providers on the original task
+  sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]   compare workers on one task
+  sanchalak playground list | show <id>                inspect playground runs
   sanchalak worktree [list] | rm <id>|--all [--force]
   sanchalak help <question>            ask about this setup
 
@@ -267,7 +270,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'help'];
+const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'playground', 'help'];
 
 async function notifyLimitAlerts(cfg) {
   // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
@@ -404,6 +407,30 @@ async function main() {
 
   switch (cmd) {
     case 'update': return update(o);
+    case 'playground': {
+      const [sub, ...rest] = o._;
+      const root = findProjectRoot();
+      if (sub === 'list') {
+        const plays = listPlays(root);
+        console.log(o.json ? JSON.stringify(plays, null, 2) : plays.length ? plays.map((p) => `${p.id}  ${p.state}  ${p.task}`).join('\n') : 'No playground runs yet.');
+        return 0;
+      }
+      if (sub === 'show') {
+        const play = readPlay(root, rest[0]);
+        if (!play) throw new UsageError(`no playground run matches "${rest[0] || ''}"`);
+        console.log(o.json ? JSON.stringify(play, null, 2) : formatCompare(playCompareRows(root, play)));
+        return 0;
+      }
+      const task = [sub, ...rest].filter(Boolean).join(' ');
+      if (!task || !o.provider) throw new UsageError('usage: sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]');
+      const cfg = loadConfig();
+      const play = startPlay(root, { task, role: o.role || 'build', files: String(o.files || '').split(',').filter(Boolean), providers: String(o.provider).split(',').map((x) => x.trim()).filter(Boolean) });
+      await runPlay(cfg, play, { dispatch, concurrency: Number(o.concurrency) || 2,
+        compactDiff: (_root, summary) => summary?.worktree?.base && summary?.worktree?.branch
+          ? compactDiff(_root, { range: `${summary.worktree.base}...${summary.worktree.branch}` }) : null });
+      console.log(o.json ? JSON.stringify(play, null, 2) : formatCompare(playCompareRows(root, play)));
+      return play.state === 'done' ? 0 : 1;
+    }
     case 'replay': {
       const id = o._[0];
       if (!id || !o.provider) throw new UsageError('usage: sanchalak replay <run> --provider a,b [--json]');
