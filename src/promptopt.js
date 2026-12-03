@@ -1,3 +1,6 @@
+import { repoMap } from './context.js';
+import { isProtected } from './files.js';
+
 /** Remove controller and generic team instructions that chat workers do not need. */
 export function workerAgentsMd(text) {
   let out = String(text || '');
@@ -40,4 +43,25 @@ export function squeeze(text) {
     blanks = 0;
     return line;
   }).filter((line) => line !== null).join('\n');
+}
+const wordsIn = (text) => String(text).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9_$]{4,}/g) || [];
+
+/** Suggest existing project files for a short task that does not name any files. */
+export function thinTaskFiles(root, body, { max = 3, protectedPaths = [] } = {}) {
+  const text = String(body || '');
+  if (text.length >= 600) return [];
+  const words = new Set(wordsIn(text));
+  if (!words.size) return [];
+  const map = repoMap(root, { budget: 1 << 20, maxFiles: 400 });
+  const ranked = [];
+  for (const line of map.split('\n')) {
+    const match = line.match(/^([^:]+):\s*(.*)$/);
+    if (!match || match[1] === 'other files' || match[1].startsWith('…') || isProtected(match[1], protectedPaths)) continue;
+    const file = match[1];
+    let score = 0;
+    for (const word of new Set(wordsIn(`${file} ${match[2]}`))) if (words.has(word)) score++;
+    if (score >= 2) ranked.push({ file, score });
+  }
+  ranked.sort((a, b) => b.score - a.score);
+  return ranked.slice(0, Math.max(0, Math.min(3, Number.isFinite(max) ? Math.floor(max) : 3))).map((x) => x.file);
 }
