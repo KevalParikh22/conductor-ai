@@ -1,0 +1,49 @@
+---
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import Base from '../../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const catalog = JSON.parse(readFileSync(resolve(process.cwd(), '../data/live-catalog.json'), 'utf8'));
+const providers = Object.entries(catalog.providers)
+  .filter(([, provider]) => provider.category === 'free' || provider.free)
+  .map(([id, provider]) => ({ id, ...provider }));
+const training = (value) => value === false ? 'no' : value === true ? 'yes' : value === 'may' ? 'may' : 'unknown';
+const limitText = (limits = []) => limits.map(({ requests, tokens, per }) => {
+  const amount = requests ?? tokens;
+  const unit = requests !== undefined ? 'requests' : 'tokens';
+  return `${amount} ${unit} per ${per}`;
+}).join('; ') || 'See provider limits';
+---
+
+<Base title="Free providers" description="Free provider options in Sanchalak, with limits and training policies from the live catalog.">
+  <section class="wrap">
+    <p class="label">Providers</p>
+    <h1>Free providers</h1>
+    <p>Free tiers and model availability can change. The catalog is scanned weekly; every entry is checked on the provider’s own page.</p>
+    <table>
+      <thead><tr><th scope="col">Provider</th><th scope="col">What’s free</th><th scope="col">Limits</th><th scope="col">Prompts used for training</th><th scope="col">Keys and setup</th></tr></thead>
+      <tbody>
+        {providers.map((provider) => <tr>
+          <th scope="row">{provider.label}</th>
+          <td>{provider.free || 'Free provider option'}</td>
+          <td>{limitText(provider.limits)}</td>
+          <td>{training(provider.trains)}</td>
+          <td><a href={provider.keyUrl}>Key page</a><br /><code>sanchalak add {provider.id}</code></td>
+        </tr>)}
+      </tbody>
+    </table>
+
+    <h2>Other free plans</h2>
+    <p>These directory entries are checked separately from the provider catalog.</p>
+    <div class="grid">
+      {catalog.freeDirectory.providers.map((provider) => <article class="card">
+        <h3>{provider.name}</h3>
+        <p>{provider.free}</p>
+        <p class="muted">Verified {provider.verified}</p>
+        <p><a href={provider.url}>Provider site</a> · <a href={provider.signupUrl}>Get access</a></p>
+      </article>)}
+    </div>
+    <p class="muted">Directory updated {catalog.freeDirectory.updated}.</p>
+  </section>
+</Base>
