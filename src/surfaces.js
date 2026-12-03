@@ -30,6 +30,7 @@ export const ACTIONS = [
   { id: 'doctor', title: 'Check installs, keys, live answers and permissions', cli: 'sanchalak doctor [--live]', mcp: 'sanchalak_doctor', ui: 'POST /api/test' },
   { id: 'guard', title: "Block the controller's commit while verify fails", cli: 'sanchalak guard [on|off|status]', mcp: { na: "a controller must not be able to switch off its own guard" }, ui: 'GET /api/guard' },
   { id: 'providers', title: 'Add a provider from the catalog', cli: 'sanchalak add <id> · sanchalak providers', mcp: { na: 'needs an API key: never through a model' }, ui: 'POST /api/providers/add' },
+  { id: 'catalog', title: 'Inspect or refresh the live provider catalog', cli: 'sanchalak catalog [status|refresh]', mcp: { na: 'catalog refresh is a machine-level network action' }, ui: { na: 'the catalog is loaded automatically by the CLI' } },
   { id: 'accounts', internal: true, title: 'Several signed-in accounts for one CLI (Codex, Claude Code): add, sign in, check, order', cli: 'sanchalak accounts [add|login|check|rename|rm|order|on|off]', mcp: { na: 'accounts are your own logins: sanchalak_status shows them, only you change them' }, ui: 'GET /api/accounts' },
   { id: 'keys', title: 'Set or remove API keys', cli: 'sanchalak keys', mcp: { na: 'secrets never pass through a model' }, ui: 'PUT /api/secrets' },
   { id: 'models', title: "A provider's current models", cli: 'sanchalak models <provider>', mcp: { na: 'part of setup, not of a task' }, ui: 'POST /api/provider-models' },

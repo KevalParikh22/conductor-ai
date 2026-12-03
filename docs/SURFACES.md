@@ -27,6 +27,7 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Check installs, keys, live answers and permissions | `sanchalak doctor [--live]` | `sanchalak_doctor` | `POST /api/test` |
 | Block the controller's commit while verify fails | `sanchalak guard [on\|off\|status]` | — *a controller must not be able to switch off its own guard* | `GET /api/guard` |
 | Add a provider from the catalog | `sanchalak add <id> · sanchalak providers` | — *needs an API key: never through a model* | `POST /api/providers/add` |
+| Inspect or refresh the live provider catalog | `sanchalak catalog [status\|refresh]` | — *catalog refresh is a machine-level network action* | — *the catalog is loaded automatically by the CLI* |
 | Set or remove API keys | `sanchalak keys` | — *secrets never pass through a model* | `PUT /api/secrets` |
 | A provider's current models | `sanchalak models <provider>` | — *part of setup, not of a task* | `POST /api/provider-models` |
 | Find local model servers | `sanchalak local` | — *part of setup, not of a task* | `GET /api/local` |

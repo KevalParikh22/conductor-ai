@@ -39,6 +39,8 @@ import { runProgress, batchProgress } from '../src/progress.js';
 import { runDemo } from '../src/demo.js';
 import { importAnswer, importResearch, ImportError } from '../src/manual.js';
 import { accountsEnabled, accountStatus, addAccount, checkAccount, loginAccount, orderAccounts, providersWithAccounts, removeAccount, renameAccount, setAccountEnabled } from '../src/accounts.js';
+import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
+import { askAssistant } from '../src/assistant.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -62,13 +64,14 @@ Work
   sanchalak retry <task> --note … the same worker fixes its task in place
   sanchalak skills                your skill library: one set for every controller and worker
 
-All commands and options: sanchalak help all`;
+All commands and options: sanchalak help all   Ask a question: sanchalak help <question>`;
 
 const HELP_ALL = `sanchalak ${VERSION}: one controller (Claude Code, Codex, Antigravity or OpenCode), many worker LLMs.
 
 Setup
   sanchalak setup [--yes]              guided first-time setup: finds your agents and keys, adds a free provider, tests
   sanchalak providers [--free] [--search x] [--json]   every provider sanchalak can add (${Object.keys(CATALOG).length}), with status
+  sanchalak catalog status | refresh   inspect or refresh the live provider catalog
   sanchalak add <provider> [--model m] [--yes] [--project]   add one: key, model, test, role chains
   sanchalak keys [set NAME | rm NAME]  list, set (hidden input or stdin) or remove API keys${accountsEnabled() ? '\n  sanchalak accounts [<provider>] | add|login|check|rename|rm|order|on|off   manage CLI logins' : ''}
   sanchalak local [--enable]           find local model servers (Ollama, LM Studio, llama.cpp…) and turn them on
@@ -115,6 +118,7 @@ Work (normally called by the controller)
   sanchalak skills [list] | new <name> | add <path> | on|off <name> | rm <name> | sync   one skill library for every controller and worker
   sanchalak retry <task> --note "…" [--provider p]   the task's worker continues in its worktree with your note
   sanchalak worktree [list] | rm <id>|--all [--force]
+  sanchalak help <question>            ask about this setup
 
 Inspect
   sanchalak runs [--limit 20] [--json] | runs show <run>
@@ -332,6 +336,7 @@ async function main() {
   // 0.13 and older kept settings in ~/.config/conductor-ai: move them once, here at start-up and never on import
   const moved = migrateGlobalDir();
   if (moved) console.error(`sanchalak: moved your settings from ${moved} to ${GLOBAL_DIR}`);
+  liveCatalog = loadLive();
   const argv = process.argv.slice(2).filter((a) => a !== '--no-color');
   let cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
   const o = parseArgs(argv);
@@ -343,6 +348,29 @@ async function main() {
   if (useColor() && cmd !== 'mcp' && !o.json) { const log = console.log; console.log = (...a) => log(...a.map((x) => (typeof x === 'string' ? colorize(x) : x))); }
   ranCmd = o.json ? null : cmd;
   if (o.version) { console.log(VERSION); return 0; }
+  if (cmd === 'help' && o._.length > 0 && !(o._.length === 1 && o._[0] === 'all') && !o.all && !o.help) {
+    const question = o._.join(' ');
+    const cfg = loadConfig();
+    const chain = chooseChain(cfg, 'ask', { body: question }).chain;
+    const result = await askAssistant({ question, cfg, root: cfg.root, chain });
+    if (o.json) { console.log(JSON.stringify({ answer: result.answer, step: result.step, provider: result.provider })); return result.provider ? 0 : 1; }
+    if (!result.provider) {
+      console.error(`No model could answer${result.errors?.length ? `:\n  ${result.errors.join('\n  ')}` : '.'}\nThe assistant uses an API provider from the ask role. Add a free one with: sanchalak setup`);
+      return 1;
+    }
+    if (result.answer) console.log(result.answer);
+    console.log(`(answered by ${result.provider || 'no provider'}; your keys were not sent)`);
+    if (result.step) {
+      const command = `sanchalak ${result.step.join(' ')}`;
+      if (interactive()) {
+        if (await confirm(`Run "${command}"?`, false)) {
+          const child = spawnSync(process.execPath, [process.argv[1], ...result.step], { stdio: 'inherit' });
+          return child.status ?? 1;
+        }
+      } else console.log(`To do it: ${command}`);
+    }
+    return 0;
+  }
   if (o.help || cmd === 'help') { console.log(o._[0] === 'all' || o.all ? HELP_ALL : HELP); return 0; }
   if (ROLES[cmd]) { o._.unshift(cmd); cmd = 'run'; }
   if (cmd === 'retry') {
@@ -372,6 +400,7 @@ async function main() {
     }
     case 'setup': return setup(o);
     case 'providers': return providers(o);
+    case 'catalog': return catalogCommand(o);
     case 'add': {
       const id = o._[0];
       if (!id) throw new UsageError('usage: sanchalak add <provider>   (list them with: sanchalak providers)');
@@ -955,6 +984,22 @@ function providers(o) {
   return 0;
 }
 
+async function catalogCommand(o) {
+  const [sub = 'status'] = o._;
+  if (!['status', 'refresh'].includes(sub)) throw new UsageError('usage: sanchalak catalog status | refresh');
+  if (sub === 'refresh') {
+    const result = await refreshLive({ force: true });
+    if (!result.ok) { console.error(result.error?.message || 'live catalog refresh failed'); return 1; }
+    liveCatalog = loadLive();
+  }
+  if (!liveCatalog) { console.log('Using the built-in catalog only.'); return 0; }
+  console.log(`Source: ${LIVE_URL}`);
+  console.log(`Fetched when: ${liveCatalog.fetchedAt ? new Date(liveCatalog.fetchedAt).toISOString() : 'unknown'}`);
+  console.log(`Added ids: ${liveCatalog.added.join(', ') || 'none'}`);
+  console.log(`Changed ids: ${liveCatalog.changed.join(', ') || 'none'}`);
+  return 0;
+}
+
 async function keys(o) {
   const [sub, name] = o._;
   if (sub === 'set' || sub === 'rm') {
@@ -989,10 +1034,12 @@ async function update(o) {
 // E4: after a command, one line on stderr when a newer version is out (at most one npm check a day; off in CI, pipes,
 // and with NO_UPDATE_NOTIFIER or SANCHALAK_NO_UPDATE_CHECK). Never for the MCP server, the UI or --json output.
 let ranCmd = null;
+let liveCatalog = null;
 const NO_NOTICE = new Set(['mcp', 'ui', 'hook', 'help', 'update']);
 main().then(async (code) => {
   if (code !== null) process.exitCode = code;
   if (!ranCmd || NO_NOTICE.has(ranCmd)) return;
   const line = updateNotice(await checkForUpdate().catch(() => null));
   if (line) process.stderr.write(useColor() ? `\x1b[2m${line}\x1b[0m\n` : `${line}\n`);
+  if (ranCmd !== 'mcp' && ranCmd !== 'hook' && !process.argv.includes('--json')) await refreshLive();
 }).catch((e) => { console.error(`sanchalak: ${e.message}`); process.exitCode = e instanceof UsageError ? 2 : 1; });
