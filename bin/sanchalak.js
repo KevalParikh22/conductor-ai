@@ -27,7 +27,7 @@ import { VERSION } from '../src/version.js';
 import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
 import { quotaStatus, formatQuota, freeProviders, formatFree, nearLimit } from '../src/quota.js';
 import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR, readJSON, writeJSON } from '../src/util.js';
-import { batchMessage, limitsRunningOut, notify } from '../src/notify.js';
+import { batchMessage, limitsRunningOut, notify, notifySettings } from '../src/notify.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
 import { CATALOG, CATEGORIES, urlFields } from '../src/catalog.js';
@@ -255,6 +255,9 @@ const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
 
 async function notifyLimitAlerts(cfg) {
+  // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
+  const ch = notifySettings(cfg);
+  if (process.env.CI || (!ch.webhook && !ch.desktop)) return;
   const file = path.join(GLOBAL_DIR, 'state.json');
   const state = readJSON(file, {});
   const result = limitsRunningOut(cfg, { state: state.limitNotifications || {} });
