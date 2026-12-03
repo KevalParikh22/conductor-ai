@@ -6,19 +6,19 @@ OpenAI models in your Azure resource. The model is your deployment name.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Paid, per token |
 | Key | `AZURE_OPENAI_API_KEY` from https://ai.azure.com |
 | Endpoint | `https://{RESOURCE}.openai.azure.com/openai/v1` |
 | Default model | picked automatically from the live list (coding models first); choose your own with `sanchalak models azure-openai --all` |
-| sanchalak name | `azure-openai` |
+| Sanchalak name | `azure-openai` |
 | Provider docs | https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://ai.azure.com
-2. Add it to sanchalak. It asks for the key (hidden input), resource, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), resource, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add azure-openai --resource <resource>
    ```
@@ -52,11 +52,11 @@ Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak
 ```
 List models: `sanchalak models azure-openai --all`. Put `azure-openai` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `azure-openai`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `azure-openai`.
 
 ## Troubleshooting
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set AZURE_OPENAI_API_KEY`.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models azure-openai --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear azure-openai` resets it.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear azure-openai` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

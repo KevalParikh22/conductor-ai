@@ -22,12 +22,12 @@ export function apiGuide(id, e) {
   L.push('| | |', '|---|---|');
   L.push(e.via === 'codex'
     ? '| Kind | Runs through the Codex CLI (`codex`), pointed at this endpoint with your key: the provider only answers coding-agent clients |'
-    : `| Kind | Chat API (${e.type === 'anthropic' ? 'Anthropic Messages format' : 'OpenAI-compatible'}): returns code that sanchalak applies |`);
+    : `| Kind | Chat API (${e.type === 'anthropic' ? 'Anthropic Messages format' : 'OpenAI-compatible'}): returns code that Sanchalak applies |`);
   L.push(`| Cost | ${e.free || 'Paid, per token'} |`);
-  L.push(`| Key | ${keyed ? `\`${e.apiKeyEnv}\` from ${e.keyUrl}${e.keyNameOwn ? ' (the provider\'s docs name no variable; this is sanchalak\'s name for it)' : ''}` : e.apiKeyEnv ? `Optional (\`${e.apiKeyEnv}\`, from ${e.keyUrl}) — works without one` : `None${isLocal(e) ? ' (runs on your machine)' : ''}`} |`);
+  L.push(`| Key | ${keyed ? `\`${e.apiKeyEnv}\` from ${e.keyUrl}${e.keyNameOwn ? ' (the provider\'s docs name no variable; this is Sanchalak\'s name for it)' : ''}` : e.apiKeyEnv ? `Optional (\`${e.apiKeyEnv}\`, from ${e.keyUrl}) — works without one` : `None${isLocal(e) ? ' (runs on your machine)' : ''}`} |`);
   L.push(`| Endpoint | \`${e.baseUrl}\` |`);
   L.push(`| Default model | ${e.model ? `\`${e.model}\`` : 'picked automatically from the live list (coding models first); choose your own with `sanchalak models ' + name + ' --all`'} |`);
-  L.push(`| sanchalak name | \`${name}\` |`);
+  L.push(`| Sanchalak name | \`${name}\` |`);
   if (e.privacy) L.push(`| Privacy | ${e.privacy} |`);
   L.push(`| Provider docs | ${e.docsUrl} |`, `| Checked | ${e.verified} |`, '');
 
@@ -35,8 +35,8 @@ export function apiGuide(id, e) {
   let n = 1;
   if (e.via === 'codex') L.push(`${n++}. Install the Codex CLI: \`${CLI_PRESETS.codex.install.split(/\s+\(or: /)[0]}\` (no OpenAI login needed for this provider)`);
   if (isLocal(e)) L.push(`${n++}. Install and start it: ${e.keyUrl}. ${e.about.split('. ').slice(1).join('. ')}`.trimEnd());
-  else if (keyed) L.push(`${n++}. Create an API key: ${e.keyUrl}${e.referral ? ` (a referral link from sanchalak's maintainer; signing up at ${e.referral} works the same)` : ''}`);
-  L.push(`${n++}. Add it to sanchalak. It asks for ${[keyed && 'the key (hidden input)', ...fields.map((f) => f.replaceAll('_', ' ').toLowerCase())].filter(Boolean).join(', ') || 'nothing'}, lets you pick a model, sends one test prompt and adds it to the \`docs\`, \`test\`, \`review\` and \`ask\` roles:`);
+  else if (keyed) L.push(`${n++}. Create an API key: ${e.keyUrl}${e.referral ? ` (a referral link from Sanchalak's maintainer; signing up at ${e.referral} works the same)` : ''}`);
+  L.push(`${n++}. Add it to Sanchalak. It asks for ${[keyed && 'the key (hidden input)', ...fields.map((f) => f.replaceAll('_', ' ').toLowerCase())].filter(Boolean).join(', ') || 'nothing'}, lets you pick a model, sends one test prompt and adds it to the \`docs\`, \`test\`, \`review\` and \`ask\` roles:`);
   L.push('   ```bash', `   sanchalak add ${id}${flags}`, '   ```');
   L.push(`${n++}. Check it any time:`, '   ```bash', '   sanchalak doctor --live', '   ```', '');
   L.push('Or click **Add** on its card in `sanchalak ui` → Providers.', '');
@@ -48,15 +48,15 @@ export function apiGuide(id, e) {
   L.push(JSON.stringify({ providers: { [name]: p } }, null, 2), '```');
   L.push(`List models: \`sanchalak models ${name} --all\`. Put \`${name}\` in any role's chain in \`sanchalak ui\` → Roles & fallback.`, '');
 
-  if (e.apiKeyEnv) L.push(`The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set \`"apiKeyEnv": "YOUR_VAR"\` on \`${name}\`.`, '');
+  if (e.apiKeyEnv) L.push(`The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set \`"apiKeyEnv": "YOUR_VAR"\` on \`${name}\`.`, '');
   L.push('## Troubleshooting', '');
   if (e.via === 'codex') L.push('- **401 "unauthorized client detected"**: the request did not come through Codex. Check the provider has `"type": "cli"`, `"preset": "codex"` and `"gateway": true`, and that `codex` is installed.');
   if (e.via === 'codex') L.push('- **503 "no available channel"**: the model is not offered to your account right now. Use one AgentRouter lists at https://agentrouter.org/pricing.');
   L.push(`- **401 / 403**: the key is wrong, expired, or still a placeholder. Run \`sanchalak keys\` to see where it comes from${keyed ? `, then \`sanchalak keys set ${e.apiKeyEnv}\`` : ''}.`);
   L.push('- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models ' + name + ' --all`.');
-  L.push('- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear ' + name + '` resets it.');
+  L.push('- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear ' + name + '` resets it.');
   if (isLocal(e)) L.push(`- **Connection refused**: the local server isn't running at \`${e.baseUrl}\`.`);
-  L.push('- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.', '');
+  L.push('- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.', '');
   return L.join('\n');
 }
 
@@ -64,19 +64,19 @@ export function agentGuide(key, c) {
   const name = Object.entries(DEFAULT_PROVIDERS).find(([, p]) => p.preset === key)?.[0] || key;
   const perm = c.permissions || {};
   const L = [HEADER, `# ${c.label}`, '', `A coding agent that runs on your machine: it reads the repo, edits files and runs commands itself. Best for \`build\` and \`fix\`.`, ''];
-  L.push('| | |', '|---|---|', `| Kind | Local agent (\`${c.bin}\`) |`, `| sanchalak name | \`${name}\` |`, `| Docs | ${c.docs} |`, '');
+  L.push('| | |', '|---|---|', `| Kind | Local agent (\`${c.bin}\`) |`, `| Sanchalak name | \`${name}\` |`, `| Docs | ${c.docs} |`, '');
   L.push('## Set up', '', '1. Install:', '   ```bash', `   ${c.install.split(/\s+\(or: /)[0]}`, '   ```');
   const alt = c.install.match(/\(or: (.*)\)$/)?.[1];
   if (alt) L.push(`   Or: \`${alt}\``);
   L.push(`2. Sign in once: \`${c.login}\``, `3. Enable \`${name}\` in \`sanchalak ui\` → Providers (or run \`sanchalak setup\`, which finds installed agents), then check it:`, '   ```bash', '   sanchalak doctor --live', '   ```', '');
-  L.push('## What it may do under sanchalak', '', `- **Write roles:** ${perm.write || 'see its own settings'}`, `- **Read roles:** ${perm.read || 'see its own settings'}${perm.readOnlyEnforced ? '' : ' (**not enforced** by the CLI: sanchalak warns and checks git afterwards)'}`, '');
-  L.push('sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).', '');
+  L.push('## What it may do under Sanchalak', '', `- **Write roles:** ${perm.write || 'see its own settings'}`, `- **Read roles:** ${perm.read || 'see its own settings'}${perm.readOnlyEnforced ? '' : ' (**not enforced** by the CLI: Sanchalak warns and checks git afterwards)'}`, '');
+  L.push('Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).', '');
   if (c.guide?.length) L.push('## Notes', '', ...c.guide.map((g) => `- ${g}`), '');
   return L.join('\n');
 }
 
 export function indexPage() {
-  const L = [HEADER, '# Provider setup guides', '', `sanchalak can use **${Object.keys(CATALOG).length} chat APIs** and **${Object.keys(CLI_PRESETS).length} coding agents**. Each has a guide below. The quickest way to add any of them:`, '', '```bash', 'sanchalak setup            # finds what you have, adds a free provider, tests', 'sanchalak providers        # everything you can add, with status', 'sanchalak add <name>       # key, model, test, roles: one command', '```', ''];
+  const L = [HEADER, '# Provider setup guides', '', `Sanchalak can use **${Object.keys(CATALOG).length} chat APIs** and **${Object.keys(CLI_PRESETS).length} coding agents**. Each has a guide below. The quickest way to add any of them:`, '', '```bash', 'sanchalak setup            # finds what you have, adds a free provider, tests', 'sanchalak providers        # everything you can add, with status', 'sanchalak add <name>       # key, model, test, roles: one command', '```', ''];
   L.push('Not listed? Any OpenAI-compatible endpoint works: see [Adding your own](../PROVIDERS.md#adding-your-own).', '');
   L.push('## Coding agents (run on your machine)', '', '| Agent | Install | Guide |', '|---|---|---|');
   for (const [k, c] of Object.entries(CLI_PRESETS)) L.push(`| ${c.label} | \`${c.install.split(/\s+\(or: /)[0]}\` | [${k}](agent-${k}.md) |`);

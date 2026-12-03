@@ -6,12 +6,12 @@ One key for hundreds of models from every major lab.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | ":free" models: 50 requests a day, or 1000 a day after buying $10 of credits. |
 | Key | `OPENROUTER_API_KEY` from https://openrouter.ai/settings/keys |
 | Endpoint | `https://openrouter.ai/api/v1` |
 | Default model | `openrouter/free` |
-| sanchalak name | `openrouter-free` |
+| Sanchalak name | `openrouter-free` |
 | Privacy | If your privacy setting allows it, free models may log or train on prompts. |
 | Provider docs | https://openrouter.ai/docs/quickstart |
 | Checked | 2026-11 |
@@ -19,7 +19,7 @@ One key for hundreds of models from every major lab.
 ## Set up
 
 1. Create an API key: https://openrouter.ai/settings/keys
-2. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add openrouter
    ```
@@ -50,11 +50,11 @@ Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak
 ```
 List models: `sanchalak models openrouter-free --all`. Put `openrouter-free` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `openrouter-free`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `openrouter-free`.
 
 ## Troubleshooting
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set OPENROUTER_API_KEY`.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models openrouter-free --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear openrouter-free` resets it.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear openrouter-free` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

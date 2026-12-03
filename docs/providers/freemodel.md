@@ -6,20 +6,20 @@
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | 1M tokens a month, no card; requests stop with HTTP 402 when they run out. |
-| Key | `FREEMODEL_API_KEY` from https://freemodel.in/register?ref=FM-77C741 (the provider's docs name no variable; this is sanchalak's name for it) |
+| Key | `FREEMODEL_API_KEY` from https://freemodel.in/register?ref=FM-77C741 (the provider's docs name no variable; this is Sanchalak's name for it) |
 | Endpoint | `https://freemodel.in/v1` |
 | Default model | picked automatically from the live list (coding models first); choose your own with `sanchalak models freemodel --all` |
-| sanchalak name | `freemodel` |
+| Sanchalak name | `freemodel` |
 | Privacy | Says it does not store prompts or replies, but they go to the upstream model provider, whose retention applies. |
 | Provider docs | https://freemodel.in/docs/getting-started |
 | Checked | 2026-11 |
 
 ## Set up
 
-1. Create an API key: https://freemodel.in/register?ref=FM-77C741 (a referral link from sanchalak's maintainer; signing up at https://freemodel.in/register works the same)
-2. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+1. Create an API key: https://freemodel.in/register?ref=FM-77C741 (a referral link from Sanchalak's maintainer; signing up at https://freemodel.in/register works the same)
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add freemodel
    ```
@@ -53,11 +53,11 @@ Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak
 ```
 List models: `sanchalak models freemodel --all`. Put `freemodel` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `freemodel`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `freemodel`.
 
 ## Troubleshooting
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set FREEMODEL_API_KEY`.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models freemodel --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear freemodel` resets it.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear freemodel` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

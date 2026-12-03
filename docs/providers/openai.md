@@ -6,19 +6,19 @@ GPT models, pay per token.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Paid, per token |
 | Key | `OPENAI_API_KEY` from https://platform.openai.com/api-keys |
 | Endpoint | `https://api.openai.com/v1` |
 | Default model | `gpt-6-astra` |
-| sanchalak name | `openai-api` |
+| Sanchalak name | `openai-api` |
 | Provider docs | https://developers.openai.com/api/docs/quickstart |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://platform.openai.com/api-keys
-2. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add openai
    ```
@@ -49,11 +49,11 @@ Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak
 ```
 List models: `sanchalak models openai-api --all`. Put `openai-api` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `openai-api`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `openai-api`.
 
 ## Troubleshooting
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set OPENAI_API_KEY`.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models openai-api --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear openai-api` resets it.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear openai-api` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

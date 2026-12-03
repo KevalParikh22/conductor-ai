@@ -6,19 +6,19 @@ Desktop app for local models. Start its server in the Developer tab.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that sanchalak applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Free: runs on your machine. |
 | Key | None (runs on your machine) |
 | Endpoint | `http://localhost:1234/v1` |
 | Default model | picked automatically from the live list (coding models first); choose your own with `sanchalak models lmstudio --all` |
-| sanchalak name | `lmstudio` |
+| Sanchalak name | `lmstudio` |
 | Provider docs | https://lmstudio.ai/docs/developer/openai-compat |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Install and start it: https://lmstudio.ai. Start its server in the Developer tab.
-2. Add it to sanchalak. It asks for nothing, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for nothing, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add lmstudio
    ```
@@ -48,6 +48,6 @@ List models: `sanchalak models lmstudio --all`. Put `lmstudio` in any role's cha
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models lmstudio --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear lmstudio` resets it.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear lmstudio` resets it.
 - **Connection refused**: the local server isn't running at `http://localhost:1234/v1`.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

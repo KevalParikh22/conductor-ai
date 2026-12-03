@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`aider`) |
-| sanchalak name | `aider` |
+| Sanchalak name | `aider` |
 | Docs | https://aider.chat/docs/config/options.html |
 
 ## Set up
@@ -23,9 +23,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** edits files in the repo only; no shell commands; no commits (sanchalak turns auto-commit off); the project .env is not loaded
 - **Read roles:** --dry-run: shows the changes, writes nothing; no shell commands
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

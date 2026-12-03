@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`kiro-cli`) |
-| sanchalak name | `kiro-cli` |
+| Sanchalak name | `kiro-cli` |
 | Docs | https://kiro.dev/docs/cli/ |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** commands in Kiro's OS sandbox with network blocked; .git writes refused; git commit/reset are not denied per run (Kiro keeps deny rules in ~/.kiro/settings/permissions.yaml), and sanchalak warns if a worker commits
 - **Read roles:** only its read_file and grep_search tools; anything else is denied in headless mode
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

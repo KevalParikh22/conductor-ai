@@ -2,7 +2,7 @@
 
 Generated from `CONTROLLERS` in `src/presets.js` by `node scripts/gen-controller-docs.mjs`; a test keeps it in step.
 
-The controller is the tool you talk to (it plans and reviews); sanchalak writes its files in the format each one reads.
+The controller is the tool you talk to (it plans and reviews); Sanchalak writes its files in the format each one reads.
 
 | Controller | Instructions | Commands | Skills | Rules | Reviewer subagent | MCP | Push guard |
 |---|---|---|---|---|---|---|---|
@@ -21,9 +21,9 @@ sanchalak controller check
 sanchalak init --controller copilot
 ```
 
-It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `sanchalak doctor` reports an entry that names a format sanchalak cannot write.
+It is stored under `controllers` in your config (`--project` for this project only). Edit the entry when its folders differ. `sanchalak doctor` reports an entry that names a format Sanchalak cannot write.
 
-**Formats sanchalak can write:**
+**Formats Sanchalak can write:**
 
 - rules: `claude`, `agy`, or `{ "block": "AGENTS.md" }`
 - reviewer: `claude`, `agy`, `codex-toml`, `opencode`
@@ -31,4 +31,4 @@ It is stored under `controllers` in your config (`--project` for this project on
 - hooks (the push guard): `claude-settings`, `agy-hooks`
 - commands: as `commands` or `skills`
 
-A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before sanchalak claims it works: hook and permission formats are where tools differ most.
+A tool that reads a format not listed here needs its writer in `src/controllers.js` (or `src/guard.js` for hooks), and a test against the real tool before Sanchalak claims it works: hook and permission formats are where tools differ most.

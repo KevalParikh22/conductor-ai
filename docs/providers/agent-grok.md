@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`grok`) |
-| sanchalak name | `grok-cli` |
+| Sanchalak name | `grok-cli` |
 | Docs | https://github.com/xai-org/grok-build |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** OS sandbox (strict): writes only in the project and temp, no network for commands on Linux; git push/commit/reset and sudo denied; web tools off
 - **Read roles:** OS sandbox (read-only) and only its read, grep and list tools
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

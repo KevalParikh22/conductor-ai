@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`goose`) |
-| sanchalak name | `goose` |
+| Sanchalak name | `goose` |
 | Docs | https://block.github.io/goose/docs/guides/goose-cli-commands |
 
 ## Set up
@@ -22,9 +22,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** no permission control: goose runs any command and edits any file it can reach. Only use it in a container or a worktree you can throw away
 - **Read roles:** chat mode: no tools at all, so it cannot edit (or open files: sanchalak puts the project context in the prompt)
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).

@@ -6,19 +6,19 @@ Claude models, pay per token.
 
 | | |
 |---|---|
-| Kind | Chat API (Anthropic Messages format): returns code that sanchalak applies |
+| Kind | Chat API (Anthropic Messages format): returns code that Sanchalak applies |
 | Cost | Paid, per token |
 | Key | `ANTHROPIC_API_KEY` from https://platform.claude.com/settings/keys |
 | Endpoint | `https://api.anthropic.com` |
 | Default model | `claude-sonnet-5-5` |
-| sanchalak name | `claude-api` |
+| Sanchalak name | `claude-api` |
 | Provider docs | https://platform.claude.com/docs/en/api/overview |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://platform.claude.com/settings/keys
-2. Add it to sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
    sanchalak add anthropic
    ```
@@ -49,11 +49,11 @@ Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak
 ```
 List models: `sanchalak models claude-api --all`. Put `claude-api` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `claude-api`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `claude-api`.
 
 ## Troubleshooting
 
 - **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set ANTHROPIC_API_KEY`.
 - **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models claude-api --all`.
-- **429**: rate limit. sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear claude-api` resets it.
-- **Empty reply**: some free routes return nothing now and then; sanchalak retries once, then falls back.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear claude-api` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

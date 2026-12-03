@@ -7,7 +7,7 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
 | | |
 |---|---|
 | Kind | Local agent (`opencode`) |
-| sanchalak name | `opencode` |
+| Sanchalak name | `opencode` |
 | Docs | https://opencode.ai/docs/permissions/ |
 
 ## Set up
@@ -23,9 +23,9 @@ A coding agent that runs on your machine: it reads the repo, edits files and run
    sanchalak doctor --live
    ```
 
-## What it may do under sanchalak
+## What it may do under Sanchalak
 
 - **Write roles:** edits inside the project only; git push/commit/reset and sudo denied; shell commands are not sandboxed (OpenCode only blocks outside paths it can detect)
 - **Read roles:** edits denied; only read-only shell commands (git diff/log/show/status, ls, cat, grep, rg...)
 
-sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
+Sanchalak passes these rules on the command line for each run; your own settings for the CLI are not changed. Details: [Providers → Permissions](../PROVIDERS.md#permissions-what-each-agent-may-do).
