@@ -7,7 +7,7 @@ import { isolateHome } from './helpers.js';
 
 const home = isolateHome();
 const { CATALOG } = await import('../src/catalog.js');
-const { validate, applyLive, refreshLive, loadLive } = await import('../src/livecatalog.js');
+const { LIVE_URL, validate, applyLive, refreshLive, loadLive } = await import('../src/livecatalog.js');
 const tempFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'live-catalog-')), 'cache.json');
 
 test('existing providers accept safe fields only', () => {
@@ -18,6 +18,24 @@ test('existing providers accept safe fields only', () => {
   assert.equal(catalog.demo.apiKeyEnv, 'OLD_KEY');
   assert.equal(catalog.demo.keyUrl, 'https://key');
   assert.deepEqual(catalog.demo.limits, [{ per: 'hour', requests: 10 }]);
+  assert.deepEqual(applyLive(catalog, valid), { added: [], changed: [] });
+});
+
+test('live URL and validation enforce the format, id, and free directory rules', () => {
+  assert.equal(LIVE_URL, 'https://raw.githubusercontent.com/KevalParikh22/conductor-ai/main/data/live-catalog.json');
+  const catalog = { original: {} };
+  for (const data of [null, {}, { format: 0 }, { format: 2 }]) {
+    assert.deepEqual(validate(data, catalog).providers, {});
+  }
+  const result = validate({ format: 1, providers: {
+    a: { label: 'Too short', category: 'free', baseUrl: 'https://x', apiKeyEnv: 'A_KEY', about: 'x' },
+    'bad$id': { label: 'Bad', category: 'free', baseUrl: 'https://x', apiKeyEnv: 'BAD_KEY', about: 'x' },
+  }, freeDirectory: { source: 'source', providers: [{ id: 'p' }] } }, catalog);
+  assert.equal(result.providers.a, undefined);
+  assert.equal(result.providers['bad$id'], undefined);
+  assert.deepEqual(result.freeDirectory, { source: 'source', providers: [{ id: 'p' }] });
+  assert.equal(validate({ format: 1, freeDirectory: 'wrong' }, catalog).freeDirectory, undefined);
+  assert.equal(validate({ format: 1, freeDirectory: { providers: [null] } }, catalog).freeDirectory, undefined);
 });
 
 test('new providers are validated and duplicate keys and unsafe URLs are dropped', () => {
@@ -29,6 +47,11 @@ test('new providers are validated and duplicate keys and unsafe URLs are dropped
   assert.equal(v.dropped.length, 3);
   const catalog = {};
   assert.deepEqual(applyLive(catalog, v).added, ['good']);
+  const extended = validate({ format: 1, providers: { extra: { ...entry('EXTRA_KEY'), keyUrl: 'https://key', docsUrl: 'https://docs', model: 'm', type: 'anthropic', apiKeyOptional: true } } }, {});
+  assert.deepEqual(extended.providers.extra, { label: 'Example', category: 'free', baseUrl: 'https://example.test', apiKeyEnv: 'EXTRA_KEY', about: 'Example provider', keyUrl: 'https://key', docsUrl: 'https://docs', model: 'm', type: 'anthropic', apiKeyOptional: true });
+  const badOptionalUrls = validate({ format: 1, providers: { extra: { ...entry('EXTRA_KEY'), keyUrl: 'http://key', docsUrl: 'http://docs' } } }, {});
+  assert.equal(badOptionalUrls.providers.extra.keyUrl, undefined);
+  assert.equal(badOptionalUrls.providers.extra.docsUrl, undefined);
 });
 
 test('malformed caches and unsupported formats do not mutate catalog', () => {
@@ -57,4 +80,9 @@ test('refresh is daily, forceable, respects opt outs, and preserves last good da
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(saved.data, JSON.parse(previous).data);
   assert.equal(saved.checkedAt, now + 3 * 86400e3);
+  for (const [index, invalid] of [null, { format: 2, providers: {} }, { format: 0, providers: {} }].entries()) {
+    const rejected = await refreshLive({ file, now: now + (4 + index) * 86400e3, fetch: async () => invalid });
+    assert.equal(rejected.ok, false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, saved.data);
+  }
 });
