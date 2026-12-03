@@ -310,7 +310,8 @@ export function exportNames(section, checkExprs = []) {
   const out = new Set();
   for (const e of checkExprs) { const m = e.match(/^(?:new\s+)?([A-Za-z_$][\w$]*)\s*\(/); if (m) out.add(m[1]); }
   for (const m of String(section || '').matchAll(/export(?:s|ing|ed)?\s+(?:a\s+|an\s+|the\s+)?(?:(?:function|class|const)\s+)?`(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)/gi)) out.add(m[1]);
-  return [...out].filter((n) => n.length >= 3 && !(n in globalThis));
+  // `default` is the keyword of `export default`, not a name an import could ask for
+  return [...out].filter((n) => n.length >= 3 && n !== 'default' && !(n in globalThis));
 }
 
 /**
