@@ -590,8 +590,6 @@ async function dispatchOnce(cfg, opts) {
     }
     // chat APIs, and agents whose read mode has no tools (goose), get the project context inlined
     const inline = kind === 'chat' || (mode === 'read' && CLI_PRESETS[c.p.preset]?.readInlineContext);
-    const chatBody = `${body.replace('(read its Design notes)', '(its Design notes are included above)')}${handoverNote}`;
-    const attemptAgentPrompt = `${agentPrompt}${handoverNote}`;
     // a per-provider addition (settings: providers.<name>.promptExtra), e.g. extra guidance a small model needs
     const extra = c.p.promptExtra ? `\n## Note for this model\n${c.p.promptExtra}\n` : '';
     // V13: a model on this machine gets the small prompt (settings.localPromptProfile: false keeps the full one)
@@ -601,9 +599,15 @@ async function dispatchOnce(cfg, opts) {
     const stable = context.text;
     const thinFiles = likelyFiles();
     const likelyList = thinFiles.length ? `\nLikely relevant files (not listed in the task):\n${thinFiles.map((f) => `- ${f}`).join('\n')}\n` : '';
-    const userPrompt = inline
-      ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
-      : attemptAgentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+    const promptFor = () => {
+      const chatBody = `${body.replace('(read its Design notes)', '(its Design notes are included above)')}${handoverNote}`;
+      const attemptAgentPrompt = `${agentPrompt}${handoverNote}`;
+      const userPrompt = inline
+        ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
+        : attemptAgentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+      return { chatBody, userPrompt };
+    };
+    let { chatBody, userPrompt } = promptFor();
     // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
     if (chain.slice(ci + 1).some((x) => !x.skip)) {
       const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });
@@ -633,6 +637,7 @@ async function dispatchOnce(cfg, opts) {
     modelsLoop: for (let mi = 0; mi < models.length; mi++) {
       const model = models[mi];
       for (let retry = false; ; retry = true) {
+        if (mi > 0 || retry) ({ chatBody, userPrompt } = promptFor());
         if (opts.signal?.aborted) { summary.cancelled = true; break providers; }
         emit({ type: 'try', provider: c.name, kind, model: mi ? model : undefined, limitMs: limitFor(c.p, kind).timeoutMs });
         const before = inRepo ? git.stateHash(work) : null;
@@ -813,19 +818,22 @@ async function dispatchOnce(cfg, opts) {
           attempt.reason += ` (cooldown ${mins}m)`;
         }
         attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logBase}.log`)) });
-        if (mode === 'write' && isPartWay(attempt.reason) && settings.handover !== false) {
-          const handover = prepareHandover({ work, base: wtBase || headBefore, provider: c.name, reason: attempt.reason, output: res.text });
-          if (handover.ok) {
-            attempt.handedOver = true;
-            handoverNote = `\n\n${handover.note}\n`;
-            summary.handovers ||= [];
-            summary.handovers.push({ provider: c.name, files: handover.files, reason: attempt.reason });
-          } else {
-            summary.warnings.push(`not handed over: ${handover.why}`);
+        if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
+          if (!idleRestart && isPartWay(attempt.reason) && settings.handover !== false) {
+            const handover = prepareHandover({ work, base: useWorktree ? wtBase : headBefore, provider: c.name, reason: attempt.reason, output: res.text });
+            if (handover.ok) {
+              attempt.handedOver = true;
+              handoverNote = `\n\n${handover.note}\n`;
+              summary.handovers ||= [];
+              summary.handovers.push({ provider: c.name, files: handover.files, reason: attempt.reason });
+            } else {
+              summary.warnings.push(`not handed over: ${handover.why}`);
+            }
           }
-        }
-        if (!attempt.handedOver && mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
-          if (git.stashPush(work, `sanchalak: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) attempt.stashed = true;
+          if (!attempt.handedOver && git.stashPush(work, `sanchalak: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) {
+            attempt.stashed = true;
+            handoverNote = '';
+          }
         }
         summary.attempts.push(attempt);
         if (idleRestart) {
