@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { loadConfig, findProjectRoot, readScope, writeScope, scopeSave, validateConfig, GLOBAL_CONFIG, GLOBAL_SECRETS, GLOBAL_SECRETS as SECRETS, projectConfigPath, loadSecrets, writeSecrets } from '../config.js';
 import { DEFAULT_CONFIG, CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../presets.js';
@@ -150,15 +151,18 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
         case 'GET /api/playground': return send(200, { plays: listPlays(root) });
         case 'POST /api/playground': {
           const task = typeof body.task === 'string' ? body.task : '';
-          const providers = Array.isArray(body.providers) ? body.providers.map(String) : String(body.providers || '').split(',').map((x) => x.trim()).filter(Boolean);
+          const providers = (Array.isArray(body.providers) ? body.providers : String(body.providers || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
           if (!task.trim()) throw new UsageError('playground needs a task');
           if (providers.length < 2 || providers.length > 6) throw new UsageError('playground needs 2 to 6 providers');
           const cfg = loadConfig(root);
           const unknown = providers.find((name) => !cfg.providers[name]);
           if (unknown) throw new UsageError(`unknown provider: ${unknown}`);
-          const play = startPlay(root, { task, role: String(body.role || 'build'), files: Array.isArray(body.files) ? body.files.map(String) : [], providers });
+          const files = (Array.isArray(body.files) ? body.files : String(body.files || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
+          const role = String(body.role || 'build').trim() || 'build';
+          const play = startPlay(root, { task, role, files, providers });
+          const cli = fileURLToPath(new URL('../../bin/sanchalak.js', import.meta.url));
           const args = ['playground', task, '--provider', providers.join(','), '--role', play.role, '--files', play.files.join(','), '--id', play.id];
-          const child = spawnFn(process.execPath, [process.argv[1], ...args], { cwd: root, detached: true, stdio: 'ignore' });
+          const child = spawnFn(process.execPath, [cli, ...args], { cwd: root, detached: true, stdio: 'ignore' });
           child.unref?.();
           return send(200, { id: play.id });
         }
@@ -166,7 +170,9 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
       }
       const playMatch = url.pathname.match(/^\/api\/playground\/([^/]+)$/);
       if (req.method === 'GET' && playMatch) {
-        const play = readPlay(root, decodeURIComponent(playMatch[1]));
+        let id;
+        try { id = decodeURIComponent(playMatch[1]); } catch { return send(400, { error: 'invalid play id' }); }
+        const play = readPlay(root, id);
         return play ? send(200, play) : send(404, { error: 'no such play' });
       }
       switch (route) {

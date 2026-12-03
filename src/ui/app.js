@@ -8,7 +8,7 @@ function go(page) {
   const h = new URLSearchParams(location.hash.slice(1)); h.set('p', page); h.delete('run'); runOpen = null; runDet = null;
   history.pushState(null, '', `#${h}`);
   if (page === 'providers') loadAccounts(true);
-  if (page === 'playground') api('GET', '/api/playground').then((d) => { playgroundData = d; if (tab === 'playground') render(); }, (e) => toast(e.message));
+  if (page === 'playground') { playOpen = null; playDet = null; loadPlayground(); }
   render(); setNav(false);
   scrollTo(0, 0); $('#main').focus({ preventScroll: true }); // a new page starts at its top, and keyboard and screen-reader users land in it
 }
@@ -547,9 +547,17 @@ function planBoards(runs) {
 }
 const views = {
   playground() {
+    if (playOpen) {
+      const back = '<button class="btn small" id="pg-back">← All playgrounds</button>';
+      if (!playDet || playDet.id !== playOpen) return `<div class="head">${back}<h1>Playground</h1></div><div class="skel t" aria-busy="true"></div>`;
+      const p = playDet;
+      return `<div class="head">${back}<h1>${esc(p.task)}</h1><p class="sub"><span class="mono">${esc(p.id)}</span> · role <b>${esc(p.role)}</b> · <span class="pill ${p.state === 'done' ? 'ok' : p.state === 'failed' ? 'bad' : 'warn'}">${esc(p.state)}</span></p></div>
+        <div class="card"><h2>Providers</h2><table><tr><th>Provider</th><th>State</th><th>Details</th></tr>${p.providers.map((x) => `<tr><td><b>${esc(x.provider)}</b></td><td><span class="pill ${x.state === 'done' ? 'ok' : x.state === 'failed' ? 'bad' : 'warn'}">${esc(x.state)}</span></td><td>${x.error ? `<span class="note">${esc(x.error)}</span>` : x.diff?.text ? `<details><summary class="note">diff (${esc(x.diff.files?.length || 0)} files)</summary><pre class="cmd">${esc(x.diff.text)}</pre></details>` : '<span class="note">–</span>'}</td></tr>`).join('')}</table></div>`;
+    }
     const head = '<div class="head"><h1>Playground</h1><p class="sub">Run one task with several providers and compare the results.</p></div>';
-    const plays = playgroundData?.plays || [];
-    return `${head}<div class="card"><h2>Start a comparison</h2><label class="f">Task <textarea id="pg-task" rows="3"></textarea></label><div class="row"><label class="f">Providers (comma separated) <input id="pg-providers" value="${esc(Object.keys(W.providers).filter((n) => W.providers[n].enabled).slice(0, 2).join(','))}"></label><label class="f">Role <input id="pg-role" value="build"></label></div><label class="f">Files (comma separated) <input id="pg-files"></label><button class="btn primary" id="pg-start">Start playground</button></div><div class="card"><h2>Recent playgrounds</h2>${plays.length ? `<table><tr><th>Task</th><th>Providers</th><th>State</th><th>ID</th></tr>${plays.map((p) => `<tr><td>${esc(p.task)}</td><td>${esc(p.providers.map((x) => x.provider).join(', '))}</td><td>${esc(p.state)}</td><td class="mono">${esc(p.id)}</td></tr>`).join('')}</table>` : '<p class="note">No playground runs yet.</p>'}</div>`;
+    if (!playgroundData) { loadPlayground(); return `${head}<div class="skel t" aria-busy="true"></div>`; }
+    const plays = playgroundData.plays || [];
+    return `${head}<div class="card"><h2>Start a comparison</h2><label class="f">Task <textarea id="pg-task" rows="3"></textarea></label><div class="row"><label class="f" style="flex:1">Providers (comma separated) <input id="pg-providers" value="${esc(Object.keys(W.providers).filter((n) => W.providers[n].enabled).slice(0, 2).join(','))}"></label><label class="f">Role <input id="pg-role" value="build"></label></div><label class="f">Files (comma separated) <input id="pg-files"></label><div class="row" style="margin-top:10px"><button class="btn primary" id="pg-start">Start playground</button></div></div><div class="card"><h2>Recent playgrounds</h2>${plays.length ? `<table><tr><th>Task</th><th>Providers</th><th>State</th><th>ID</th><th></th></tr>${plays.map((p) => `<tr><td>${esc(p.task)}</td><td>${esc(p.providers.map((x) => x.provider).join(', '))}</td><td><span class="pill ${p.state === 'done' ? 'ok' : p.state === 'failed' ? 'bad' : 'warn'}">${esc(p.state)}</span></td><td class="mono">${esc(p.id)}</td><td style="text-align:right"><button class="btn small" data-play="${esc(p.id)}">Open</button></td></tr>`).join('')}</table>` : '<p class="note">No playground runs yet.</p>'}</div>`;
   },
   quota() {
     const head = '<div class="head"><h1>Quota</h1><p class="sub">How much of each enabled provider\'s free limits you have used, and when they reset. Same as <span class="mono">sanchalak quota</span>.</p></div>';
@@ -911,13 +919,18 @@ const views = {
   },
 };
 
-let playgroundData = null;
-let playgroundLoading = false;
+let playgroundData = null, playgroundLoading = false, playOpen = null, playDet = null;
+function loadPlayground() {
+  if (playgroundLoading) return;
+  playgroundLoading = true;
+  api('GET', '/api/playground').then((d) => { playgroundData = d; }, (e) => { playgroundData = { plays: [] }; toast(e.message); }).finally(() => { playgroundLoading = false; if (tab === 'playground') render(); });
+}
+function openPlay(id) {
+  playOpen = id; playDet = null; render();
+  if (!id) { loadPlayground(); return; }
+  api('GET', `/api/playground/${encodeURIComponent(id)}`).then((d) => { if (playOpen === id) { playDet = d; if (tab === 'playground') render(); } }, (e) => { toast(e.message); playOpen = null; render(); });
+}
 function render() {
-  if (tab === 'playground' && !playgroundData && !playgroundLoading) {
-    playgroundLoading = true;
-    api('GET', '/api/playground').then((d) => { playgroundData = d; }, (e) => { playgroundData = { plays: [] }; toast(e.message); }).finally(() => { playgroundLoading = false; if (tab === 'playground') render(); });
-  }
   renderNav();
   // a redraw (a live refresh) keeps the sections you opened open
   const page = `${tab}|${runOpen || ''}`, same = page === render.page; render.page = page; // only within the same page
@@ -931,7 +944,9 @@ function render() {
 }
 
 function bind() {
-  const pg = $('#pg-start'); if (pg) pg.onclick = async () => { try { await api('POST', '/api/playground', { task: $('#pg-task').value, providers: $('#pg-providers').value, role: $('#pg-role').value, files: $('#pg-files').value.split(',').map((x) => x.trim()).filter(Boolean) }); playgroundData = await api('GET', '/api/playground'); render(); toast('Playground started'); } catch (e) { toast(e.message); } };
+  const pg = $('#pg-start'); if (pg) pg.onclick = async () => { try { const r = await api('POST', '/api/playground', { task: $('#pg-task').value, providers: $('#pg-providers').value, role: $('#pg-role').value, files: $('#pg-files').value.split(',').map((x) => x.trim()).filter(Boolean) }); playgroundData = await api('GET', '/api/playground'); openPlay(r.id); toast('Playground started'); } catch (e) { toast(e.message); } };
+  document.querySelectorAll('[data-play]').forEach((b) => b.onclick = () => openPlay(b.dataset.play));
+  const pgb = $('#pg-back'); if (pgb) pgb.onclick = () => openPlay(null);
   const la = $('#ls-add'); if (la) la.onclick = async () => { try { lessonsData = await api('POST', '/api/lessons/add', { text: $('#ls-text').value.trim(), files: $('#ls-files').value.split(',').map((x) => x.trim()).filter(Boolean) }); render(); toast('Lesson added'); } catch (e) { toast(e.message); } };
   document.querySelectorAll('[data-lsrm]').forEach((b) => b.onclick = async () => { try { lessonsData = await api('POST', '/api/lessons/remove', { id: b.dataset.lsrm }); render(); toast('Removed'); } catch (e) { toast(e.message); } });
   document.querySelectorAll('[data-lspromote]').forEach((b) => b.onclick = async () => { try { const r = await api('POST', '/api/lessons/promote', { id: b.dataset.lspromote }); lessonsData = r; render(); toast(`Added to AGENTS.md: ${r.bullet}`); } catch (e) { toast(e.message); } });
