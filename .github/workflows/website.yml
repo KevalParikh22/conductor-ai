@@ -32,6 +32,9 @@ jobs:
         working-directory: website
       - run: npm run build
         working-directory: website
+        env:
+          # the early-access form's endpoint: a repository variable (Settings → Variables); unset, the page says "opens soon"
+          PUBLIC_WAITLIST_URL: ${{ vars.PUBLIC_WAITLIST_URL }}
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
