@@ -8,6 +8,7 @@
 //   - a provider whose recent work mostly failed (< 60%, its reply or sanchalak's checks on it) goes after the reliable
 //     ones, and one whose last 3 attempts all failed (not counting rate limits, which cooldowns handle) goes last;
 //   - under priority speed, the fastest reliable provider goes first, before the free-first rule.
+import path from 'node:path';
 import { readUsage } from './usage.js';
 import { providerKind, providerLocation } from './config.js';
 
@@ -23,16 +24,16 @@ const FILE_LANGUAGES = {
 
 /** Most common language in the task files; ties follow the first file in the list. */
 export function taskLang(files = []) {
+  const list = files || [];
   const counts = new Map();
-  for (const file of files) {
-    const ext = String(file).split('.').at(-1).toLowerCase();
-    const lang = FILE_LANGUAGES[ext];
+  const langOf = (file) => FILE_LANGUAGES[path.extname(String(file)).slice(1).toLowerCase()] || null;
+  for (const file of list) {
+    const lang = langOf(file);
     if (lang) counts.set(lang, (counts.get(lang) || 0) + 1);
   }
   let best = null, max = 0;
-  for (const file of files) {
-    const ext = String(file).split('.').at(-1).toLowerCase();
-    const lang = FILE_LANGUAGES[ext];
+  for (const file of list) {
+    const lang = langOf(file);
     if (lang && counts.get(lang) > max) { best = lang; max = counts.get(lang); }
   }
   return best;
