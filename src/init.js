@@ -17,7 +17,6 @@ const tpl = (p) => fs.readFileSync(new URL(p, TPL), 'utf8');
 
 function mergeMarkedBlock(file, block, start, end, log) {
   const name = path.basename(file);
-  block = legacyMarkers(block);
   if (!fs.existsSync(file)) { fs.writeFileSync(file, block.trimEnd() + '\n'); log('added', name); return; }
   const cur = legacyMarkers(fs.readFileSync(file, 'utf8'));
   const i = cur.indexOf(start), j = cur.indexOf(end);
@@ -109,7 +108,7 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // 1. AGENTS.md: full template if new, otherwise append just the rules/protocol block
   const agentsPath = path.join(root, 'AGENTS.md');
-  const agentsTpl = legacyMarkers(tpl('AGENTS.md'));
+  const agentsTpl = tpl('AGENTS.md');
   if (!fs.existsSync(agentsPath)) {
     // fill in the Verify line from the project's own scripts, so workers and the controller see the real command
     const verify = verifyCmd || detectVerify(root);
@@ -127,8 +126,8 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
   let block = tpl('controller-block.md').replace('{{IMPORT}}', def.import ?? (ctrlFile === 'AGENTS.md' ? '' : '@AGENTS.md'));
   if (ctrlFile !== 'CLAUDE.md') {
     // AGENTS.md / GEMINI.md are also read by workers: make the controller section conditional
-    block = block.replace('## sanchalak: you are the controller',
-      `## sanchalak: controller instructions (${def.label} only)\n\n` +
+    block = block.replace('## Sanchalak: you are the controller',
+      `## Sanchalak: controller instructions (${def.label} only)\n\n` +
       '_Workers: ignore this section; follow your WORKER prompt. It applies only when the user runs you directly as the controller._');
   }
   mergeMarkedBlock(path.join(root, ctrlFile), block, '<!-- sanchalak:start -->', '<!-- sanchalak:end -->', log);
@@ -140,11 +139,15 @@ export function initProject(root, { controller = 'claude-code', mcp = true, vsco
 
   // 3. Slash commands for the controller
   const cmdDir = new URL('commands/', TPL);
+  // earlier versions named these /conduct-*: remove those copies so each command shows up once
+  const dropOld = (rel) => { const abs = path.join(root, rel); if (fs.existsSync(abs)) { fs.rmSync(abs, { recursive: true, force: true }); log('removed', rel); } };
   if (def.commands?.as === 'commands') {
+    for (const f of fs.readdirSync(cmdDir).filter((x) => x.startsWith('sanchalak-'))) dropOld(`${def.commands.dir}/${f.replace(/^sanchalak-/, 'conduct-')}`);
     for (const f of fs.readdirSync(cmdDir).filter((x) => x.endsWith('.md')).sort()) writeOwned(root, `${def.commands.dir}/${f}`, fs.readFileSync(new URL(f, cmdDir), 'utf8'), log);
   } else if (def.commands?.as === 'skills') {
     // agy, Codex and OpenCode all load workspace skills from .agents/skills/ (checked against each tool): the
     // /conduct-* commands become skills there
+    for (const s of commandSkills()) dropOld(`${def.commands.dir}/${s.name.replace(/^sanchalak-/, 'conduct-')}`);
     for (const s of commandSkills()) writeOwned(root, `${def.commands.dir}/${s.name}/SKILL.md`, s.content, log);
   }
 

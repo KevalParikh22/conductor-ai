@@ -78,7 +78,7 @@ function writeIfChanged(file, text, log, label) {
 function removeStale(dir, keep, log, rel) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return; }
-  for (const n of names) if (n.startsWith('conductor-') && !keep.includes(n)) { fs.rmSync(path.join(dir, n), { force: true }); log('removed', `${rel}/${n}`); }
+  for (const n of names) if (/^(sanchalak|conductor)-/.test(n) && !keep.includes(n)) { fs.rmSync(path.join(dir, n), { force: true }); log('removed', `${rel}/${n}`); }
 }
 
 function mergeBlock(file, block, log, label) {

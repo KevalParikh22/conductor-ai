@@ -15,7 +15,7 @@ function currentMarkers(text) {
 }
 
 // always ignored when sanchalak manages a project; created files are added on top of these
-export const BASE_ENTRIES = ['.sanchalak/', 'docs/plan/', '.claude/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
+export const BASE_ENTRIES = ['.sanchalak/', 'docs/plan/', '.claude/commands/sanchalak-*', '.agents/skills/sanchalak-*/', '.claude/commands/conduct-*', '.agents/skills/conduct-*/',
   // per-controller files sanchalak generates from .sanchalak/rules and its reviewer subagent (Q8)
   '.claude/rules/conductor-*', '.agents/rules/conductor-*', '.claude/agents/conductor-*', '.agents/agents/conductor-*', '.codex/agents/conductor-*', '.opencode/agents/conductor-*',
   '.claude/rules/sanchalak-*', '.agents/rules/sanchalak-*', '.claude/agents/sanchalak-*', '.agents/agents/sanchalak-*', '.codex/agents/sanchalak-*', '.opencode/agents/sanchalak-*'];

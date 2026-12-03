@@ -15,7 +15,7 @@ Claude Code, Antigravity CLI, Codex CLI, OpenCode, Kimi and API models all follo
 
 - <naming, folder layout, error handling, logging, testing conventions>
 
-<!-- Sanchalak:rules:start -->
+<!-- sanchalak:rules:start -->
 ## 3. How to work (the quality bar)
 
 1. **Read before you write.** Open the files you change and their callers. Match existing patterns. Never guess at an API, file or function you have not seen.
@@ -39,4 +39,4 @@ Workers:
 - End with the report format given in your prompt (`## RESULT: DONE | PARTIAL | BLOCKED` …).
 
 Shared state: `docs/plan/<feature>.md` (plan, owned by the controller) · `HANDOFF.md` (current state; read it first) · `docs/architecture.md` (codebase map).
-<!-- Sanchalak:rules:end -->
+<!-- sanchalak:rules:end -->

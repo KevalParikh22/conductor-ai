@@ -27,7 +27,6 @@ test('init keeps sanchalak files out of git: creates .gitignore, lists only file
   initProject(dir, { controller: 'claude-code' });
   const block = readBlock(dir);
   assert.ok(block.includes('.sanchalak/') && block.includes('CLAUDE.md') && block.includes('docs/plan/'));
-  assert.ok(block.includes('.claude/'), 'Claude files sanchalak manages are kept out of git');
   assert.ok(!block.includes('AGENTS.md'), 'an AGENTS.md you already had is not ignored');
   const status = git('status', '--porcelain').trim().split('\n');
   assert.deepEqual(status.filter((l) => !/AGENTS\.md$/.test(l)), [' M .gitignore', '?? .gitignore'].filter((l) => status.includes(l)), 'only .gitignore (and your AGENTS.md) change');
