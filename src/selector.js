@@ -15,6 +15,29 @@ const LARGE_BODY = 3000; // characters of task text
 const LARGE_FILES = 3;
 const LARGE_DIFF = 40_000; // bytes
 
+const FILE_LANGUAGES = {
+  c: 'c', cc: 'cpp', cpp: 'cpp', cs: 'csharp', css: 'css', go: 'go', h: 'c', hpp: 'cpp', html: 'html', java: 'java',
+  js: 'javascript', jsx: 'javascript', kt: 'kotlin', kts: 'kotlin', php: 'php', py: 'python', rb: 'ruby', rs: 'rust',
+  scss: 'css', sh: 'shell', sql: 'sql', svelte: 'svelte', swift: 'swift', ts: 'typescript', tsx: 'typescript', vue: 'vue',
+};
+
+/** Most common language in the task files; ties follow the first file in the list. */
+export function taskLang(files = []) {
+  const counts = new Map();
+  for (const file of files) {
+    const ext = String(file).split('.').at(-1).toLowerCase();
+    const lang = FILE_LANGUAGES[ext];
+    if (lang) counts.set(lang, (counts.get(lang) || 0) + 1);
+  }
+  let best = null, max = 0;
+  for (const file of files) {
+    const ext = String(file).split('.').at(-1).toLowerCase();
+    const lang = FILE_LANGUAGES[ext];
+    if (lang && counts.get(lang) > max) { best = lang; max = counts.get(lang); }
+  }
+  return best;
+}
+
 /** "small" or "large", with the reason. */
 export function taskSize({ role, mode, body = '', files = [], diffBytes = 0 }) {
   if (role === 'review') return diffBytes > LARGE_DIFF ? { size: 'large', why: `${Math.round(diffBytes / 1000)}k diff` } : { size: 'small', why: 'small diff' };
