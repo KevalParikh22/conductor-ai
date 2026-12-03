@@ -44,6 +44,7 @@ import { LIVE_URL, loadLive, refreshLive } from '../src/livecatalog.js';
 import { askAssistant } from '../src/assistant.js';
 import { replay, formatCompare } from '../src/replay.js';
 import { startPlay, runPlay, listPlays, readPlay, playCompareRows } from '../src/playground.js';
+import { listWorkflows, loadWorkflow, saveWorkflow, removeWorkflow, runWorkflow } from '../src/workflows.js';
 
 const HELP = `sanchalak ${VERSION}: your coding agent (Claude Code, Codex, Antigravity, OpenCode) plans and reviews; cheaper models do the work.
 
@@ -123,6 +124,8 @@ Work (normally called by the controller)
   sanchalak replay <run> --provider a,b [--json]       compare providers on the original task
   sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]   compare workers on one task
   sanchalak playground list | show <id>                inspect playground runs
+  sanchalak workflow list | show <name> | run <name> "task" [--files a,b] [--json]
+  sanchalak workflow new <name> --steps build,test[,docs] [--review] [--global] | rm <name> [--global]
   sanchalak worktree [list] | rm <id>|--all [--force]
   sanchalak help <question>            ask about this setup
 
@@ -270,7 +273,7 @@ function routeRules(cfg, o) {
 /** A controller entry, built-in or your own (V6). */
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
-const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'playground', 'help'];
+const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'replay', 'playground', 'workflow', 'help'];
 
 async function notifyLimitAlerts(cfg) {
   // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
@@ -431,6 +434,47 @@ async function main() {
           ? (({ text, chars, fullChars, files }) => ({ files, fullChars, text: chars > 20000 ? `${text.slice(0, 20000)}\n… (diff cut at 20,000 characters; see sanchalak diff ${summary.worktree.branch})` : text }))(compactDiff(_root, { range: `${summary.worktree.base}...${summary.worktree.branch}` })) : null });
       console.log(o.json ? JSON.stringify(play, null, 2) : formatCompare(playCompareRows(root, play)));
       return play.state === 'done' ? 0 : 1;
+    }
+    case 'workflow': {
+      const [sub, name, ...rest] = o._;
+      const root = findProjectRoot();
+      if (sub === 'list') {
+        const workflows = listWorkflows(root);
+        console.log(o.json ? JSON.stringify(workflows, null, 2) : workflows.map((w) => `${w.name}  ${w.source}  ${w.description}`).join('\n'));
+        return 0;
+      }
+      if (sub === 'show') {
+        if (!name) throw new UsageError('usage: sanchalak workflow show <name>');
+        const wf = loadWorkflow(root, name);
+        console.log(o.json ? JSON.stringify(wf, null, 2) : `${wf.name}: ${wf.description}\n${wf.steps.map((s, i) => `${i + 1}. ${s.role}${s.review ? ' (review)' : ''}: ${s.task}`).join('\n')}`);
+        return 0;
+      }
+      if (sub === 'new') {
+        const wfName = name, stepsOpt = o.steps;
+        if (!wfName || !stepsOpt) throw new UsageError('usage: sanchalak workflow new <name> --steps build,test[,docs] [--review] [--global]');
+        const roles = String(stepsOpt).split(',').map((x) => x.trim());
+        const wf = { name: wfName, description: `${wfName} workflow`, steps: roles.map((role, i) => ({ role, task: '{{task}}', ...(o.review && i === roles.length - 1 ? { review: true } : {}) })) };
+        saveWorkflow(root, wf, { scope: o.global ? 'global' : 'project' });
+        console.log(`saved ${wfName} workflow (${o.global ? 'global' : 'project'})`);
+        return 0;
+      }
+      if (sub === 'rm') {
+        if (!name) throw new UsageError('usage: sanchalak workflow rm <name> [--global]');
+        removeWorkflow(root, name, { ...(o.global ? { scope: 'global' } : {}) });
+        console.log(`removed ${name}`);
+        return 0;
+      }
+      if (sub === 'run') {
+        const wfName = name, task = rest.join(' ');
+        if (!wfName || !task.trim()) throw new UsageError('usage: sanchalak workflow run <name> "<task>" [--files a,b] [--json]');
+        let wf;
+        try { wf = loadWorkflow(root, wfName); } catch (e) { throw new UsageError(e.message); }
+        const cfg = loadConfig();
+        const result = await runWorkflow(cfg, wf, { task, files: String(o.files || '').split(',').map((x) => x.trim()).filter(Boolean) }, { dispatch, onEvent: o.json ? undefined : (e) => { if (e.type === 'workflow-step' && e.status === 'running') process.stderr.write(`step ${e.index + 1}: ${e.step.role}…\n`); } });
+        console.log(o.json ? JSON.stringify(result, null, 2) : result.steps.map((s, i) => `${i + 1}. ${s.role}: ${s.status}`).join('\n'));
+        return result.steps.every((s) => s.status === 'done') ? 0 : 1;
+      }
+      throw new UsageError('usage: sanchalak workflow list | show <name> | run <name> "task" | new <name> --steps build,test[,docs] | rm <name>');
     }
     case 'replay': {
       const id = o._[0];
