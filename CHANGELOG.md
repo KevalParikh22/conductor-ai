@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **conductor-ai is now Sanchalak** (Sanskrit for the one who conducts). The command is `sanchalak`, the npm package `sanchalak`, the settings folder `~/.config/sanchalak`, the project folder `.sanchalak/`, task branches `sanchalak/<id>`, the slash commands `/sanchalak-*`, the MCP server `sanchalak` with `sanchalak_*` tools, and variables `SANCHALAK_*`. Your old setup moves over by itself on the first run, and the old names keep working: the `conductor-ai` command (with a once-a-day notice), `CONDUCTOR_AI_*` variables, `conductor_ai_*` MCP tools, `conductor-ai://` run links and `conductor-ai/<id>` branches. `sanchalak init` replaces the old commands, MCP entry and `.gitignore` block (an MCP entry you edited is kept). See the guide's "Moving from conductor-ai".
 - **The demo says whose quota it uses, before it runs.** `sanchalak demo` used your first installed agent (Antigravity, Codex or OpenCode) without saying so. It now prints which workers it will use and that they spend a little of your own plan, quota or key on its 2 small tasks (Claude is not called).
 - **`sanchalak demo --free`** uses only free models, even with an agent installed, so trying the demo costs nothing. If no free model is ready, it says so and never falls back to a paid worker.
 

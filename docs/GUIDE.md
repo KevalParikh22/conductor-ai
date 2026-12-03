@@ -398,6 +398,11 @@ npm uninstall -g sanchalak
 ```
 Your settings, keys and skill library are kept in `~/.config/sanchalak`; delete that folder too if you want them gone.
 
+**Moving from conductor-ai:** install as above, then run any `sanchalak` command once. Nothing else is needed:
+- Your settings, keys, usage and worktrees move from `~/.config/conductor-ai` to `~/.config/sanchalak` on that first run (only when the new folder doesn't exist yet, and never when you set `SANCHALAK_HOME`).
+- In each project, `.conductor-ai/` becomes `.sanchalak/` and the lessons in `.git/conductor-ai` move to `.git/sanchalak` the next time Sanchalak runs there. Run `sanchalak init` to swap the `/conduct-*` commands for `/sanchalak-*`, the `conductor-ai` MCP entry and `.gitignore` block for the new ones. An MCP entry you edited yourself is kept; the old `/conduct-*` files are removed, so copy out any edits first.
+- Still works: the `conductor-ai` command (it prints a notice once a day), `CONDUCTOR_AI_*` environment variables, `conductor_ai_*` MCP tool names, and task branches named `conductor-ai/<id>`.
+
 ---
 
 ## 14. Troubleshooting
