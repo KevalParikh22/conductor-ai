@@ -22,15 +22,16 @@ function providerFor(name, env) {
 }
 
 /** The CI config: the providers asked for (unknown names reported), the review chain, sandbox and verify. */
-export function ciConfig({ providers = 'kilo-free', env = {}, sandbox = 'auto', verify = '' } = {}) {
+export function ciConfig({ providers = 'kilo-free', env = {}, sandbox = 'auto', verify = '', role = 'review' } = {}) {
   const names = String(providers).split(',').map((s) => s.trim()).filter(Boolean);
-  const out = { providers: {}, roles: { review: [] }, settings: { sandbox, autoVerify: false } };
+  // a review only reads; a fix runs your verify inside the run, so a worker whose fix fails gets the failure back
+  const out = { providers: {}, roles: { [role]: [] }, settings: { sandbox, autoVerify: role !== 'review' } };
   const unknown = [], noKey = [];
   for (const name of names) {
     const p = providerFor(name, env);
     if (!p) { unknown.push(name); continue; }
     out.providers[name] = p;
-    if (p.enabled) out.roles.review.push(name); else noKey.push(`${name} (set ${p.apiKeyEnv})`);
+    if (p.enabled) out.roles[role].push(name); else noKey.push(`${name} (set ${p.apiKeyEnv})`);
   }
   if (verify && verify !== 'false' && verify !== 'true') out.settings.verify = verify;
   return { config: out, unknown, noKey };
