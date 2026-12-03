@@ -376,7 +376,7 @@ On your machine, use signed-in agents for `build` and APIs for docs, tests and q
 
 ## 13. Update and uninstall
 
-The live catalog refreshes provider listings and metadata such as free tiers, limits, privacy and training notes, bonuses, and verification dates. A safety rule limits updates to approved catalog fields and validates new entries before they are used. Run `sanchalak catalog status` to see the source, fetch time, and added or changed providers; set `SANCHALAK_NO_LIVE_CATALOG=1` to opt out.
+**Live catalog:** once a day, after a command, Sanchalak fetches the reviewed provider list from this repository on GitHub, so new providers and corrected free-tier limits arrive without an update. For a provider you already have it changes only the free-tier details (limits, data use, bonus, checked date), never its address or key name; a new provider can't use another provider's key name. `sanchalak catalog status` shows what it added or changed, `sanchalak catalog refresh` fetches now, and `SANCHALAK_NO_LIVE_CATALOG=1` turns it off.
 
 **Update:** install again, then refresh each project.
 ```bash
