@@ -159,9 +159,11 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
           if (unknown) throw new UsageError(`unknown provider: ${unknown}`);
           const files = (Array.isArray(body.files) ? body.files : String(body.files || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
           const role = String(body.role || 'build').trim() || 'build';
+          if (!['build', 'fix', 'test', 'docs'].includes(role)) throw new UsageError('role must be build, fix, test or docs');
           const play = startPlay(root, { task, role, files, providers });
           const cli = fileURLToPath(new URL('../../bin/sanchalak.js', import.meta.url));
-          const args = ['playground', task, '--provider', providers.join(','), '--role', play.role, '--files', play.files.join(','), '--id', play.id];
+          // the task, files and providers are read from the play's own file: nothing the page typed goes on a command line
+          const args = ['playground', '--id', play.id];
           const child = spawnFn(process.execPath, [cli, ...args], { cwd: root, detached: true, stdio: 'ignore' });
           child.unref?.();
           return send(200, { id: play.id });

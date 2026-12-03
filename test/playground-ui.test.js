@@ -31,7 +31,8 @@ test('playground UI routes require the token and create readable plays', async (
     assert.ok(created.id);
     assert.equal(fs.existsSync(path.join(dir, '.sanchalak', 'plays', created.id, 'play.json')), true);
     assert.equal(spawned.length, 1);
-    assert.ok(spawned[0][1].includes('--id') && spawned[0][1].includes(created.id));
+    assert.deepEqual(spawned[0][1].slice(1), ['playground', '--id', created.id], 'only the play id on the command line: the task is read from its file');
+    assert.equal((await call('POST', '/api/playground', { task: '--allow-dirty', providers: ['codex-cli', 'claude-cli'], role: 'review' })).status, 400, 'roles other than build, fix, test, docs are refused');
     const list = await (await call('GET', '/api/playground')).json();
     assert.ok(list.plays.some((p) => p.id === created.id));
     const detail = await (await call('GET', `/api/playground/${created.id}`)).json();

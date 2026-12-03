@@ -8,8 +8,8 @@ A dash means the action is left out of that surface on purpose, with the reason.
 | Hand a task to a worker | `sanchalak run <role> "task" (or sanchalak <role> …)` | `sanchalak_run` | — *work is handed out by your controller or the terminal; the UI shows the result (Runs)* |
 | Run plan tasks in parallel (--all --merge: the whole plan, by depends, merged) | `sanchalak batch --plan f --tasks T1,T2 \| --all --merge` | `sanchalak_batch` | — *started by the controller; the Batches page shows each task live* |
 | Have a worker fix its own task in place | `sanchalak retry <task> --note "…"` | `sanchalak_retry` | — *needs a note about what was wrong: the run page shows the command* |
-| Run a finished task again on other workers and compare | `sanchalak replay <run> --provider a,b` | — *runs several workers one after another: start it yourself* | — *comes with the playground page (F2)* |
-| Try one task on several workers and compare | `sanchalak playground "task" --provider a,b` | — *starts several worker runs: use the terminal* | — *the playground is a terminal command* |
+| Run a finished task again on other workers and compare | `sanchalak replay <run> --provider a,b` | — *runs several workers one after another: start it yourself* | — *replays a finished run: the Playground page tries a new task* |
+| Try one task on several workers and compare | `sanchalak playground "task" --provider a,b` | — *starts several worker runs: use the terminal* | `POST /api/playground` |
 | Preview who would take a task, and why | `sanchalak route "task"` | `sanchalak_route` | `POST /api/route-preview` |
 | Check a plan before handing it out | `sanchalak plan check <file>` | `sanchalak_plan_check` | — *plans are files in your editor; the controller checks them* |
 | Run the project's verify command | `sanchalak verify` | `sanchalak_verify` | — *runs project commands; use the terminal or your controller* |

@@ -552,7 +552,7 @@ const views = {
       if (!playDet || playDet.id !== playOpen) return `<div class="head">${back}<h1>Playground</h1></div><div class="skel t" aria-busy="true"></div>`;
       const p = playDet;
       return `<div class="head">${back}<h1>${esc(p.task)}</h1><p class="sub"><span class="mono">${esc(p.id)}</span> · role <b>${esc(p.role)}</b> · <span class="pill ${p.state === 'done' ? 'ok' : p.state === 'failed' ? 'bad' : 'warn'}">${esc(p.state)}</span></p></div>
-        <div class="card"><h2>Providers</h2><table><tr><th>Provider</th><th>State</th><th>Details</th></tr>${p.providers.map((x) => `<tr><td><b>${esc(x.provider)}</b></td><td><span class="pill ${x.state === 'done' ? 'ok' : x.state === 'failed' ? 'bad' : 'warn'}">${esc(x.state)}</span></td><td>${x.error ? `<span class="note">${esc(x.error)}</span>` : x.diff?.text ? `<details><summary class="note">diff (${esc(x.diff.files?.length || 0)} files)</summary><pre class="cmd">${esc(x.diff.text)}</pre></details>` : '<span class="note">–</span>'}</td></tr>`).join('')}</table></div>`;
+        <div class="card"><h2>Providers</h2><table><tr><th>Provider</th><th>State</th><th>Outcome</th><th>Verify</th><th>Files</th><th>Time</th><th>Cost</th><th>Branch</th><th>Details</th></tr>${p.providers.map((x) => { const s = x.summary || {}; const tried = (s.attempts || []).filter((a) => !a.skipped); const secs = tried.reduce((n, a) => n + (a.seconds || 0), 0); const cost = tried.reduce((n, a) => n + (a.cost || 0), 0); return `<tr><td><b>${esc(x.provider)}</b></td><td><span class="pill ${x.state === 'done' ? 'ok' : x.state === 'failed' ? 'bad' : 'warn'}">${esc(x.state)}</span></td><td>${esc(s.outcome || '–')}</td><td>${esc(s.verify?.status || '–')}</td><td>${esc(s.changed?.length ?? '–')}</td><td>${secs ? `${Math.round(secs)}s` : '–'}</td><td>${cost ? `$${cost.toFixed(4)}` : '–'}</td><td class="mono">${esc(s.worktree?.branch || '–')}</td><td>${x.error ? `<span class="note">${esc(x.error)}</span>` : x.diff?.text ? `<details><summary class="note">diff (${esc(typeof x.diff.files === 'number' ? x.diff.files : x.diff.files?.length || 0)} files)</summary><pre class="cmd">${esc(x.diff.text)}</pre></details>` : '<span class="note">–</span>'}</td></tr>`; }).join('')}</table>${p.state === 'done' || p.state === 'failed' ? '<p class="note">Merge a result you like with <span class="mono">git merge --no-ff &lt;branch&gt;</span>, as for any run.</p>' : '<p class="note">Still running: this page refreshes every few seconds.</p>'}</div>`;
     }
     const head = '<div class="head"><h1>Playground</h1><p class="sub">Run one task with several providers and compare the results.</p></div>';
     if (!playgroundData) { loadPlayground(); return `${head}<div class="skel t" aria-busy="true"></div>`; }
@@ -928,7 +928,19 @@ function loadPlayground() {
 function openPlay(id) {
   playOpen = id; playDet = null; render();
   if (!id) { loadPlayground(); return; }
-  api('GET', `/api/playground/${encodeURIComponent(id)}`).then((d) => { if (playOpen === id) { playDet = d; if (tab === 'playground') render(); } }, (e) => { toast(e.message); playOpen = null; render(); });
+  api('GET', `/api/playground/${encodeURIComponent(id)}`).then((d) => {
+    if (playOpen !== id) return;
+    playDet = d; if (tab === 'playground') render();
+    // a play takes minutes: keep checking while this page shows it
+    if (d.state !== 'done' && d.state !== 'failed') setTimeout(() => { if (playOpen === id && tab === 'playground') refreshPlay(id); }, 3000);
+  }, (e) => { toast(e.message); playOpen = null; render(); });
+}
+function refreshPlay(id) {
+  api('GET', `/api/playground/${encodeURIComponent(id)}`).then((d) => {
+    if (playOpen !== id) return;
+    playDet = d; if (tab === 'playground') render();
+    if (d.state !== 'done' && d.state !== 'failed') setTimeout(() => { if (playOpen === id && tab === 'playground') refreshPlay(id); }, 3000);
+  }, () => {});
 }
 function render() {
   renderNav();

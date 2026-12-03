@@ -422,7 +422,7 @@ async function main() {
         return 0;
       }
       const task = [sub, ...rest].filter(Boolean).join(' ');
-      if (!task || !o.provider) throw new UsageError('usage: sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]');
+      if (!o.id && (!task || !o.provider)) throw new UsageError('usage: sanchalak playground "task" --provider a,b [--role build] [--files x,y] [--json]');
       const cfg = loadConfig();
       const play = o.id ? readPlay(root, String(o.id)) : startPlay(root, { task, role: o.role || 'build', files: String(o.files || '').split(',').filter(Boolean), providers: String(o.provider).split(',').map((x) => x.trim()).filter(Boolean) });
       if (!play) throw new UsageError(`no playground run matches "${o.id || ''}"`);
