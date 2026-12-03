@@ -27,7 +27,7 @@ import { createWorktree, openWorktree, commitWorktree, removeWorktree, readWorkt
 import { writeJSON, timestamp, rel, untilText, run as runCmd, GLOBAL_DIR, readJSON } from './util.js';
 import { stepText } from './progress.js';
 import { budgetBlock, estimateCost, recordUsage, recordSaving, CHARS_PER_TOKEN } from './usage.js';
-import { headroom } from './quota.js';
+import { headroom, nearLimit } from './quota.js';
 import { nextStep } from './nextsteps.js';
 import { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 import { getCooldowns, setCooldown, modelKey, withSlot } from './cooldowns.js';
@@ -799,6 +799,7 @@ async function dispatchOnce(cfg, opts) {
     writeJSON(path.join(runDir, 'summary.json'), summary);
     return summary;
   }
+  summary.quotaWarning = nearLimit(cfg, summary.winner);
 
   // the controller reads report.md: keep it to the worker's structured answer; the full output stays in the run folder
   const reportPath = path.join(runDir, 'report.md');

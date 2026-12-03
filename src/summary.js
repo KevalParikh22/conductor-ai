@@ -42,6 +42,7 @@ export function formatSummary(s) {
   L.push(`report:    ${s.report}`);
   // ask has no RESULT/VERDICT line by design: its answer is the report
   L.push(`status:    ${s.status || (s.role === 'ask' ? 'answered (read the report)' : '(no RESULT/VERDICT line, so read the report)')}`);
+  if (s.quotaWarning) L.push(`quota:     ${s.quotaWarning.text}`);
   const out = outcome(s);
   const acc = s.acceptance;
   const accShort = acc && !acc.waived && (!acc.answered || acc.met < acc.total);

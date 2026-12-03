@@ -222,6 +222,8 @@ Every attempt is logged to `~/.config/sanchalak/usage.jsonl`: provider, model, r
 sanchalak usage --days 7
 ```
 
+**Notifications** (`settings.notify`, off by default): `{ "desktop": true, "webhook": "https://hooks.example.com/…" }`. A message goes out when a batch ends, and once a day per provider when one of its limits will run out before midnight. The webhook gets JSON `{ text, event, done, failed, partial }` (no task text, files or keys); `SANCHALAK_NOTIFY_WEBHOOK` overrides the setting. Desktop uses `notify-send` (Linux), `osascript` (macOS) or a PowerShell toast (Windows). Nothing is sent in CI.
+
 Set `settings.dailyBudgetUSD` (or the field on one provider) to stop paid APIs for the rest of the day once the cap is reached; the chain then moves on to free providers and CLI agents. The UI's Runs page shows today's spend against the budget.
 
 ## Run history

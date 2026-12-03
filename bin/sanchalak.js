@@ -25,8 +25,9 @@ import { listFreeModels, listProviderModels } from '../src/models.js';
 import { CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../src/presets.js';
 import { VERSION } from '../src/version.js';
 import { checkForUpdate, registryLatest, newer, updateNotice } from '../src/update.js';
-import { quotaStatus, formatQuota, freeProviders, formatFree } from '../src/quota.js';
-import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR } from '../src/util.js';
+import { quotaStatus, formatQuota, freeProviders, formatFree, nearLimit } from '../src/quota.js';
+import { which, rel, keyValue, untilText, wrapForTerminal, copyToClipboard, migrateGlobalDir, GLOBAL_DIR, readJSON, writeJSON } from '../src/util.js';
+import { batchMessage, limitsRunningOut, notify, notifySettings } from '../src/notify.js';
 import { usageReport, formatUsage, recordSaving } from '../src/usage.js';
 import { listRuns, readRun, formatRuns, runDetail, runGates, formatGates, recheckRuns, formatRecheck } from '../src/runs.js';
 import { CATALOG, CATEGORIES, urlFields } from '../src/catalog.js';
@@ -252,6 +253,20 @@ function routeRules(cfg, o) {
 const ctrl = (n) => allControllers(findProjectRoot())[n] || {};
 
 const COMMANDS = ['import', 'update', 'quota', 'free', 'demo', 'controller', 'lessons', 'stats', 'guard', 'rules', 'eval', 'plan', 'skills', 'setup', 'providers', 'add', 'keys', 'accounts', 'local', 'route', 'diff', 'init', 'ui', 'mcp', 'status', 'doctor', 'verify', 'run', 'models', 'batch', 'worktree', 'runs', 'usage', 'cooldown', 'config', 'retry', 'help'];
+
+async function notifyLimitAlerts(cfg) {
+  // only when a channel is set up: otherwise a limit would be marked "told" without anyone being told
+  const ch = notifySettings(cfg);
+  if (process.env.CI || (!ch.webhook && !ch.desktop)) return;
+  const file = path.join(GLOBAL_DIR, 'state.json');
+  const state = readJSON(file, {});
+  const result = limitsRunningOut(cfg, { state: state.limitNotifications || {} });
+  if (!result.names.length) return;
+  state.limitNotifications = result.state;
+  writeJSON(file, state);
+  await notify(cfg, { event: 'limit', text: `Limits running out: ${result.names.join(', ')}` });
+}
+
 /** The command closest to a typo (edit distance ≤ 2), or null. */
 function closest(word, options) {
   // edit distance where swapping two neighbouring letters (stauts → status) counts as one edit
@@ -710,6 +725,7 @@ async function main() {
       // W1: put the waiting run's prompt on the clipboard, ready to paste into a web chat
       if (s.waiting && !o.json) { const via = copyToClipboard(fs.readFileSync(path.join(findProjectRoot(), s.waiting.prompt), 'utf8')); if (via) process.stderr.write(`sanchalak: the prompt is on your clipboard (${via})\n`); }
       console.log(o.json ? JSON.stringify(s, null, 2) : formatSummary(s));
+      await notifyLimitAlerts(cfg);
       return s.exitCode;
     }
     case 'models': {
@@ -743,6 +759,10 @@ async function main() {
       });
       table.stop();
       console.log(o.json ? JSON.stringify(b, null, 2) : formatBatch(b));
+      const used = new Set(b.results.flatMap((r) => r.summary?.attempts?.map((a) => a.provider) || []));
+      const nearLimits = [...used].map((name) => nearLimit(cfg, name)?.text).filter(Boolean);
+      await notify(cfg, batchMessage(b, nearLimits));
+      await notifyLimitAlerts(cfg);
       return b.exitCode;
     }
     case 'worktree': case 'worktrees': {
