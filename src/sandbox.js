@@ -32,11 +32,12 @@ export function linkedTargets(cwd) {
 export function sandboxArgv(kind, { line, cwd, ro = [], env = process.env, home = os.homedir(), path: searchPath = process.env.PATH, image = 'node:alpine', uid = process.getuid?.() ?? 1000, gid = process.getgid?.() ?? 1000 }) {
   const args = [];
   if (kind === 'bwrap') {
-    args.push('--die-with-parent', '--unshare-net', '--proc', '/proc', '--dev', '/dev');
-    for (const dir of ['/usr', '/bin', '/sbin', '/lib', '/lib64']) if (fs.existsSync(dir)) args.push('--ro-bind', dir, dir);
+    // Everything is read-only except the workspace; a fresh /proc and /dev keep host state out of sight.
+    args.push('--die-with-parent', '--unshare-net', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev');
     args.push('--bind', cwd, cwd);
     for (const dir of ro) args.push('--ro-bind', dir, dir);
     for (const dir of linkedTargets(cwd)) args.push('--ro-bind', dir, dir);
+    // No host home: commands get an empty, non-existent one.
     args.push('--chdir', cwd, '--setenv', 'HOME', '/nonexistent', '--setenv', 'PATH', searchPath, '--', 'bash', '-c', line);
     return { file: 'bwrap', args };
   }

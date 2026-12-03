@@ -29,9 +29,12 @@ test('auto selects bwrap first on Linux', () => {
 });
 
 test('missing named sandbox reports an error without running a process', async () => {
-  const result = await runSandboxed('touch /tmp/should-not-exist', { cwd: process.cwd(), settings: { sandbox: 'missing' } });
+  const cwd = tmpdir('sandbox-missing-');
+  const marker = path.join(cwd, 'should-not-exist');
+  const result = await runSandboxed(`touch ${marker}`, { cwd, settings: { sandbox: 'missing' } });
   assert.equal(result.code, null);
   assert.match(result.error, /sandbox not available/);
+  assert.equal(fs.existsSync(marker), false);
 });
 
 test('linkedTargets returns external DEFAULT_LINKS symlink targets', () => {
