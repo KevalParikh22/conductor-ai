@@ -13,8 +13,24 @@ src/presets.js          CLI presets, default providers, roles, controllers, sett
 src/config.js           layered config (defaults ← global ← project), secrets, readiness
 src/git.js              clean-tree checks, stash-on-failure, diffs
 src/verify.js           verify command detection and execution
-src/mcp.js              MCP stdio server (sanchalak_run / sanchalak_status / sanchalak_verify)
-src/ui/                 local settings page (server.js + index.html)
+src/mcp.js              MCP stdio tools: sanchalak_run, sanchalak_batch, sanchalak_retry, sanchalak_diff, sanchalak_plan_check, sanchalak_lessons, sanchalak_stats, sanchalak_doctor, sanchalak_import, sanchalak_rules, sanchalak_route, sanchalak_runs, sanchalak_skills, sanchalak_status, sanchalak_verify
+src/ui/app.js           local settings pages: Overview, Runs, Batches, Playground, Providers, Roles, Routing rules, Quota, Free models, Skills, Lessons & rules, API keys, Settings, Setup
+src/quota.js            provider quota and free-model availability
+src/livecatalog.js      validate, refresh and apply the live provider catalog
+src/assistant.js        answer project questions and suggest safe CLI steps
+src/promptopt.js        trim prompts and task file context
+src/learned.js          learned provider success scores and quota headroom
+src/selector.js         reorder configured provider chains for a task
+src/review.js           independent and swarm review of completed changes
+src/swarm.js            group reviewer findings and derive a swarm verdict
+src/sandbox.js          sandbox selection and execution for verify commands
+src/notify.js           webhook and desktop notifications
+src/handover.js         preserve useful edits when an attempt stops part-way
+src/replay.js           replay runs with other providers and compare outcomes
+src/playground.js       run and compare provider experiments
+src/workflows.js        define and run multi-step project workflows
+scripts/ci-review.mjs   GitHub Action entry point for pull request reviews
+scripts/ci-fix.mjs      GitHub Action entry point for verified CI fixes
 src/init.js             per-project setup for each controller
 src/prompts/            worker preambles per role
 templates/              AGENTS.md, controller block, playbook, plan template, slash commands
@@ -24,18 +40,18 @@ templates/              AGENTS.md, controller block, playbook, plan template, sl
 
 1. **Safety (write roles).** The project must be a git repo with commits, on a non-protected branch, with a clean tree (unless `--allow-dirty`).
 2. **Task.** Either a plan section (`### T3…`, cut at the next heading of the same level) or free text. Review roles build a diff against the merge-base with main, including untracked files.
-3. **Prompt.**
+3. **Prompt.** The prompt optimizer trims and maps project context to fit the task.
    - Agents get: worker rules + role instructions + the task. They read `AGENTS.md` and the files themselves.
    - Chat APIs get a system prompt (rules, role and the file-block protocol) plus context: `AGENTS.md`, the plan's Design notes, and the listed files, capped by `maxContextBytes`.
 4. **Chain.** Each provider is checked (enabled? installed or key set? cooling down? over its daily budget?) and skipped with a reason if it isn't ready. Plan tasks for write roles are refused while the plan has unanswered `## Open questions`.
-5. **Attempt.** On failure, the reason is classified (`quota`, `timeout`, `exit N`, `auth`, `empty output`…). Quota failures set a cooldown. Write-role failures stash partial work, so the next provider starts clean and nothing is lost.
-6. **Success.** The report is saved, the changed files listed, protected-file edits flagged, and verify run. The **evidence check** compares the worker's "Files changed" list with what git shows and warns on claimed-but-unchanged files, unreported changes, or "DONE" with no changes at all. Files already modified before the run are left out of that comparison.
+5. **Attempt.** On failure, the reason is classified (`quota`, `timeout`, `exit N`, `auth`, `empty output`…). Quota failures set a cooldown. When an attempt stops part-way (for example, on quota, timeout or silence), useful edits are handed to the next attempt with a note; broken or very large edits start fresh. Other write-role failures stash partial work.
+6. **Success.** The report is saved, the changed files listed, protected-file edits flagged, and verify run (in the sandbox when enabled). Risky work gets an independent review, or a swarm for security work or when requested. The **evidence check** compares the worker's "Files changed" list with what git shows and warns on claimed-but-unchanged files, unreported changes, or "DONE" with no changes at all. Files already modified before the run are left out of that comparison.
 7. **Usage.** Every attempt (failed ones too) is appended to `~/.config/sanchalak/usage.jsonl` with time and, for APIs, tokens and cost.
 8. **Summary.** The controller gets a short text block (or JSON with `--json`, or the MCP tool result) and only reads the full report when it needs to.
 
 ## Smart selector
 
-`src/selector.js` reorders the role's chain before a run; it never adds or removes providers. A task is **small** when it lists 1–2 files and its text is short (or, for reviews, the diff is under 40 kB), and **large** otherwise. Small tasks try free API models first, since they cost nothing and get the files in the prompt. Large ones try agents first, which find and edit files themselves instead of an API model rewriting whole files. Paid APIs come after both. A provider whose recent work on that role and task size mostly failed (under 60% passed, last 14 days) goes after the reliable ones, whatever its group: a write worker's attempt counts as passed only when its work also passes Sanchalak's checks (verify, acceptance checks, repro), so a model that replies quickly with broken code isn't ranked as reliable. A provider whose last three attempts (last 24 hours) all failed for reasons other than rate limits goes last; cooldowns already handle rate limits. Under priority `speed`, measured speed decides before the free-first rule. The order inside each group is yours. `--chain`, `--provider` or `smartSelect: false` turn it off.
+`src/selector.js` reorders the role's chain before a run; it never adds or removes providers. A task is **small** when it lists fewer than 3 files and its text is at most 3000 characters (or, for reviews, the diff is at most 40 kB), and **large** otherwise. Small tasks try free API models first, since they cost nothing and get the files in the prompt. Large ones try agents first, which find and edit files themselves instead of an API model rewriting whole files. Paid APIs come after both. A provider whose recent work on that role and task size mostly failed (under 60% passed, last 14 days) goes after the reliable ones, whatever its group: a write worker's attempt counts as passed only when its work also passes Sanchalak's checks (verify, acceptance checks, repro). Providers with three recent non-rate-limit failures go last. Under priority `speed`, measured speed decides before the free-first rule. Then `src/learned.js` adds routing scores when enough recent non-rate-limit outcomes exist: it uses the most specific available history (role, size and language, falling back to role and size, then role), plus remaining quota headroom. The order inside each group is yours. `--chain`, `--provider` or `smartSelect: false` turn it off.
 
 ## Parallel runs (worktrees)
 
@@ -62,6 +78,8 @@ Everything for a run lives in `.sanchalak/runs/<timestamp>-<role>-<task>/`: the 
 | Fake success | Verify runs independently of the worker's claim, and the controller reviews `git diff` |
 | Keys leaking | Keys only in env or `secrets.env` (0600); config stores env var *names* |
 | Settings UI abused by other sites | Binds 127.0.0.1 only, Host-header check (anti DNS rebinding), per-launch token required for the API |
+
+The sandbox applies the configured isolation to verify commands when enabled; the selected mode is reported with the verify result. GitHub Actions review runs do not receive secrets for fork pull requests and write the result to the job summary instead of commenting. The CI fix action refuses fork runs before making network requests, so it cannot use repository secrets or create a fix from fork code.
 
 ## Inspiration
 
