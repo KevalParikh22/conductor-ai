@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quotaStatus, headroom, limitsFor, WINDOW_MS } from '../src/quota.js';
+import { isolateHome } from './helpers.js';
+
+isolateHome(); // load app code only with a throwaway settings folder
+const { quotaStatus, headroom, limitsFor, WINDOW_MS } = await import('../src/quota.js');
 
 const now = Date.parse('2026-12-02T12:00:00Z');
 const cfg = { providers: {

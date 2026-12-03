@@ -80,7 +80,7 @@ test('a chat model that answers as if it had tools gets one repair turn, with th
 
 test('the edit guard rejects broken syntax and a missing name, and the next provider runs', async () => {
   clearCooldowns();
-  // as conduct-plan writes it: code in backticks
+  // as sanchalak-plan writes it: code in backticks
   const { dir } = makeRepo({ files: { 'docs/plan/p.md': PLAN.replace('add(2, 3) returns 5', '`add(2, 3)` returns 5') } });
   const s = await dispatch(cfgFor(dir), { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', chain: ['broken', 'wrongname', 'good'] });
   assert.deepEqual(s.attempts.map((a) => a.reason), ['syntax error in src/add.js', 'missing from the code: add (the task names it)', 'ok']);

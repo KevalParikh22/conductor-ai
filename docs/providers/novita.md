@@ -6,37 +6,37 @@ Low-cost open models.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that conductor-ai applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Paid, per token |
-| Key | `NOVITA_API_KEY` from https://novita.ai/settings/key-management (the provider's docs name no variable; this is conductor-ai's name for it) |
+| Key | `NOVITA_API_KEY` from https://novita.ai/settings/key-management (the provider's docs name no variable; this is Sanchalak's name for it) |
 | Endpoint | `https://api.novita.ai/openai` |
-| Default model | picked automatically from the live list (coding models first); choose your own with `conductor-ai models novita --all` |
-| conductor-ai name | `novita` |
+| Default model | picked automatically from the live list (coding models first); choose your own with `sanchalak models novita --all` |
+| Sanchalak name | `novita` |
 | Provider docs | https://docs.novita.ai/guides/llm-api |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://novita.ai/settings/key-management
-2. Add it to conductor-ai. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add novita
+   sanchalak add novita
    ```
 3. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
 Save the key (hidden input; or pipe it in):
 ```bash
-conductor-ai keys set NOVITA_API_KEY
+sanchalak keys set NOVITA_API_KEY
 ```
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -50,13 +50,13 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models novita --all`. Put `novita` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models novita --all`. Put `novita` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells conductor-ai where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `novita`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `novita`.
 
 ## Troubleshooting
 
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from, then `conductor-ai keys set NOVITA_API_KEY`.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models novita --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear novita` resets it.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set NOVITA_API_KEY`.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models novita --all`.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear novita` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

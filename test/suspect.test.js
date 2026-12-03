@@ -35,7 +35,7 @@ const cfgFor = (dir, settings = {}) => {
 };
 const run = (dir, chain, settings) => dispatch(cfgFor(dir, settings), { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', chain });
 
-test('right code, wrong test: conductor-ai says the test is the problem', async () => {
+test('right code, wrong test: sanchalak says the test is the problem', async () => {
   clearCooldowns();
   const s = await run(repo().dir, ['sus-badtest']);
   assert.equal(s.outcome, 'verify-failed');
@@ -44,7 +44,7 @@ test('right code, wrong test: conductor-ai says the test is the problem', async 
   assert.match(formatSummary(s), /NOT DONE, but the code looks right[\s\S]*check those tests first/);
 });
 
-test('wrong code is never blamed on the test; without acceptance checks conductor-ai does not guess', async () => {
+test('wrong code is never blamed on the test; without acceptance checks sanchalak does not guess', async () => {
   clearCooldowns();
   let s = await run(repo().dir, ['sus-badcode']);
   assert.equal(s.verify.suspectTests, undefined, 'the acceptance check fails: the code is wrong');
@@ -61,7 +61,7 @@ test('the hand-off tells the next worker to fix the test, and it does', async ()
   assert.match(fs.readFileSync(process.env.SUS_PROMPT, 'utf8'), /These tests are probably wrong: compare each expected value/);
 });
 
-test('the usage log counts work that fails conductor-ai\'s checks as a failure, not the reply alone', async () => {
+test('the usage log counts work that fails sanchalak\'s checks as a failure, not the reply alone', async () => {
   clearCooldowns();
   const log = () => fs.readFileSync(path.join(home, 'usage.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const before = fs.existsSync(path.join(home, 'usage.jsonl')) ? log().filter((e) => e.provider === 'sus-badcode').length : 0;

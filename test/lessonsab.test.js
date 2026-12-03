@@ -47,7 +47,7 @@ test('a lesson seen 3 times is offered as a rule (the user promotes it), in the 
   cfg.providers = { cx: { type: 'cli', preset: 'codex', enabled: true, bin: 'v1-good2' } };
   const s = await dispatch(cfg, { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', chain: ['cx'] });
   assert.deepEqual(s.promotable.map((x) => x.id), [l.id]);
-  assert.match(formatSummary(s), new RegExp(`promote\\?: +seen 3×: "Use the existing helpers in src/" → make it a rule: conductor-ai lessons promote ${l.id}`));
+  assert.match(formatSummary(s), new RegExp(`promote\\?: +seen 3×: "Use the existing helpers in src/" → make it a rule: sanchalak lessons promote ${l.id}`));
   L.promoteLesson(dir, l.id);
   assert.deepEqual(L.promotable(L.readLessons(dir)), [], 'once promoted, not offered again');
 });
@@ -64,8 +64,8 @@ test('eval: a lesson store carries lessons from one run to the next, task by tas
   process.env.V1_PROMPTS = path.join(tmpdir(), 'prompts.txt');
   const providers = { bad: { type: 'cli', preset: 'codex', enabled: true, bin: 'v1-broken' } };
   // the eval loads the config of its own temp repo: put the fake provider in the global config
-  fs.mkdirSync(process.env.CONDUCTOR_HOME, { recursive: true });
-  fs.writeFileSync(path.join(process.env.CONDUCTOR_HOME, 'config.json'), JSON.stringify({ version: 1, providers }));
+  fs.mkdirSync(process.env.SANCHALAK_HOME, { recursive: true });
+  fs.writeFileSync(path.join(process.env.SANCHALAK_HOME, 'config.json'), JSON.stringify({ version: 1, providers }));
   const run = (o) => runEvals({ ids: ['build-slugify'], chain: ['bad'], label: o.label, lessons: o.lessons });
 
   const r1 = await run({ label: 'learn', lessons: store });

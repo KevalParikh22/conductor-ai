@@ -1,6 +1,6 @@
 # Code of conduct
 
-conductor-ai should be a friendly place to ask questions and send changes, whatever your experience.
+Sanchalak should be a friendly place to ask questions and send changes, whatever your experience.
 
 **Please:**
 - Be kind and patient, especially with people who are new.

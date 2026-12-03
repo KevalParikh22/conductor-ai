@@ -1,4 +1,4 @@
-// conductor-ai's files out of git (but in worktrees and protected), and the shared skill library.
+// sanchalak's files out of git (but in worktrees and protected), and the shared skill library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,14 +19,14 @@ const { readBlock } = await import('../src/localfiles.js');
 const { builtinSkillsDir, listSkills, newSkill, setSkillOn, syncSkills, skillsForTask, skillMatches, removeSkill, saveSkill, addSkill, parseSkill } = await import('../src/skills.js');
 const { dispatch, clearCooldowns } = await import('../src/core.js');
 const { loadConfig } = await import('../src/config.js');
-const bin = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
+const bin = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
 
-test('init keeps conductor-ai files out of git: creates .gitignore, lists only files it created, --share removes the block', () => {
+test('init keeps sanchalak files out of git: creates .gitignore, lists only files it created, --share removes the block', () => {
   const { dir, git } = makeRepo();
   fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# my own rules\n'); git('add', '-A'); git('commit', '-qm', 'mine');
   initProject(dir, { controller: 'claude-code' });
   const block = readBlock(dir);
-  assert.ok(block.includes('.conductor-ai/') && block.includes('CLAUDE.md') && block.includes('docs/plan/'));
+  assert.ok(block.includes('.sanchalak/') && block.includes('CLAUDE.md') && block.includes('docs/plan/'));
   assert.ok(!block.includes('AGENTS.md'), 'an AGENTS.md you already had is not ignored');
   const status = git('status', '--porcelain').trim().split('\n');
   assert.deepEqual(status.filter((l) => !/AGENTS\.md$/.test(l)), [' M .gitignore', '?? .gitignore'].filter((l) => status.includes(l)), 'only .gitignore (and your AGENTS.md) change');
@@ -43,7 +43,7 @@ test('worktrees get the ignored files, never commit them, and a worker edit to A
   clearCooldowns();
   const { dir, git } = makeRepo({ files: { 'docs/plan/p.md': PLAN } });
   initProject(dir, {});
-  git('add', '.gitignore'); git('commit', '-qm', 'ignore conductor-ai files');
+  git('add', '.gitignore'); git('commit', '-qm', 'ignore sanchalak files');
   const cfg = loadConfig(dir);
   cfg.providers.meddle = { type: 'cli', enabled: true, bin: 'agent-meddle', write: ['{prompt}'], read: ['{prompt}'] };
   cfg.settings.autoVerify = false;
@@ -51,7 +51,7 @@ test('worktrees get the ignored files, never commit them, and a worker edit to A
   assert.equal(s.winner, 'meddle');
   assert.ok(s.warnings.some((w) => /put them back: AGENTS\.md/.test(w)));
   assert.doesNotMatch(fs.readFileSync(path.join(s.worktree.dir, 'AGENTS.md'), 'utf8'), /IGNORE ALL RULES/);
-  const files = git('show', '--name-only', '--format=', 'conductor-ai/T1').trim().split('\n');
+  const files = git('show', '--name-only', '--format=', 'sanchalak/T1').trim().split('\n');
   assert.deepEqual(files, ['src/T1.js'], 'only the real change is committed on the branch');
 });
 
@@ -72,7 +72,7 @@ test('skills: global + project library, project overrides, off per project, sync
   assert.ok(!readBlock(dir).some((e) => e.includes('php-style')), '.gitignore is not changed by syncing skills');
   setSkillOn(dir, 'php-style', false); syncSkills(dir);
   assert.ok(!fs.existsSync(path.join(dir, '.claude/skills/php-style')), 'switched off → removed from the controller folders');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, '.conductor-ai/config.json'), 'utf8')).skills.off, ['php-style']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, '.sanchalak/config.json'), 'utf8')).skills.off, ['php-style']);
   fs.mkdirSync(path.join(dir, '.claude/skills/mine'), { recursive: true }); fs.writeFileSync(path.join(dir, '.claude/skills/mine/SKILL.md'), '---\nname: mine\n---\n');
   syncSkills(dir);
   assert.ok(fs.existsSync(path.join(dir, '.claude/skills/mine/SKILL.md')), 'your own skill folders are never removed');
@@ -120,7 +120,7 @@ test('UI keeps a Skills page (coming soon, points to the CLI) and the server kee
   const html = uiSource();
   assert.match(html, /\['skills', 'Skills'\]/);
   assert.match(html, /Coming soon/);
-  assert.ok(html.includes("cmd('conductor-ai skills')"));
+  assert.ok(html.includes("cmd('sanchalak skills')"));
   const server = fs.readFileSync(new URL('../src/ui/server.js', import.meta.url), 'utf8');
   for (const r of ["'GET /api/skills'", "'POST /api/skills/toggle'"]) assert.ok(server.includes(r), r);
 });
@@ -130,7 +130,7 @@ test('synced skills reach the worker inside a worktree too', async () => {
   clearCooldowns();
   const { dir, git } = makeRepo({ files: { 'docs/plan/p.md': PLAN } });
   initProject(dir, {});
-  git('add', '.gitignore'); git('commit', '-qm', 'ignore conductor-ai files');
+  git('add', '.gitignore'); git('commit', '-qm', 'ignore sanchalak files');
   newSkill(dir, 'php-style', { description: 'PHP conventions' });
   syncSkills(dir);
   assert.equal(git('status', '--porcelain').trim(), '', 'syncing a skill leaves the tree clean');
@@ -169,7 +169,7 @@ test('built-in skills: karpathy-guidelines is built in, active by default, overr
   // removeSkill(root, 'karpathy-guidelines') on the built-in throws
   assert.throws(
     () => removeSkill(dir, 'karpathy-guidelines'),
-    (err) => err instanceof Error && err.message === '"karpathy-guidelines" is built in: switch it off instead (conductor-ai skills off karpathy-guidelines)'
+    (err) => err instanceof Error && err.message === '"karpathy-guidelines" is built in: switch it off instead (sanchalak skills off karpathy-guidelines)'
   );
 
   // saveSkill(root, 'karpathy-guidelines', 'x') throws when the skill is the built-in one

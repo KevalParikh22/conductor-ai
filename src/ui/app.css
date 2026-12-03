@@ -1,4 +1,4 @@
-/* conductor-ai UI: design system on the Sanchalak brand (docs/brand/README.md).
+/* sanchalak UI: design system on the Sanchalak brand (docs/brand/README.md).
    Layers: tokens → base → app shell → components → page pieces → responsive.
    Every colour is a token; dark mode only redefines tokens. Pages render with the class names below,
    so a new page reuses .head, .card, .grid, .stat, table, .pill, .btn, .empty and never adds colours. */

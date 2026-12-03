@@ -7,7 +7,7 @@ import { expandBraces } from './plan.js';
 // Files workers must never touch (agents are told; chat output is filtered).
 // Case-insensitive: on macOS and Windows `agents.md` is the same file as `AGENTS.md`.
 const PROTECTED = [/^AGENTS\.md$/i, /^CLAUDE\.md$/i, /^GEMINI\.md$/i, /^HANDOFF\.md$/i, /^docs\/plan\//i, /^\.claude\//i, /^\.gemini\//i, /^\.agents\//i,
-  /^\.conductor-ai\//i, /^\.git\//i, /^\.husky\//i, /^\.githooks\//i, /^\.vscode\/mcp\.json$/i, /^\.mcp\.json$/i, /(^|\/)node_modules\//i, /(^|\/)\.env(\.|$)/i, /(^|\/)auth\.json$/i];
+  /^\.sanchalak\//i, /^\.git\//i, /^\.husky\//i, /^\.githooks\//i, /^\.vscode\/mcp\.json$/i, /^\.mcp\.json$/i, /(^|\/)node_modules\//i, /(^|\/)\.env(\.|$)/i, /(^|\/)auth\.json$/i];
 /** `extra`: regex strings from settings.protectedPaths (e.g. "^app/etc/env\\.php$"). */
 export const isProtected = (p, extra = []) => {
   const norm = p.replaceAll('\\', '/');

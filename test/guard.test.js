@@ -8,7 +8,7 @@ import { isolateHome, makeRepo } from './helpers.js';
 
 isolateHome();
 const G = await import('../src/guard.js');
-const bin = path.resolve('bin/conductor-ai.js');
+const bin = path.resolve('bin/sanchalak.js');
 
 test('commit detection: git commit in any position of a shell line, nothing else', () => {
   for (const c of ['git commit -m x', 'cd a && git commit -am y', 'x; git commit', '(git commit)', 'git -C sub commit', 'git -c user.name=t commit --allow-empty']) assert.equal(G.isCommit(c), true, c);
@@ -58,7 +58,7 @@ test('Stop reminder lists task branches waiting for review, and stays quiet othe
   fs.writeFileSync(path.join(wt.dir, 'x.js'), '1\n');
   execFileSync('git', ['add', '-A'], { cwd: wt.dir }); execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'w'], { cwd: wt.dir });
   const out = JSON.parse(G.runHook('claude-stop', {}, dir).stdout);
-  assert.match(out.systemMessage, /1 task branch waiting for review \(conductor-ai\/T7\)/);
+  assert.match(out.systemMessage, /1 task branch waiting for review \(sanchalak\/T7\)/);
   assert.equal(G.runHook('claude-stop', { stop_hook_active: true }, dir).stdout, '', 'never loops');
 });
 
@@ -77,9 +77,9 @@ test('turning guards on and off keeps your own hooks; bad JSON is never overwrit
   d = JSON.parse(fs.readFileSync(f, 'utf8'));
   assert.deepEqual(d.hooks, { PreToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: 'mine.sh' }] }] }, 'only ours removed');
   G.setGuards(dir, 'antigravity', true);
-  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, '.agents/hooks.json'), 'utf8'))['conductor-guard'].PreToolUse[0].matcher === 'run_command');
+  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, '.agents/hooks.json'), 'utf8'))['sanchalak-guard'].PreToolUse[0].matcher === 'run_command');
   G.setGuards(dir, 'antigravity', false);
-  assert.ok(!fs.existsSync(path.join(dir, '.agents/hooks.json')), 'a file conductor-ai emptied is removed');
+  assert.ok(!fs.existsSync(path.join(dir, '.agents/hooks.json')), 'a file sanchalak emptied is removed');
   fs.writeFileSync(f, '{ broken');
   assert.throws(() => G.setGuards(dir, 'claude-code', true), /not valid JSON/);
   assert.equal(G.setGuards(dir, 'codex-cli', true).unsupported, true);

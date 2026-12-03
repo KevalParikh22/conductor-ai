@@ -1,5 +1,5 @@
-// Run history: every dispatch leaves .conductor-ai/runs/<stamp>-<role>[-task]/summary.json in the project.
-// `conductor-ai runs` and the UI's Runs page read them back.
+// Run history: every dispatch leaves .sanchalak/runs/<stamp>-<role>[-task]/summary.json in the project.
+// `sanchalak runs` and the UI's Runs page read them back.
 import fs from 'node:fs';
 import path from 'node:path';
 import { PROJECT_DIRNAME } from './config.js';
@@ -80,7 +80,7 @@ export function formatRuns(rows) {
     L.push(`${r.id.slice(0, 29).padEnd(30)}${({ done: '✓ done', partial: '⚠ partial', unverified: '? unverif', 'out-of-scope': '⚠ scope', 'verify-failed': '✗ verify', waiting: '… waiting', answered: '↳ answer' }[r.state] || '✗ failed').padEnd(10)}${(r.winner || '-').padEnd(18)}${((r.verify || '-') + (r.rechecked ? ' ↻' : '')).padEnd(8)}${String(r.changed).padStart(6)}${`${r.seconds}s`.padStart(7)}  ${notes}`);
     for (const f of r.fixes || []) L.push(`${''.padEnd(30)}fix: ${f}`);
   }
-  L.push('', `${rows.some((r) => r.rechecked) ? '↻ verify was run again later (conductor-ai runs recheck)\n' : ''}Details: conductor-ai runs show <run>`);
+  L.push('', `${rows.some((r) => r.rechecked) ? '↻ verify was run again later (sanchalak runs recheck)\n' : ''}Details: sanchalak runs show <run>`);
   return L.join('\n');
 }
 

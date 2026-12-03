@@ -65,8 +65,8 @@ export function withCommands(settings, commands) {
 }
 
 /**
- * Environment for a CLI worker: the user's shell environment, minus the secrets conductor-ai loaded from
- * secrets.env / .conductor-ai/.env (except those this CLI needs, `passEnv`), plus the mode's own variables.
+ * Environment for a CLI worker: the user's shell environment, minus the secrets sanchalak loaded from
+ * secrets.env / .sanchalak/.env (except those this CLI needs, `passEnv`), plus the mode's own variables.
  */
 export function workerEnv(preset, mode, cwd, acctEnv = { set: {}, drop: [] }) {
   const env = { ...process.env };
@@ -361,7 +361,7 @@ export async function runOpenAI(name, p, { system, prompt, timeoutMs, history = 
   if (p.apiKeyEnv && !key && !p.apiKeyOptional) return { ok: false, text: '', reason: `${p.apiKeyEnv} not set`, log: '' };
   const headers = { ...(p.headers || {}) };
   if (key) headers.authorization = `Bearer ${key}`;
-  if (p.baseUrl.includes('openrouter.ai')) headers['X-Title'] ||= 'conductor-ai'; // app name on OpenRouter dashboards
+  if (p.baseUrl.includes('openrouter.ai')) headers['X-Title'] ||= 'sanchalak'; // app name on OpenRouter dashboards
   const body = { model: p.model, messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }, ...history] };
   if (p.maxTokens) body.max_tokens = p.maxTokens;
   if (p.temperature !== undefined) body.temperature = p.temperature;
@@ -460,7 +460,7 @@ export function runProvider(name, p, opts) {
   return runOpenAI(name, p, opts);
 }
 
-/** Cheap connectivity test used by `conductor-ai doctor --live` and the UI "Test" button. */
+/** Cheap connectivity test used by `sanchalak doctor --live` and the UI "Test" button. */
 /**
  * V8 permission preflight for an agent: in a throwaway repo, ask it to run `npm test` (a command workers need) and
  * report the line it prints. Catches headless permission refusals (agy denied_actions) before real work does.

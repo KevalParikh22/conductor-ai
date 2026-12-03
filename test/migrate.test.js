@@ -1,4 +1,4 @@
-// The rename moves ~/.config/conductor to ~/.config/conductor-ai, but only when the folder is ours: other tools are
+// The rename moves ~/.config/conductor to ~/.config/sanchalak, but only when the folder is ours: other tools are
 // called "conductor" too, and their settings must stay where they are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

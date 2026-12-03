@@ -26,7 +26,7 @@ test('UI serves its stylesheet and script from a fixed list, nothing else from d
 test('UI quota and free endpoints return the same data as the CLI commands, behind the token', async () => {
   const ui = createUiServer({ cwd: tmpdir('conductor-ui-quota-'), token: 'tok' });
   const port = await ui.listen(0);
-  const call = (p, token = 'tok') => fetch(`http://127.0.0.1:${port}${p}`, { headers: { 'x-conductor-token': token } });
+  const call = (p, token = 'tok') => fetch(`http://127.0.0.1:${port}${p}`, { headers: { 'x-sanchalak-token': token } });
   try {
     assert.equal((await call('/api/quota', 'wrong')).status, 401);
     const q = await (await call('/api/quota')).json();

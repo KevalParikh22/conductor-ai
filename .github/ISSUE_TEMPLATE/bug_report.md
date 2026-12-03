@@ -12,13 +12,13 @@ labels: bug
 Commands you ran, and the role and provider involved:
 
 ```
-conductor-ai run …
+sanchalak run …
 ```
 
 **Environment**
-- `conductor-ai --version`:
+- `sanchalak --version`:
 - OS and Node version:
 - Agent CLI and version (e.g. `agy --version`), if relevant:
 
 **Run log**
-Relevant lines from `.conductor-ai/runs/<run>/<provider>.log`. Remove anything private (keys, paths, code) before posting.
+Relevant lines from `.sanchalak/runs/<run>/<provider>.log`. Remove anything private (keys, paths, code) before posting.

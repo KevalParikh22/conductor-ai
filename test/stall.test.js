@@ -254,8 +254,8 @@ test('stall restart keeps the same account before trying the next account', asyn
   clearCooldowns();
   const acctFile = path.join(tmpdir(), 'acct-calls.json');
   process.env.STALL_ACCT_CALLS = acctFile;
-  const prevExp = process.env.CONDUCTOR_AI_EXPERIMENTAL;
-  process.env.CONDUCTOR_AI_EXPERIMENTAL = 'accounts';
+  const prevExp = process.env.SANCHALAK_EXPERIMENTAL;
+  process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
   try {
     const { dir } = makeRepo();
     const cfg = loadConfig(dir);
@@ -279,7 +279,7 @@ test('stall restart keeps the same account before trying the next account', asyn
     assert.match(calls[0].home, /work1$/);
     assert.ok(s.warnings.includes('acctAgent went silent; restarted it once'));
   } finally {
-    if (prevExp === undefined) delete process.env.CONDUCTOR_AI_EXPERIMENTAL; else process.env.CONDUCTOR_AI_EXPERIMENTAL = prevExp;
+    if (prevExp === undefined) delete process.env.SANCHALAK_EXPERIMENTAL; else process.env.SANCHALAK_EXPERIMENTAL = prevExp;
   }
 });
 

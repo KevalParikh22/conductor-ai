@@ -1,12 +1,12 @@
 # Sanchalak brand
 
-**sanchalak** (संचालक, Sanskrit/Hindi: the conductor who runs the whole show). Your lead coding agent plans and reviews; Sanchalak hands the work to many cheaper agents, runs them in parallel worktrees, and counts only the results that pass their checks.
+**Sanchalak** (संचालक, Sanskrit/Hindi: the conductor who runs the whole show). Your lead coding agent plans and reviews; Sanchalak hands the work to many cheaper agents, runs them in parallel worktrees, and counts only the results that pass their checks.
 
 Always written in lowercase in the logo. In running text write **Sanchalak**; the CLI command is `sanchalak`.
 
 ## The mark
 
-<img src="mark.svg" width="64" alt="sanchalak mark">
+<img src="mark.svg" width="64" alt="Sanchalak mark">
 
 **Cue.** A square lead (your main agent) holds a baton that points into an arc of three dots (the workers): a conductor giving a cue. The square and the baton come from the "dispatch" idea of one lead fanning work out; the baton and the dots come from "cadence", the beats a conductor keeps. It works in one colour, and its silhouette survives at 16 px.
 

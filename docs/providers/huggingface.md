@@ -6,37 +6,37 @@ Open models served by many inference providers through one router.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that conductor-ai applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Monthly included credits (more on PRO). |
 | Key | `HF_TOKEN` from https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained |
 | Endpoint | `https://router.huggingface.co/v1` |
 | Default model | `openai/gpt-oss-120b` |
-| conductor-ai name | `huggingface` |
+| Sanchalak name | `huggingface` |
 | Provider docs | https://huggingface.co/docs/inference-providers/index |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Create an API key: https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained
-2. Add it to conductor-ai. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for the key (hidden input), lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add huggingface
+   sanchalak add huggingface
    ```
 3. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
 Save the key (hidden input; or pipe it in):
 ```bash
-conductor-ai keys set HF_TOKEN
+sanchalak keys set HF_TOKEN
 ```
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -50,13 +50,13 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models huggingface --all`. Put `huggingface` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models huggingface --all`. Put `huggingface` in any role's chain in `sanchalak ui` → Roles & fallback.
 
-The variable name only tells conductor-ai where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `huggingface`.
+The variable name only tells Sanchalak where to find the key; the provider never sees it. To use a key you already keep under another name, set `"apiKeyEnv": "YOUR_VAR"` on `huggingface`.
 
 ## Troubleshooting
 
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from, then `conductor-ai keys set HF_TOKEN`.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models huggingface --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear huggingface` resets it.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from, then `sanchalak keys set HF_TOKEN`.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models huggingface --all`.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear huggingface` resets it.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.
