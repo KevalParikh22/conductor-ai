@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { compactDiff } from './diffview.js';
 import { providerKind, readOnlyEnforced } from './config.js';
+import { agreeFindings, swarmVerdict } from './swarm.js';
 
 // model family from the model id, else from the CLI preset; unknown → the provider's own name (never "different")
 const FAMILIES = [
@@ -37,6 +38,34 @@ export function riskReasons({ changed = [], lines = 0, section = '', settings = 
   const sec = changed.filter((f) => SECURITY.test(f));
   if (sec.length) out.push(`security-related files: ${sec.slice(0, 3).join(', ')}`);
   return out;
+}
+
+/** Security work or a task explicitly requesting a swarm gets multiple independent reviewers. */
+export function wantsSwarm({ changed = [], section = '' }) {
+  return changed.some((f) => SECURITY.test(f)) || /(?:\*\*review:\*\*|\breview:)\s*swarm\b/i.test(section);
+}
+
+function reviewCandidates(cfg, resolveChain, worker, workerModel) {
+  const wf = modelFamily(worker, cfg.providers[worker] || {}, workerModel);
+  const names = cfg.settings?.reviewers?.length ? cfg.settings.reviewers : [...new Set([...(cfg.roles.review || []), ...Object.keys(cfg.providers)])];
+  const candidates = resolveChain(cfg, 'review', { chain: names }).filter((c) => !c.skip && c.p && c.name !== worker
+    && modelFamily(c.name, c.p) !== wf && !modelFamily(c.name, c.p).startsWith('unknown:')
+    && (providerKind(c.p) === 'chat' || readOnlyEnforced(c.p)));
+  return { wf, candidates };
+}
+
+function reviewPrompt({ work, base, worker, wf, section, cfg, loadPrompt, makeDiff = compactDiff }) {
+  const diff = makeDiff(work, { base, maxFileLines: 300 });
+  if (diff.empty) return null;
+  const prompt = `# Independent review\nAnother model (${worker}, ${wf}) did the task below, and it passes the project's checks. Review the diff for what checks miss: wrong behaviour against the task, security problems, missing error handling, unmet acceptance criteria. Cite \`path:line\` from the diff for every finding.\n\n## Task\n${section || '(no plan task)'}\n\n## Diff\n\`\`\`diff\n${diff.text.slice(0, cfg.settings?.maxDiffBytes || 100000)}\n\`\`\`\n`;
+  return { prompt, system: `${loadPrompt('_worker')}\n${loadPrompt('review')}` };
+}
+
+function parseReviewAnswer(text, ranges) {
+  const all = parseFindings(text);
+  const { kept, dropped } = keepInDiff(all, ranges);
+  const verdict = (String(text).match(/VERDICT:\s*\**\s*(APPROVE|CHANGES_REQUESTED)/i) || [])[1]?.toUpperCase() || null;
+  return { verdict, findings: kept, dropped: dropped.length };
 }
 
 /** Changed line ranges per file (new files: every line), from `git diff -U0 <base>` plus untracked files. */
@@ -96,25 +125,54 @@ export function keepInDiff(findings, ranges) {
  */
 export async function independentReview({ work, base, worker, workerModel, section, reasons, deps }) {
   const { cfg, resolveChain, runProvider, loadPrompt, timeoutMs, quotaRe, runDir } = deps;
-  const wf = modelFamily(worker, cfg.providers[worker] || {}, workerModel);
-  const names = cfg.settings?.reviewers?.length ? cfg.settings.reviewers : [...new Set([...(cfg.roles.review || []), ...Object.keys(cfg.providers)])];
-  const candidates = resolveChain(cfg, 'review', { chain: names }).filter((c) => !c.skip && c.p && c.name !== worker
-    && modelFamily(c.name, c.p) !== wf && !modelFamily(c.name, c.p).startsWith('unknown:')
-    && (providerKind(c.p) === 'chat' || readOnlyEnforced(c.p)));
+  const { wf, candidates } = reviewCandidates(cfg, resolveChain, worker, workerModel);
   if (!candidates.length) return { skipped: `no ready reviewer from another model family than ${wf}`, reasons };
-  const diff = compactDiff(work, { base, maxFileLines: 300 });
-  if (diff.empty) return null;
-  const prompt = `# Independent review\nAnother model (${worker}, ${wf}) did the task below, and it passes the project's checks. Review the diff for what checks miss: wrong behaviour against the task, security problems, missing error handling, unmet acceptance criteria. Cite \`path:line\` from the diff for every finding.\n\n## Task\n${section || '(no plan task)'}\n\n## Diff\n\`\`\`diff\n${diff.text.slice(0, cfg.settings?.maxDiffBytes || 100000)}\n\`\`\`\n`;
-  const system = `${loadPrompt('_worker')}\n${loadPrompt('review')}`;
+  const review = reviewPrompt({ work, base, worker, wf, section, cfg, loadPrompt, makeDiff: deps.compactDiff });
+  if (!review) return null;
+  const { prompt, system } = review;
   for (const c of candidates.slice(0, 2)) {
     const res = await runProvider(c.name, c.p, { mode: 'read', prompt, system, cwd: work, runDir, quotaRe, timeoutMs });
     fs.writeFileSync(path.join(runDir, `review-${c.name}.log`), res.log || '');
     if (!res.ok) continue;
     fs.writeFileSync(path.join(runDir, 'review.md'), res.text);
-    const all = parseFindings(res.text);
-    const { kept, dropped } = keepInDiff(all, changedRanges(work, base));
-    const verdict = (res.text.match(/VERDICT:\s*\**\s*(APPROVE|CHANGES_REQUESTED)/i) || [])[1]?.toUpperCase() || null;
-    return { reviewer: c.name, family: modelFamily(c.name, c.p), workerFamily: wf, reasons, verdict, findings: kept, dropped: dropped.length, report: path.join(runDir, 'review.md') };
+    const parsed = parseReviewAnswer(res.text, (deps.changedRanges || changedRanges)(work, base));
+    return { reviewer: c.name, family: modelFamily(c.name, c.p), workerFamily: wf, reasons, ...parsed, report: path.join(runDir, 'review.md') };
   }
   return { skipped: 'every reviewer failed', reasons };
+}
+
+/** Run up to three reviewers from distinct families; failures do not discard successful reviews. */
+export async function swarmReview({ work, base, worker, workerModel, section, reasons, deps }) {
+  const { cfg, resolveChain, runProvider, loadPrompt, timeoutMs, quotaRe, runDir } = deps;
+  const { wf, candidates } = reviewCandidates(cfg, resolveChain, worker, workerModel);
+  const distinct = [];
+  for (const c of candidates) {
+    const family = modelFamily(c.name, c.p);
+    if (!distinct.some((x) => x.family === family)) distinct.push({ ...c, family });
+    if (distinct.length === 3) break;
+  }
+  if (distinct.length < 3) return independentReview({ work, base, worker, workerModel, section, reasons, deps });
+  const review = reviewPrompt({ work, base, worker, wf, section, cfg, loadPrompt, makeDiff: deps.compactDiff });
+  if (!review) return null;
+  const ranges = (deps.changedRanges || changedRanges)(work, base);
+  const results = await Promise.all(distinct.map(async (c) => {
+    try {
+      const res = await runProvider(c.name, c.p, { mode: 'read', ...review, cwd: work, runDir, quotaRe, timeoutMs });
+      fs.writeFileSync(path.join(runDir, `review-${c.name}.log`), res.log || '');
+      if (!res.ok) return null;
+      fs.writeFileSync(path.join(runDir, `review-${c.name}.md`), res.text);
+      return { name: c.name, family: c.family, ...parseReviewAnswer(res.text, ranges) };
+    } catch (e) {
+      fs.writeFileSync(path.join(runDir, `review-${c.name}.log`), String(e?.message || e));
+      return null;
+    }
+  }));
+  const successful = results.filter(Boolean);
+  if (!successful.length) return { skipped: 'every reviewer failed', reasons };
+  const { agreed, single } = agreeFindings(successful);
+  const verdict = swarmVerdict(successful, agreed);
+  const report = path.join(runDir, 'review-swarm.md');
+  fs.writeFileSync(report, successful.map((r) => `## ${r.name} (${r.family})\nVerdict: ${r.verdict || 'no verdict'}\n\n${r.findings.map((f) => `${f.file}:${f.line} [${f.severity}] ${f.text}`).join('\n')}`).join('\n\n'));
+  return { swarm: true, reviewers: successful.map(({ name, family }) => ({ name, family })), workerFamily: wf, reasons, verdict,
+    findings: agreed, single, dropped: successful.reduce((n, r) => n + r.dropped, 0), report };
 }
