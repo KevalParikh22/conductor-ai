@@ -13,7 +13,7 @@ import { detectVerify } from './verify.js';
 import { repoMap, contextPack } from './context.js';
 import { runAcceptanceChecks, checksBrief, parseChecks } from './acceptcheck.js';
 import { runSamples } from './samples.js';
-import { independentReview, riskReasons } from './review.js';
+import { independentReview, riskReasons, swarmReview, wantsSwarm } from './review.js';
 import { lessonsPrompt, demoteByLessons, lessonsFromRun, addLesson, resolveLessons, promotable, readLessons, lessonMatches, GUIDANCE } from './lessons.js';
 import { rulesPrompt } from './controllers.js';
 import { recordVerify } from './guard.js';
@@ -914,7 +914,8 @@ async function dispatchOnce(cfg, opts) {
       } else if (reasons.length) {
         const review = async () => {
           emit({ type: 'review' });
-          summary.review = await timed('review', () => independentReview({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
+          const reviewFn = wantsSwarm({ changed: summary.changed, section }) ? swarmReview : independentReview;
+          summary.review = await timed('review', () => reviewFn({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
             deps: { cfg, resolveChain, runProvider, loadPrompt, quotaRe, runDir, timeoutMs: (settings.reviewTimeoutSec || 600) * 1000 } }));
           if (summary.review?.report) summary.review.report = rel(root, summary.review.report);
         };
