@@ -51,11 +51,17 @@ npm install -g sanchalak     # Node 20+; or try it first: npx sanchalak demo (ad
 
 - **One controller, many workers.** Claude Code by default; Antigravity CLI, Codex CLI or OpenCode can be the controller too. Workers are picked per role (`build`, `fix`, `test`, `docs`, `review`, `ask`) from an ordered fallback chain.
 - **Quota-aware fallback.** A rate-limited model first falls back to the provider's next model (`fallbackModels`); when none is left, the provider cools down (honouring `Retry-After`) and the next one starts on a clean tree. A worker that runs past its time limit (20 min, or 2× a task's `eta`) is stopped with everything it started. If every provider fails, the controller does the task itself.
-- **Free first.** Default chains lean on Kilo Gateway (no key needed), OpenCode's free models, OpenRouter `:free`, Gemini API and other free tiers, so your paid quota goes to planning and review.
+- **Your Sanchalak assistant.** `sanchalak help <question>` answers questions about your setup with a free model; it may suggest one safe Sanchalak command and runs it only if you approve.
+- **Free first, with a quota center.** Default chains lean on Kilo Gateway (no key needed), OpenCode's free models, OpenRouter `:free`, Gemini API and other free tiers, so your paid quota goes to planning and review. `sanchalak quota` tracks used limits, reset times and a forecast; `sanchalak free` lists free models and their limits. Both are in the UI too.
 - **Every agent under its own rules.** Each CLI gets permission rules for that run: write roles edit only the project and can't push; read roles can't edit; your API keys stay out of their environment. Your own CLI settings are never touched.
 - **The whole plan in one call.** `sanchalak batch --all` starts each task as soon as the tasks it depends on are merged, each in its own git worktree on a different provider, checks it, merges it and runs verify on the merged code. A slow task gets a second attempt on the fastest idle worker. You choose `save`, `balanced` or `speed` (`--priority`).
 - **No proof, no "done".** Your tests and lint run after every write task, acceptance criteria like `` `add(2, 3)` returns `5` `` are run as checks, a fix must make its repro pass, and the worker's changed files are compared with what git shows and with the task's scope. Plans are checked before any task is handed out.
 - **Usage and budgets.** Every run is logged with time, tokens and known cost; paid APIs stop at a daily budget ($2 by default; change it in `sanchalak ui` → Settings). `sanchalak runs` and the Runs page show who did what.
+- **Replay, playground and workflows.** Compare workers on a new task with `sanchalak playground`, replay a finished run with `sanchalak replay`, or save reusable task sequences with `sanchalak workflow`.
+- **Learned routing and review swarm.** Each task goes first to the provider with the best record on similar tasks (role, size, language), and among equals to the one with more quota left. Security-related changes get 2–5 reviewers from different model families, and a finding counts only when two of them agree.
+- **Sandboxed verify.** When enabled, verify, repro and acceptance commands run in a sandbox; the sandbox is off by default and unavailable on Windows.
+- **GitHub Actions.** Optional workflows review pull requests and propose fixes for failed CI runs after verification.
+- **Hand-over and live catalog.** A worker that runs out of quota or time part-way hands its edits to the next one, with a note, instead of the next starting over (broken or very large edits still start fresh). The live catalog brings reviewed provider and free-tier updates once a day without an update; it never changes a provider's address or key name.
 - **One skill library.** Write a skill once in Sanchalak; every controller (Claude Code, Antigravity, Codex, OpenCode) loads it, and each worker gets the skills that match its task. Switch skills off per project. `sanchalak skills` or the Skills page.
 - **Stays out of your git.** `sanchalak init` puts Sanchalak's own files in `.gitignore`. Workers still see them in their worktrees, and edits to them are undone.
 - **Works everywhere.** Install once, `sanchalak init` in any repo. CLI and MCP server. Settings page in the browser. Zero dependencies, no telemetry.
@@ -127,9 +133,12 @@ Then set it up for the agent you work in (`sanchalak init --controller <name>` w
 | Your controller | Set up | Then, in it |
 |---|---|---|
 | **Claude Code** | `sanchalak init` (or the plugin: `/plugin install sanchalak --marketplace KevalParikh22/conductor-ai`) | `/sanchalak-plan add password reset by email`, then `/sanchalak-run docs/plan/password-reset.md` |
-| **Codex CLI** | `sanchalak init --controller codex-cli`, then once: `codex mcp add sanchalak -- sanchalak mcp` | "Use the sanchalak-plan skill to plan password reset by email", then "use sanchalak-run on docs/plan/password-reset.md" |
+| **Codex CLI** | `sanchalak init --controller codex-cli`, then once: `codex mcp add sanchalak -- sanchalak mcp`; optionally install the [Codex plugin](docs/GUIDE.md#6-controllers) for skills in every project | "Use the sanchalak-plan skill to plan password reset by email", then "use sanchalak-run on docs/plan/password-reset.md" |
 | **Antigravity CLI** | `sanchalak init --controller antigravity` (or `agy plugin install "$(npm root -g)/sanchalak"`), then once: `agy mcp add sanchalak sanchalak mcp` | the same `sanchalak-plan` and `sanchalak-run` skills |
 | **OpenCode** | `sanchalak init --controller opencode` (the MCP entry goes in `opencode.json`) | the same `sanchalak-plan` and `sanchalak-run` skills |
+| **GitHub Copilot CLI** (community) | `sanchalak init --controller copilot-cli` | the `sanchalak-*` skills in `.agents/skills` |
+| **Goose** (community) | `sanchalak init --controller goose`, then `goose configure` → Add Extension → Command-line Extension `sanchalak mcp` | ask Goose to use the project instructions in `AGENTS.md` |
+| **Kiro** (community) | `sanchalak init --controller kiro` | ask Kiro to use the project instructions in `AGENTS.md` |
 | **Another agent** | `sanchalak controller add <name> --like <one above>` | see [Controllers](docs/CONTROLLERS.md) |
 
 <details>
@@ -251,6 +260,8 @@ Exit codes: `0` ok · `2` usage or unsafe repo state · `3` every provider faile
 | Page | What it covers |
 |---|---|
 | [**Guide**](docs/GUIDE.md) | **Start here:** install, global vs project setup, the daily workflow, controllers, skills, CLI and UI side by side, git, editors, cloud, troubleshooting |
+| [Controllers](docs/CONTROLLERS.md) | Controller formats, setup and supported capabilities |
+| [Surfaces](docs/SURFACES.md) | Features available in the CLI, MCP and UI |
 | [Routing](docs/ROUTING.md) | Which worker takes which task: rule library and your own rules |
 | [Provider guides](docs/providers/README.md) | One setup page for each of the 45 APIs and 10 agents |
 | [Configuration](docs/CONFIGURATION.md) | Roles, providers, settings, config files |
@@ -263,6 +274,8 @@ Exit codes: `0` ok · `2` usage or unsafe repo state · `3` every provider faile
 - Workers are weaker than your controller's model at judgement. That's why plans are detailed, tasks stay small, and every diff passes verify and the controller's review.
 - Chat-only API models can't run your tests; prefer CLI agents for `build`, APIs for `docs`, `test` and `ask`.
 - OpenCode's shell and agents without a sandbox (Kimi, custom CLIs) are only as contained as their own permission systems allow.
+- The verify sandbox is off by default; Windows has no sandbox support.
+- Copilot CLI, Goose and Kiro support is community-built from their documentation and has not yet been tested with the tools themselves.
 - Cost is only known for API providers with a `price` set; CLI agents on subscriptions are counted in runs and minutes.
 
 ### 🤝 Contributing · security · license

@@ -174,6 +174,10 @@ In your controller, inside the project:
 - `sanchalak batch --plan docs/plan/x.md --tasks T1,T2,T3`
 - `sanchalak review`
 
+### Compare and repeat work
+
+Use `sanchalak replay <run> --provider a,b` to rerun a finished plan task on other providers from the same starting commit and compare outcomes. Use `sanchalak playground "task" --provider a,b` to try a new task on 2–6 providers and compare their results. The UI's **Playground** page supports new comparisons; replay is CLI-only. For saved sequences of worker steps, see the Workflows paragraph below.
+
 **What makes the biggest difference, in order:**
 1. A correct Verify command.
 2. Small tasks with files listed.
@@ -279,6 +283,9 @@ metadata:
 | Routing rules | `sanchalak route --templates / --add / --rules / --rm` | **Roles → Routing** |
 | Preview where a task goes | `sanchalak route "task" --files a.ts` | **Roles → Routing → Preview** |
 | Skills | `sanchalak skills …` | **Skills** |
+| Quota | `sanchalak quota` | **Quota** |
+| Free models | `sanchalak free` | **Free models** |
+| Compare new tasks across workers | `sanchalak playground "task" --provider a,b` | **Playground** |
 | Controller | `sanchalak init --controller <name>` | **Settings → Controller** |
 | Settings (limits, budget, verify) | config file | **Settings** |
 | Run history and usage | `sanchalak runs`, `sanchalak usage` | **Runs** |
@@ -318,12 +325,15 @@ AGENTS.md
   - A worker is stopped at 20 minutes, or 2× a task's `eta:`, or the `--timeout` you give. Everything it started is stopped too, and the next provider runs.
   - Free API routes give up after 90 seconds, since they sometimes hang.
 - **If every worker fails:** exit code 3. The controller does the task itself.
+- **Hand-over after a partial stop.** If a worker stops part-way because of quota, rate limit, timeout or silence, Sanchalak can pass its valid, reasonably sized edits and a short continuation note to the next worker. The next worker continues in the same working copy. This is controlled by `settings.handover` and can be turned off; see [Configuration](CONFIGURATION.md#time-limits-and-model-fallback).
+- **Quota warning and notifications.** A run summary can warn when its winning provider is close to a known limit; `sanchalak quota` shows usage, reset times and forecasts. Desktop and webhook notifications can report batch completion and providers forecast to run out before midnight; see [Notifications](CONFIGURATION.md).
 - **Measure it: `sanchalak eval`.** A suite of fixed tasks (bug fixes, features, test-writing) with hidden tests the worker never sees. `sanchalak eval run` runs them with your routing (or `--provider` / `--chain`), scores each against the hidden tests, and compares Sanchalak's verdict with reality: the key number is **"done" but wrong**. `--compare last` shows the change since the previous run. `--repeat N` runs each task N independent times and adds 95% intervals, pass@k and a "likely real" / "within noise" verdict to the compare (`--samples N` is best-of-N inside one run, not a repeat); test-writing tasks also get a mutation score. See [evals/README.md](../evals/README.md). `sanchalak eval check` proves every task is fair without any LLM. `sanchalak stats --failures` lists why work failed, biggest cause first.
 - **Guards (opt-in):** `sanchalak guard on` makes your controller's `git push` fail while the last `sanchalak verify` failed (Claude Code and Antigravity); committing stays allowed, since a commit is local and easy to fix. Fix and `sanchalak verify` again, or `sanchalak guard allow` once. Claude Code also reminds you on Stop of task branches waiting for review.
 - **Workers start with the facts:** before a write task, Sanchalak gives the worker its files, where that code is used elsewhere (so callers keep working), the verify command and the matching `docs/architecture.md` sections. A provider can also get its own note via `promptExtra` in its settings.
 - **Project rules, one source for every controller:** `sanchalak rules new api-errors --paths "src/api/**"` creates `.sanchalak/rules/api-errors.md`; `sanchalak rules sync` (and `init`) writes it in each controller's own format, and workers get the rules for their files. `init` also adds a `sanchalak-reviewer` subagent you can ask to review a worker's diff in a fresh context. `sanchalak doctor` checks these files.
 - **Lessons:** what failed before in this project (and every `--note` you write) goes into later workers' prompts for the same area, and a provider that keeps failing a kind of work moves to the back. `sanchalak lessons` lists them; `promote` turns one into a rule in AGENTS.md. When that provider later passes the same kind of work here, its earlier failures are marked resolved and stop moving it back (the guidance stays). A lesson seen 3 times is offered as a rule in the run summary (`promote?:`); promoting stays your call.
-- **Risky work gets a second opinion:** big changes, security-related files, or `review: yes` in the plan are reviewed by a model from a different family than the worker's. Only findings on changed lines are kept, and they're advice for the controller, never an override of passing checks.
+- **Risky work gets a second opinion:** big changes, security-related files, or `review: yes` in the plan are reviewed by a model from a different family than the worker's. Security-related changes and `review: swarm` in the plan use a review swarm (2–5 reviewers from distinct model families, 3 by default) in parallel. A finding counts as agreed when two reviewers identify the same file within three lines; agreed high or critical findings, or changes requested by at least half of successful reviewers, make the swarm verdict `CHANGES_REQUESTED`. Findings outside changed lines are dropped. Reviews advise the controller and never override passing checks.
+- **Learned routing:** recent verified outcomes and quota headroom can reorder providers within the selector's existing groups, after your routing rules and plan pins. It never adds providers. Set `settings.learnedRouting: false` to turn it off.
 - **Wrong tests are recognised:** if verify fails but every acceptance check passes and the code alone passes the original tests, Sanchalak says the worker's own test is the problem, and the hand-off asks for the test to be fixed, not the code.
 - **Best of several attempts (`--samples N`):** the task runs on N providers in parallel, each through every check; Sanchalak keeps the best by results (done, then checks met, then smallest diff) and removes the rest. Off by default.
 - **Fixes start from the bug:** a fix task's `repro:` command must fail before the worker and pass after. Without one, the worker's new test must fail on the original code (Sanchalak checks it in a temporary checkout), or the fix is partial.
