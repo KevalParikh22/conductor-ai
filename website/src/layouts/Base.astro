@@ -3,7 +3,7 @@
 import '../styles/global.css';
 import logoRaw from '../../public/logo.svg?raw';
 interface Props { title: string; description?: string }
-const { title, description = 'Your coding agent plans and reviews. Free and cheap models write the code, checked by your own tests.' } = Astro.props;
+const { title, description = 'Sanchalak gives the typing to free and cheap models, tests every change and merges only what passes.' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/KevalParikh22/conductor-ai';
 const nav = [['Docs', '/docs/'], ['Free providers', '/free/'], ['Changelog', '/changelog/'], ['Blog', '/blog/']];
@@ -67,7 +67,7 @@ const footer = [
       <div class="wrap foot">
         <div class="foot-brand">
           <a class="logo" href={`${base}/`} aria-label="Sanchalak home" set:html={logo} />
-          <p class="muted">Sanchalak (<span lang="hi">संचालक</span>, “the one who conducts”). Your coding agent plans and reviews; cheaper models do the typing; your tests decide.</p>
+          <p class="muted">Sanchalak (<span lang="hi">संचालक</span>, “the one who conducts”). An open-source CLI that delegates coding work to cheaper models and checks it with your tests.</p>
         </div>
         {footer.map(([heading, links]) => (
           <nav aria-label={heading}>
