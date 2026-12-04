@@ -5,8 +5,8 @@ import { isolateHome, makeRepo } from './helpers.js';
 isolateHome();
 const { contractNames, missingContract, exportNames } = await import('../src/gates.js');
 
-test('contract names omit built-in prototype methods', () => {
-  assert.deepEqual(contractNames('`toISOString()` `slice()` `json()` `get()` `stringify()` `format()` `append()`'), []);
+test('contract names omit camelCase methods of built-in value types', () => {
+  assert.deepEqual(contractNames('`toISOString()` `padStart()` `getTime()` `toFixed()` `searchParams.toString()` `arrayBuffer()`'), []);
   assert.deepEqual(contractNames(''), []);
 });
 
@@ -43,4 +43,8 @@ test('export names skip async and function keywords and JavaScript keywords', ()
 test('a genuinely missing contract name remains reported', () => {
   const { dir } = makeRepo({ files: { 'src/a.js': 'export const present = () => {};\n' } });
   assert.deepEqual(missingContract(dir, '`makeThing()`'), ['makeThing']);
+});
+
+test('generic method names a task asks for (keys, add, find) are still checked', () => {
+  assert.deepEqual(contractNames('`cache.keys()` lists them; `add(a, b)`; `find(x)`; `date.toISOString()`; `toISOString()`').sort(), ['add', 'find']);
 });

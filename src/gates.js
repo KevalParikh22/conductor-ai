@@ -162,14 +162,16 @@ const nodeBuiltinNames = () => {
   return nodeNames;
 };
 
+// camelCase methods of built-in value types (toISOString, padStart, getTime…): a task that writes one as a call is
+// using it, not asking for it. Only camelCase, and not Array/Map/Set/Object: keys, add, find or get are names a task
+// often does ask a worker to write.
 let builtinMethodNames;
 function builtInMethods() {
   if (builtinMethodNames) return builtinMethodNames;
   builtinMethodNames = new Set();
-  for (const value of [Date, String, Array, Object, Number, Promise, Map, Set, RegExp, JSON, Math, Intl?.NumberFormat,
-    globalThis.Response, globalThis.Request, globalThis.Headers, globalThis.URL, globalThis.URLSearchParams]) {
-    if (!value) continue;
-    for (const name of Object.getOwnPropertyNames(value.prototype || value)) builtinMethodNames.add(name);
+  for (const value of [Date, String, Number, RegExp, Promise, globalThis.Response, globalThis.Request, globalThis.Headers, globalThis.URL, globalThis.URLSearchParams]) {
+    if (!value?.prototype) continue;
+    for (const name of Object.getOwnPropertyNames(value.prototype)) if (/^[a-z]+[A-Z]/.test(name)) builtinMethodNames.add(name);
   }
   return builtinMethodNames;
 }
