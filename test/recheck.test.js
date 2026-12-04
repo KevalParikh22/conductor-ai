@@ -92,12 +92,17 @@ test('live worker output: a CLI worker\'s output reaches <provider>.live.log whi
   const { fakeBins } = await import('./helpers.js');
   const { runProvider } = await import('../src/providers.js');
   const { liveOutput } = await import('../src/runs.js');
-  fakeBins({ 'slow-agent': `process.stdout.write('\\x1b[32mreading files\\x1b[0m\\n50%\\r100%\\n'); setTimeout(() => console.log('## RESULT: DONE'), 600);` });
+  // the worker only finishes once the test has seen its output (a go file), so a slow machine can't race past the check
+  fakeBins({ 'slow-agent': `process.stdout.write('\\x1b[32mreading files\\x1b[0m\\n50%\\r100%\\n'); const t = setInterval(() => { if (fs.existsSync('go')) { clearInterval(t); console.log('## RESULT: DONE'); } }, 20);` });
   const { dir } = makeRepo();
   const runDir = fs.mkdtempSync(path.join(dir, 'run-')), liveLog = path.join(runDir, 'slow.live.log');
-  const p = runProvider('slow', { type: 'cli', enabled: true, bin: 'slow-agent', write: ['{promptFile}'] }, { mode: 'write', prompt: 'x', cwd: dir, runDir, quotaRe: /quota/, timeoutMs: 10_000, liveLog });
-  await new Promise((r) => setTimeout(r, 300));
-  const mid = liveOutput(runDir);
+  const p = runProvider('slow', { type: 'cli', enabled: true, bin: 'slow-agent', write: ['{promptFile}'] }, { mode: 'write', prompt: 'x', cwd: dir, runDir, quotaRe: /quota/, timeoutMs: 20_000, liveLog });
+  let mid = [];
+  for (const end = Date.now() + 10_000; Date.now() < end; await new Promise((r) => setTimeout(r, 25))) {
+    mid = liveOutput(runDir);
+    if (mid[0]?.text === 'reading files\n100%\n') break;
+  }
+  fs.writeFileSync(path.join(dir, 'go'), '');
   assert.equal(mid.length, 1);
   assert.equal(mid[0].worker, 'slow');
   assert.equal(mid[0].text, 'reading files\n100%\n', 'printed before the worker finished; no colour codes; the redrawn line shows its last state');
