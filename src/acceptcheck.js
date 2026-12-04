@@ -2,14 +2,15 @@
 //     `slugify('alpha beta gamma', { maxLength: 12 })` returns `'alpha-beta'`
 //     `parseDuration('10')` and `parseDuration('1m30')` throw SyntaxError
 //     `retry(f, { attempts: 0 })` rejects with RangeError
-// become a small test conductor-ai writes and runs itself after the worker: no model involved, so a confident but wrong
+// become a small test sanchalak writes and runs itself after the worker: no model involved, so a confident but wrong
 // "[x]" can't pass. Anything it can't run safely (prose, helpers the plan never defines) is skipped, never guessed.
 // JavaScript first: the task's files are imported as ES modules (CommonJS exports work through Node's interop).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { run, codeEnv } from './util.js';
+import { codeEnv } from './util.js';
+import { runSandboxed } from './sandbox.js';
 
 const KEYWORDS = new Set(['true', 'false', 'null', 'undefined', 'new', 'typeof', 'void', 'NaN', 'Infinity', 'this', 'in', 'of', 'instanceof',
   'async', 'await', 'function', 'return']);
@@ -69,7 +70,7 @@ function findExports(work, names, taskFiles) {
  * Turn the criteria into a script, run it in the worker's folder, and report each check.
  * → { total, passed, failed: [{ n, expr, kind, expected, got }], skipped: [{ expr, why }] } or null when nothing to check.
  */
-export async function runAcceptanceChecks(work, criteria, taskFiles, { dir, timeoutMs = 30_000 } = {}) {
+export async function runAcceptanceChecks(work, criteria, taskFiles, { dir, timeoutMs = 30_000, settings = {} } = {}) {
   const checks = parseChecks(criteria);
   if (!checks.length) return null;
   const skipped = [];
@@ -95,7 +96,7 @@ export async function runAcceptanceChecks(work, criteria, taskFiles, { dir, time
   if (!runnable.length) return { total: failed.length, passed: 0, failed, skipped };
   const mods = [...new Set(runnable.flatMap((c) => freeNames(c.expr)).map((n) => where[n]).filter(Boolean))];
   const lines = [
-    // conductor-ai's own names are prefixed, so a project function called check, show or inspect can't collide
+    // sanchalak's own names are prefixed, so a project function called check, show or inspect can't collide
     "import * as __cdUtil from 'node:util';",
     ...mods.map((f, i) => `import * as __cdM${i} from ${JSON.stringify(pathToFileURL(path.join(fs.realpathSync(work), f)).href)};`),
     ...Object.entries(where).filter(([, f]) => mods.includes(f)).map(([n, f]) => `const ${n} = __cdM${mods.indexOf(f)}.${n} ?? __cdM${mods.indexOf(f)}.default?.${n};`),
@@ -118,7 +119,7 @@ export async function runAcceptanceChecks(work, criteria, taskFiles, { dir, time
   ];
   const file = path.join(dir || work, `acceptance-checks-${process.pid}-${Date.now()}.mjs`);
   fs.writeFileSync(file, lines.join('\n') + '\n');
-  const r = await run(process.execPath, [file], { cwd: work, timeoutMs, env: codeEnv() });
+  const r = await runSandboxed(`${JSON.stringify(process.execPath)} ${JSON.stringify(file)}`, { cwd: work, timeoutMs, env: codeEnv(), settings, ro: [path.dirname(file)] });
   if (!dir) fs.rmSync(file, { force: true });
   const m = r.stdout.match(/__CONDUCTOR_CHECKS__(.*)$/m);
   let results = null; try { results = m && JSON.parse(m[1]); } catch { /* bad output */ }
@@ -126,11 +127,11 @@ export async function runAcceptanceChecks(work, criteria, taskFiles, { dir, time
     // the script itself failed: a file that won't load, or a check that hangs
     const why = r.timedOut ? `the checks did not finish in ${Math.round(timeoutMs / 1000)}s` : (r.stderr.split('\n').find((l) => /Error/.test(l)) || r.stderr.trim().split('\n')[0] || `exit ${r.code}`).slice(0, 300);
     for (const c of runnable) failed.push({ n: c.n, expr: c.expr, kind: c.kind, expected: c.expected, got: why, load: true }); // nothing ran: not a wrong value
-    return { total: failed.length, passed: 0, failed, skipped };
+    return { total: failed.length, passed: 0, failed, skipped, sandbox: r.sandbox };
   }
   for (const x of results) if (!x.ok) { const c = runnable[x.i]; failed.push({ n: c.n, expr: c.expr, kind: c.kind, expected: c.expected, got: x.got }); }
   const total = runnable.length + failed.filter((f) => !runnable.some((c) => c.expr === f.expr)).length;
-  return { total, passed: results.filter((x) => x.ok).length, failed, skipped };
+  return { total, passed: results.filter((x) => x.ok).length, failed, skipped, sandbox: r.sandbox };
 }
 
 /** The failed checks as fix instructions (H3 style). */

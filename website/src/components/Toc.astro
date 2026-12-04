@@ -1,0 +1,12 @@
+---
+// "On this page" rail from a rendered page's headings (h2, optionally h3). Renders nothing for short pages.
+interface Props { headings: { depth: number; slug: string; text: string }[]; depth?: number; min?: number; title?: string }
+const { headings, depth = 2, min = 3, title = 'On this page' } = Astro.props;
+const items = headings.filter((h) => h.depth >= 2 && h.depth <= depth);
+---
+{items.length >= min && (
+  <nav class="toc" aria-label={title}>
+    <p class="label">{title}</p>
+    <ol>{items.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+  </nav>
+)}

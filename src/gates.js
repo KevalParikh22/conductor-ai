@@ -1,4 +1,4 @@
-// Checks conductor-ai enforces around a write task (by code, not by asking the model):
+// Checks sanchalak enforces around a write task (by code, not by asking the model):
 //   base check (H4): run verify on the starting commit first, so failures that were already there aren't blamed on
 //                    the worker. Cached per commit + command; parallel tasks on the same commit share one run.
 //   scope gate (Q5): files the worker changed that the task doesn't list.
@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as git from './git.js';
 import { detectVerify, runVerify } from './verify.js';
 import { globToRegex } from './routing.js';
 import { PROJECT_DIRNAME } from './config.js';
+import { runSandboxed } from './sandbox.js';
 
 const CACHE_MAX = 30;
 const inFlight = new Map(); // key → promise (batch: several worktrees on the same commit)
@@ -95,7 +97,7 @@ export function scopeCheck(changed, listed, { allow = [] } = {}) {
 }
 
 // ---------------- edit guard (H6) ----------------
-import { which, run, runShell, codeEnv } from './util.js';
+import { which, codeEnv } from './util.js';
 import os from 'node:os';
 
 /**
@@ -145,13 +147,44 @@ const NOT_CONTRACT = new Set(['require', 'import', 'describe', 'test', 'it', 'ex
   'typeof', 'await', 'async', 'return', 'function', 'new', 'throw', 'catch', 'if', 'for', 'while', 'switch', 'fetch', 'console']);
 
 /** Functions and classes the task itself names in code spans: `toQuery(...)`, `new LRUCache(2)`, `class Cart`. */
+// Functions Node's own modules export (execFileSync, readFileSync, createHash…): a task that says "run it with
+// `execFileSync(…)`" is naming a tool to use, not something the worker must define
+let nodeNames;
+const nodeBuiltinNames = () => {
+  if (nodeNames) return nodeNames;
+  nodeNames = new Set();
+  const req = createRequire(import.meta.url);
+  // the everyday modules, not all of builtinModules: loading punycode, sys or wasi prints deprecation warnings
+  for (const m of ['fs', 'fs/promises', 'path', 'os', 'child_process', 'crypto', 'util', 'url', 'http', 'https', 'net', 'events', 'stream',
+    'zlib', 'buffer', 'timers', 'readline', 'assert', 'worker_threads', 'dns', 'querystring', 'module', 'vm', 'perf_hooks', 'async_hooks']) {
+    try { for (const k of Object.keys(req(`node:${m}`))) nodeNames.add(k); } catch { /* not in this Node */ }
+  }
+  return nodeNames;
+};
+
+// camelCase methods of built-in value types (toISOString, padStart, getTime…): a task that writes one as a call is
+// using it, not asking for it. Only camelCase, and not Array/Map/Set/Object: keys, add, find or get are names a task
+// often does ask a worker to write.
+let builtinMethodNames;
+function builtInMethods() {
+  if (builtinMethodNames) return builtinMethodNames;
+  builtinMethodNames = new Set();
+  for (const value of [Date, String, Number, RegExp, Promise, globalThis.Response, globalThis.Request, globalThis.Headers, globalThis.URL, globalThis.URLSearchParams]) {
+    if (!value?.prototype) continue;
+    for (const name of Object.getOwnPropertyNames(value.prototype)) if (/^[a-z]+[A-Z]/.test(name)) builtinMethodNames.add(name);
+  }
+  return builtinMethodNames;
+}
+
 export function contractNames(section) {
   const names = new Set();
   for (const [, span] of String(section || '').matchAll(/`([^`\n]+)`/g)) {
-    for (const m of span.matchAll(/(?<![\w$.])(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)\s*\(/g)) names.add(m[1]);
+    // a call is name( with nothing between: "PARTIAL (pair: still failing)" is text, not a call
+    for (const m of span.matchAll(/(?<![\w$.])(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)\(/g)) names.add(m[1]);
     for (const m of span.matchAll(/(?:class|new)\s+([A-Z][\w$]*)/g)) names.add(m[1]);
   }
-  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis));
+  const methods = builtInMethods();
+  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis) && !nodeBuiltinNames().has(n) && !methods.has(n));
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -177,6 +210,33 @@ export function missingContract(work, section) {
   for (const f of code) {
     if (!left.size) break;
     let text; try { const st = fs.statSync(path.join(work, f)); if (st.size > 500_000) continue; text = fs.readFileSync(path.join(work, f), 'utf8'); } catch { continue; }
+    for (const m of text.matchAll(/\bimport\s+(?:type\s+)?([A-Za-z_$][\w$]*(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*))?|\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*)\s+from\s+(['"])([^'"]+)\2/g)) {
+      const spec = m[3];
+      if (spec.startsWith('.') || spec.startsWith('/')) continue;
+      const bindings = m[1];
+      const defaultName = bindings.match(/^([A-Za-z_$][\w$]*)/);
+      if (defaultName) left.delete(defaultName[1]);
+      const ns = bindings.match(/\*\s+as\s+([A-Za-z_$][\w$]*)/);
+      if (ns) left.delete(ns[1]);
+      const namedBindings = bindings.match(/\{([^}]+)\}/)?.[1] || '';
+      for (const named of namedBindings.split(',')) {
+        const raw = named.trim().replace(/^type\s+/, '');
+        if (!raw) continue;
+        const parts = raw.split(/\s+as\s+/);
+        const target = (parts[1] || parts[0]).trim();
+        if (/^[A-Za-z_$][\w$]*$/.test(target)) left.delete(target);
+      }
+    }
+    for (const m of text.matchAll(/\b(?:const|let|var)\s*\{([^}]+)\}\s*=\s*require\(\s*(['"])([^'"]+)\2\s*\)/g)) {
+      if (m[3].startsWith('.') || m[3].startsWith('/')) continue;
+      for (const binding of m[1].split(',')) {
+        const raw = binding.trim();
+        if (!raw) continue;
+        const parts = raw.split(/\s*:\s*/);
+        const target = (parts[1] || parts[0]).replace(/\s*=.*$/, '').trim();
+        if (/^[A-Za-z_$][\w$]*$/.test(target)) left.delete(target);
+      }
+    }
     for (const n of [...left]) if (text.includes(n) && definedIn(text, n)) left.delete(n);
   }
   return [...left];
@@ -232,10 +292,10 @@ export function failureBrief(text, work = '', cmd = '') {
 export const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$|Test\.(php|java|kt)$/i;
 
 /** Run a repro command in `dir`; → { status: PASS|FAIL, tail }. */
-export async function runRepro(dir, cmd, logFile, timeoutMs = 300_000) {
-  const r = await runShell(cmd, { cwd: dir, env: codeEnv(), timeoutMs });
+export async function runRepro(dir, cmd, logFile, timeoutMs = 300_000, settings = {}) {
+  const r = await runSandboxed(cmd, { cwd: dir, env: codeEnv(), timeoutMs, settings });
   if (logFile) fs.writeFileSync(logFile, `$ ${cmd}\n--- exit ${r.code}\n${r.stdout}\n${r.stderr}`);
-  return { status: r.code === 0 ? 'PASS' : 'FAIL', tail: `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-15).join('\n') };
+  return { status: r.code === 0 ? 'PASS' : 'FAIL', tail: `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-15).join('\n'), sandbox: r.sandbox };
 }
 
 /**
@@ -285,14 +345,16 @@ const NAMED_EXPORT = (n) => new RegExp(`export\\s+(?:declare\\s+)?(?:async\\s+)?
   `|export\\s*\\{[^}]*\\b(?:\\w+\\s+as\\s+)?${esc(n)}\\b[^}]*\\}|(?:module\\.)?exports\\.${esc(n)}\\s*=|module\\.exports\\s*=\\s*\\{[^}]*\\b${esc(n)}\\b`);
 
 /**
- * Names the task needs as named exports: what its acceptance checks call directly (conductor-ai imports them to run
+ * Names the task needs as named exports: what its acceptance checks call directly (sanchalak imports them to run
  * the check) and what it explicitly says to export ("exporting `toQuery(params)`"). Methods (`keys()`) aren't.
  */
 export function exportNames(section, checkExprs = []) {
   const out = new Set();
   for (const e of checkExprs) { const m = e.match(/^(?:new\s+)?([A-Za-z_$][\w$]*)\s*\(/); if (m) out.add(m[1]); }
-  for (const m of String(section || '').matchAll(/export(?:s|ing|ed)?\s+(?:a\s+|an\s+|the\s+)?(?:(?:function|class|const)\s+)?`(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)/gi)) out.add(m[1]);
-  return [...out].filter((n) => n.length >= 3 && !(n in globalThis));
+  for (const m of String(section || '').matchAll(/export(?:s|ing|ed)?\s+(?:a\s+|an\s+|the\s+)?(?:(?:async|function|class|const)\s+)?`(?:(?:new|class|async|function|const)\s+)*([A-Za-z_$][\w$]*)/gi)) out.add(m[1]);
+  // `default` is the keyword of `export default`, not a name an import could ask for
+  const keywords = new Set(['async', 'await', 'function', 'default', 'class', 'const', 'let', 'var', 'new', 'return', 'export', 'import']);
+  return [...out].filter((n) => n.length >= 3 && !keywords.has(n) && !(n in globalThis));
 }
 
 /**

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isolateHome } from './helpers.js';
 
+process.env.SANCHALAK_EXPERIMENTAL = 'accounts';
 const home = isolateHome();
 const { resolveChain } = await import('../src/core.js');
 const { workerEnv } = await import('../src/providers.js');
@@ -126,7 +127,7 @@ test('a signed-out account is marked "needs sign-in" and skipped; it does not co
   assert.equal(s.account, 'b');
   const failed = s.attempts.find((x) => x.account === 'a');
   assert.equal(failed.reason, 'needs sign-in');
-  assert.match(failed.next, /conductor-ai accounts login codex-cli a/);
+  assert.match(failed.next, /sanchalak accounts login codex-cli a/);
   assert.equal(getCooldowns()['codex-cli#a'], undefined);
   assert.equal(accountStatus(loadConfig(cfg.root), 'codex-cli').find((x) => x.label === 'a').state, 'needs-sign-in');
 });
@@ -134,7 +135,7 @@ test('a signed-out account is marked "needs sign-in" and skipped; it does not co
 test('an account run gets its own CODEX_HOME and never the OpenAI key; the default login keeps both as they were', async () => {
   const cfg = pool();
   process.env.OPENAI_API_KEY = 'sk-test-not-real';
-  SECRET_VARS.add('OPENAI_API_KEY'); // as if it came from conductor-ai's secrets.env (codex's passEnv lets it through)
+  SECRET_VARS.add('OPENAI_API_KEY'); // as if it came from sanchalak's secrets.env (codex's passEnv lets it through)
   try {
     const report = (x) => fs.readFileSync(path.join(cfg.root, x.report), 'utf8');
     const s = await dispatch(cfg, { role: 'ask', task: 'what?', chain: ['codex-cli'] });

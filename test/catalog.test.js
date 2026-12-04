@@ -46,6 +46,7 @@ test('every catalog entry is complete and safe', () => {
       assert.ok(!envs.has(e.apiKeyEnv), `${id} and ${envs.get(e.apiKeyEnv)} share ${e.apiKeyEnv}`);
       envs.set(e.apiKeyEnv, id);
     }
+    assert.equal(limitsProblem(e), null, id);
   }
   for (const [name, [id]] of Object.entries(BUILTIN_ALIASES)) assert.equal(DEFAULT_PROVIDERS[name].catalog, id, name);
   assert.deepEqual(urlFields({ baseUrl: 'https://x/{ACCOUNT_ID}/v1/{REGION}' }), ['ACCOUNT_ID', 'REGION']);
@@ -55,6 +56,7 @@ test('FreeModel and AgentRouter follow groq in the free catalog with the documen
   const ids = Object.keys(CATALOG);
   assert.deepEqual(ids.slice(ids.indexOf('groq') + 1, ids.indexOf('groq') + 3), ['freemodel', 'agentrouter']);
   assert.deepEqual(CATALOG.freemodel, {
+    limits: [{ per: 'month', tokens: 1000000 }],
     label: 'FreeModel',
     category: 'free',
     baseUrl: 'https://freemodel.in/v1',
@@ -70,6 +72,7 @@ test('FreeModel and AgentRouter follow groq in the free catalog with the documen
     verified: '2026-11',
   });
   assert.deepEqual(CATALOG.agentrouter, {
+    bonus: '$50 credit on sign-up',
     label: 'AgentRouter',
     category: 'free',
     baseUrl: 'https://agentrouter.org/v1',
@@ -82,7 +85,7 @@ test('FreeModel and AgentRouter follow groq in the free catalog with the documen
     model: 'gpt-6.1-sol',
     free: 'Free credit for coding use ($50 on sign-up); the model list changes as capacity comes and goes.',
     privacy: 'Community gateway that relays to upstream providers; its terms forbid using outputs to train models and non-coding bulk use.',
-    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. conductor-ai runs it through the Codex CLI, which it requires.',
+    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. sanchalak runs it through the Codex CLI, which it requires.',
     verified: '2026-11',
   });
 });
@@ -151,13 +154,13 @@ test('URL placeholders must be filled', () => {
 
 test('CLI: providers lists the catalog; keys set reads stdin; add --yes without a key explains what to do', () => {
   const { dir } = makeRepo();
-  const bin = fileURLToPath(new URL('../bin/conductor-ai.js', import.meta.url));
-  const run = (args, input) => execFileSync(process.execPath, [bin, ...args], { cwd: dir, input, env: { ...process.env, CONDUCTOR_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
+  const bin = fileURLToPath(new URL('../bin/sanchalak.js', import.meta.url));
+  const run = (args, input) => execFileSync(process.execPath, [bin, ...args], { cwd: dir, input, env: { ...process.env, SANCHALAK_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
   const list = run(['providers', '--json']);
   assert.equal(JSON.parse(list).length, Object.keys(CATALOG).length);
   assert.match(run(['keys', 'set', 'CEREBRAS_API_KEY'], 'csk-test-123\n'), /saved CEREBRAS_API_KEY/);
   assert.match(fs.readFileSync(path.join(home, 'secrets.env'), 'utf8'), /^CEREBRAS_API_KEY=csk-test-123$/m);
-  try { run(['add', 'mistral', '--yes']); assert.fail('should fail without a key'); } catch (e) { assert.match(e.stderr.toString(), /MISTRAL_API_KEY is not set.*conductor-ai keys set MISTRAL_API_KEY/s); }
+  try { run(['add', 'mistral', '--yes']); assert.fail('should fail without a key'); } catch (e) { assert.match(e.stderr.toString(), /MISTRAL_API_KEY is not set.*sanchalak keys set MISTRAL_API_KEY/s); }
 });
 
 test('an API provider with no model gets one picked from its live list when it runs', async () => {
@@ -171,4 +174,31 @@ test('an API provider with no model gets one picked from its live list when it r
   assert.equal(s.winner, 'auto');
   assert.equal(lastModel, 'qwen-coder');
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'models-cache.json'), 'utf8')).auto.model, 'qwen-coder');
+});
+
+// Q1 (phase 2): limits, data use and bonus are data a program reads, so their shape is checked like the rest of the catalog.
+function limitsProblem(e) {
+  const PER = ['minute', 'hour', '5h', 'day', 'week', 'month'];
+  for (const l of e.limits || []) {
+    if (!PER.includes(l.per)) return `limit per "${l.per}"`;
+    if (!(l.requests > 0 || l.tokens > 0)) return 'a limit needs requests or tokens above 0';
+    if (l.scope !== undefined && !['provider', 'model'].includes(l.scope)) return `limit scope "${l.scope}"`;
+    if (l.when !== undefined && (typeof l.when !== 'string' || !l.when)) return 'limit when must be a short text';
+  }
+  if (e.limits !== undefined && !Array.isArray(e.limits)) return 'limits must be a list';
+  if (e.trains !== undefined && ![true, false, 'may'].includes(e.trains)) return `trains "${e.trains}"`;
+  if (e.bonus !== undefined && !(typeof e.bonus === 'string' && e.bonus.length > 0 && e.bonus.length <= 60)) return 'bonus must be a short text';
+  return null;
+}
+
+test('limits, data use and bonus: the documented values, and bad shapes are refused', () => {
+  assert.deepEqual(CATALOG.freemodel.limits, [{ per: 'month', tokens: 1000000 }]);
+  assert.equal(CATALOG.mistral.trains, true);
+  assert.equal(CATALOG.openrouter.trains, 'may');
+  assert.equal(CATALOG.kilo.limits[0].requests, 200);
+  assert.match(limitsProblem({ limits: [{ per: 'year', requests: 1 }] }), /per "year"/);
+  assert.match(limitsProblem({ limits: [{ per: 'day' }] }), /requests or tokens/);
+  assert.match(limitsProblem({ limits: [{ per: 'day', requests: 1, scope: 'team' }] }), /scope/);
+  assert.match(limitsProblem({ trains: 'yes' }), /trains/);
+  assert.equal(limitsProblem({ limits: [{ per: 'day', requests: 5, scope: 'model', when: 'without a key' }], trains: false, bonus: '$5 credit' }), null);
 });

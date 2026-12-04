@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# conductor-ai installer: checks Node, installs conductor-ai globally from npm (or GitHub), runs first-time setup.
+# sanchalak installer: checks Node, installs sanchalak globally from npm (or GitHub), runs first-time setup.
 #   curl -fsSL https://raw.githubusercontent.com/KevalParikh22/conductor-ai/main/scripts/install.sh | bash
 # Options (environment): CONDUCTOR_REF=<branch|tag|commit> installs that version from GitHub instead of npm.
 set -euo pipefail
@@ -16,24 +16,24 @@ command -v npm >/dev/null 2>&1 || die "npm is required (it ships with Node.js)"
 command -v git >/dev/null 2>&1 || die "git is required"
 
 if [ -n "$REF" ]; then SRC="github:$REPO#$REF"
-elif npm view conductor-ai version >/dev/null 2>&1; then SRC="conductor-ai"
+elif npm view sanchalak version >/dev/null 2>&1; then SRC="sanchalak"
 else SRC="github:$REPO#main"; fi   # before the first npm release
-say "Installing conductor-ai ($SRC) with npm"
+say "Installing sanchalak ($SRC) with npm"
 if ! npm install -g "$SRC"; then
   die "npm install failed. If it was a permissions error, use a Node version manager (nvm, fnm) instead of sudo."
 fi
-command -v conductor-ai >/dev/null 2>&1 || die "installed, but 'conductor-ai' is not on your PATH. Add \"\$(npm prefix -g)/bin\" to PATH."
+command -v sanchalak >/dev/null 2>&1 || die "installed, but 'sanchalak' is not on your PATH. Add \"\$(npm prefix -g)/bin\" to PATH."
 
 say "First-time setup"
-conductor-ai setup
+sanchalak setup
 
 cat <<'NEXT'
 
 Done. Next:
-  conductor-ai providers --free     free chat APIs you can add (kilo-free already works, no key)
-  conductor-ai add <name>           add one: key, model, test, roles (guides: docs/providers/)
-  cd my-app && conductor-ai init    set up a project
-  conductor-ai doctor --live        check everything
-  conductor-ai ui                   settings page
+  sanchalak providers --free     free chat APIs you can add (kilo-free already works, no key)
+  sanchalak add <name>           add one: key, model, test, roles (guides: docs/providers/)
+  cd my-app && sanchalak init    set up a project
+  sanchalak doctor --live        check everything
+  sanchalak ui                   settings page
 Coding agents (optional): see docs/providers/README.md (Antigravity, Codex, OpenCode, Copilot, Grok, Kiro, Aider, Goose, Kimi, Claude Code).
 NEXT

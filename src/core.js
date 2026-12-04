@@ -13,12 +13,12 @@ import { detectVerify } from './verify.js';
 import { repoMap, contextPack } from './context.js';
 import { runAcceptanceChecks, checksBrief, parseChecks } from './acceptcheck.js';
 import { runSamples } from './samples.js';
-import { independentReview, riskReasons } from './review.js';
+import { independentReview, riskReasons, swarmReview, wantsSwarm } from './review.js';
 import { lessonsPrompt, demoteByLessons, lessonsFromRun, addLesson, resolveLessons, promotable, readLessons, lessonMatches, GUIDANCE } from './lessons.js';
 import { rulesPrompt } from './controllers.js';
 import { recordVerify } from './guard.js';
 import { autoModel, autoFallbacks, cliFallbacks, modelFamily } from './models.js';
-import { smartOrder, taskSize, isFree as isFreeProvider } from './selector.js';
+import { smartOrder, taskSize, taskLang, isFree as isFreeProvider } from './selector.js';
 import { taskProviders, matchRoute, describeRoute } from './routing.js';
 import { compactDiff } from './diffview.js';
 import { snapshot as snapshotLocal } from './localfiles.js';
@@ -26,14 +26,18 @@ import { skillsForTask } from './skills.js';
 import { createWorktree, openWorktree, commitWorktree, removeWorktree, readWorktreeMeta, writeWorktreeMeta } from './worktree.js';
 import { writeJSON, timestamp, rel, untilText, run as runCmd, GLOBAL_DIR, readJSON } from './util.js';
 import { stepText } from './progress.js';
-import { budgetBlock, estimateCost, recordUsage, recordSaving } from './usage.js';
+import { budgetBlock, estimateCost, recordUsage, recordSaving, CHARS_PER_TOKEN } from './usage.js';
+import { headroom, nearLimit } from './quota.js';
 import { nextStep } from './nextsteps.js';
 import { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 import { getCooldowns, setCooldown, modelKey, withSlot } from './cooldowns.js';
 import { outcome, EXIT_UNVERIFIED, EXIT_WAITING, unverifiedBlocks } from './outcome.js';
+import { wantsPair, runPair } from './pair.js';
 import { isProtected, trimReport, parseFileBlocks, applyFileBlocks, checkEvidence, writeRefusal } from './files.js';
 import { localWindow, estimateTokens } from './local.js';
 import { listAccounts, markSignedIn } from './accounts.js';
+import { workerAgentsMd, mapWithout, squeeze, thinTaskFiles } from './promptopt.js';
+import { isPartWay, prepareHandover } from './handover.js';
 // moved out unchanged (V12); re-exported so every importer of core.js keeps working
 export { extractTask, extractSection, openQuestions, taskFiles, expandBraces, notesForFiles, parseDuration } from './plan.js';
 export { getCooldowns, setCooldown, clearCooldowns, withSlot } from './cooldowns.js';
@@ -62,7 +66,8 @@ export function chooseChain(cfg, role, { provider, chain, section = '', body = '
   if (hit?.providers.length) return { chain: resolveChain(cfg, role, { chain: [...hit.providers, ...own.filter((n) => !hit.providers.includes(n))] }), how: 'route', note: `route ${hit.index + 1}: ${describeRoute(hit.route)}` };
   const base = resolveChain(cfg, role, {});
   if (cfg.settings?.smartSelect === false) return { chain: base, how: 'role', note: '' };
-  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority });
+  const pick = smartOrder(base, { role, mode: ROLES[role]?.mode, body, files, diffBytes, priority: priority || cfg.settings?.priority,
+    lang: taskLang(files), cfg, learned: cfg.settings?.learnedRouting !== false });
   return { chain: pick.chain, how: pick.note ? 'selector' : 'role', note: pick.note };
 }
 /** Commands write workers may run without a permission prompt: the usual build/test tools, the verify command, allowCommands. */
@@ -134,7 +139,7 @@ export function resolveChain(cfg, role, { provider, chain } = {}) {
       const c = cooldowns[key];
       if (c) return { name, p, account: account.label ? account : undefined, key, skip: `${account.label ? 'account ' : ''}cooling down until ${untilText(c.until)} (${c.reason})` };
       if (account.label && saved[key]?.signedIn === false)
-        return { name, p, account, key, skip: `needs sign-in: conductor-ai accounts login ${name} ${account.label}` };
+        return { name, p, account, key, skip: `needs sign-in: sanchalak accounts login ${name} ${account.label}` };
       const over = budgetBlock(name, p, cfg.settings);
       if (over) return { name, p, account: account.label ? account : undefined, key, skip: over };
       return { name, p, account: account.label ? account : undefined, key };
@@ -181,6 +186,9 @@ const CHAT_REPORT = `After the file blocks, end with this report:
 - not run (no tool access)
 ## Notes
 - assumptions, open questions, problems you noticed`;
+// read roles (review, ask) on a chat API: the role prompts say "open files for context", which a model with no tools
+// answers with tool-call JSON instead of a review
+const CHAT_READ = 'You are answering through a chat API: you have NO tools. You cannot open files, search or run commands, and nobody will run them for you. Everything you get is in the user message (the diff, and file contents where given). Do not ask to read anything: answer now, in this reply, in the output format above.';
 const CHAT_CLOSE = '\n---\nReply now, in this message: a <<<FILE block (whole file) or <<<EDIT block (SEARCH/REPLACE hunks, for an existing file over ~100 lines) for every file the task needs, then the report. You cannot read files or run commands; everything you need is above.\n';
 const CHAT_REPAIR = 'Your reply had no <<<FILE blocks, so nothing was applied. You have no tools: you cannot read files, search or run commands, and nobody will do it for you. Everything you need is in my first message. Reply now with the complete <<<FILE blocks for every file the task needs (exact format: a line "<<<FILE path", the whole file, then a line "FILE>>>"), then the report.';
 const chatEditRepair = (failed) => `These EDIT blocks were not applied, and nothing in those files changed: ${failed.join('; ')}. Your other files were applied. Each SEARCH must copy the current lines of the file exactly (same spaces and indentation) and match exactly one place: add surrounding lines to make it unique. Reply now with corrected blocks for only those files (<<<EDIT, or the whole file as <<<FILE), then the report.`;
@@ -189,7 +197,7 @@ const chatEditRepair = (failed) => `These EDIT blocks were not applied, and noth
 /**
  * Run a role with fallback.
  * opts: role, task, planPath, taskId, provider, chain, note, files, base, focus, save, noVerify, allowUnverified, allowDirty, onEvent,
- *       worktree (run in an isolated checkout on branch conductor-ai/<id> and commit there), worktreeId, replace,
+ *       worktree (run in an isolated checkout on branch sanchalak/<id> and commit there), worktreeId, replace,
  *       continue (keep working in that task's existing worktree: a retry with a note, by the same worker by default)
  */
 /**
@@ -221,6 +229,12 @@ export async function dispatch(cfg, opts) {
   }
   const s0 = await dispatchOnce(cfg, opts);
   const s = await escalateIfNeeded(cfg, opts, s0);
+  // --pair: an adversary from another family tries to break work that passed its checks (src/pair.js)
+  if (wantsPair(opts.role, { opts, section, settings: cfg.settings || {} }) && outcome(s) === 'done') {
+    const runGit = (dir, args) => { try { return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+    s.pair = await runPair(cfg, { ...opts, section }, s, { dispatchOnce, runVerify, resolveChain, compactDiff, git: runGit, failureBrief });
+    if (s.runDir) writeJSON(path.join(cfg.root, s.runDir, 'summary.json'), s);
+  }
   recordLessons(cfg, opts, s);
   return s;
 }
@@ -282,7 +296,7 @@ function shouldEscalate(s, opts, settings) {
 }
 
 /**
- * For the usage log: did the winner's work fail conductor-ai's checks? → {} when it passed (or wasn't checked), else
+ * For the usage log: did the winner's work fail sanchalak's checks? → {} when it passed (or wasn't checked), else
  * { ok: false, reason }. Failures the starting commit already had don't count against the worker.
  */
 export function workFailure(s) {
@@ -298,7 +312,7 @@ async function dispatchOnce(cfg, opts) {
   const meta = ROLES[role];
   if (!meta) throw new UsageError(`unknown role "${role}". Roles: ${Object.keys(ROLES).join(', ')}`);
   const saveRefused = opts.save && writeRefusal(root, opts.save, settings.protectedPaths || []);
-  if (saveRefused) throw new UsageError(`--save ${opts.save}: ${saveRefused}. Save inside the repository, outside conductor-ai's protected files`);
+  if (saveRefused) throw new UsageError(`--save ${opts.save}: ${saveRefused}. Save inside the repository, outside sanchalak's protected files`);
   const mode = meta.mode;
   const onEvent = opts.onEvent || (() => {});
   let live = () => {}; // set once the run folder exists: the UI's Runs page reads its live.json
@@ -315,7 +329,7 @@ async function dispatchOnce(cfg, opts) {
   }
   { const mp = cfg.providers[opts.provider];
     // the web bridge is experimental and off by default: asking for it should not quietly hand the task to another worker
-    if (mp?.type === 'manual' && !mp.enabled) throw new UsageError(`"${opts.provider}" (the web chat bridge, experimental) is off: turn it on in conductor-ai ui → Providers, then run this again`); }
+    if (mp?.type === 'manual' && !mp.enabled) throw new UsageError(`"${opts.provider}" (the web chat bridge, experimental) is off: turn it on in sanchalak ui → Providers, then run this again`); }
   if (useWorktree && mode !== 'write') throw new UsageError(`--worktree is for write roles (build, fix, test, docs); ${role} is read-only and can already run in parallel`);
   const preWarnings = [];
 
@@ -371,7 +385,7 @@ async function dispatchOnce(cfg, opts) {
     if (mode === 'write') planGate = settings.planGate === false ? { status: 'off' } : opts.allowWeakPlan ? { status: 'waived' } : { status: 'pass' };
     if (mode === 'write' && settings.planGate !== false && !opts.allowWeakPlan) {
       const problems = checkTask(section, { verifyCmd: detectVerify(root, settings), maxFiles: settings.maxTaskFiles || 4 });
-      if (problems.length) throw new UsageError(`${opts.taskId} isn't ready to hand to a worker:\n  - ${problems.join('\n  - ')}\nFix the task in ${opts.planPath} (conductor-ai plan check ${opts.planPath}), or pass --allow-weak-plan`);
+      if (problems.length) throw new UsageError(`${opts.taskId} isn't ready to hand to a worker:\n  - ${problems.join('\n  - ')}\nFix the task in ${opts.planPath} (sanchalak plan check ${opts.planPath}), or pass --allow-weak-plan`);
     }
     const notes = useWorktree ? extractSection(planText, 'Design notes') : '';
     body = useWorktree
@@ -383,20 +397,21 @@ async function dispatchOnce(cfg, opts) {
   } else {
     throw new UsageError(role === 'ask' ? 'ask needs a question' : `${role} needs a task: --plan <file> --task <id>, or a task description`);
   }
-  // Q4: a fix starts from the bug. With a repro command, conductor-ai runs it before and after; without one, the worker
-  // writes a test that fails on the original code, and conductor-ai checks that it really does
+  // Q4: a fix starts from the bug. With a repro command, sanchalak runs it before and after; without one, the worker
+  // writes a test that fails on the original code, and sanchalak checks that it really does
   const reproCmd = mode === 'write' ? ((section.match(/\*\*repro:\*\*\s*`([^`]+)`/i) || [])[1] || '').trim() : '';
   const wantsRegression = role === 'fix' && !reproCmd && settings.requireRepro !== false;
-  if (reproCmd) body += `\n## Reproduce\nconductor-ai runs \`${reproCmd}\`. It fails now (that is the bug) and must pass after your fix.\n`;
-  else if (wantsRegression) body += '\n## Regression test first\nWrite a test that fails because of this bug, then fix the code so it passes. conductor-ai runs your new test against the ORIGINAL code: it must fail there, or it proves nothing.\n';
+  if (reproCmd) body += `\n## Reproduce\nsanchalak runs \`${reproCmd}\`. It fails now (that is the bug) and must pass after your fix.\n`;
+  else if (wantsRegression) body += '\n## Regression test first\nWrite a test that fails because of this bug, then fix the code so it passes. sanchalak runs your new test against the ORIGINAL code: it must fail there, or it proves nothing.\n';
   if (opts.note) body += `\n## Orchestrator note (important)\n${opts.note}\n`;
   let continueNote = '';
+  let handoverNote = '';
 
   // skills from the library that match this task: listed for agents (they open what they need), inlined for API models
   // Q7: what earlier work in this area taught (the controller's notes, diagnosed failures)
   const lessons = mode === 'write' && cfg.settings?.lessons !== false ? lessonsPrompt(root, { role, files: [...(opts.files || []), ...taskFiles(section)] }, { max: settings.lessonsInPrompt ?? 5 }) : { text: '', ids: [] };
   if (lessons.text) body += lessons.text;
-  // Q8: the project's rules (.conductor-ai/rules) that apply to this task's files
+  // Q8: the project's rules (.sanchalak/rules) that apply to this task's files
   const rules = mode === 'write' ? rulesPrompt(root, [...(opts.files || []), ...taskFiles(section)]) : '';
   if (rules) body += rules;
   const lessonIds = lessons.ids;
@@ -410,7 +425,7 @@ async function dispatchOnce(cfg, opts) {
   // Fixed text only, so providers can cache it (H8); the task goes in the user message.
   const chatSystem = mode === 'write'
     ? `${loadPrompt('_chat_worker')}\n## Your job\n${CHAT_JOB[role] || CHAT_JOB.build}\n\n${loadPrompt('_chat_write')}\n\n${CHAT_REPORT}`
-    : `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}`;
+    : `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}\n\n${CHAT_READ}`;
   let work = root; // where the worker runs: the repo, or its own worktree
   // V12: seconds spent in each step of this run (context, base, guard, verify, checks, repro, isolate, review)
   const timings = {};
@@ -431,21 +446,39 @@ async function dispatchOnce(cfg, opts) {
     }
     return packs[k];
   };
+  // E3: a short task that names no files gets up to 3 likely ones as context (never as allowed files); found once per run
+  let likely;
+  const likelyFiles = () => (likely ??= mode === 'write' && settings.promptOptimizer !== false && ![...(opts.files || []), ...taskFiles(section)].length
+    ? thinTaskFiles(work, section || body, { protectedPaths: settings.protectedPaths || [] }) : []);
   // V13: small = a local model's prompt: no project map, a shorter AGENTS.md and context pack, fewer file bytes
   const chatContext = ({ small = false } = {}) => {
     let ctx = '';
+    const sections = { agents: 0, notes: 0, map: 0, files: 0, pack: 0 };
+    const optimize = settings.promptOptimizer !== false;
+    const listedFiles = [...(opts.files || []), ...taskFiles(section)];
+    const thinFiles = likelyFiles();
+    // squeezed part by part (so section sizes add up), never the file contents: a file may hold its own ``` fences
+    const sq = (t) => (optimize ? squeeze(t) : t);
     const agents = path.join(work, 'AGENTS.md');
-    if (fs.existsSync(agents)) ctx += `# AGENTS.md (project rules, authoritative)\n${fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000)}\n`;
-    const notes = planText && extractSection(planText, 'Design notes');
-    if (notes) ctx += `\n# Design notes from ${opts.planPath}\n${notes}\n`;
-    if (mode === 'write' && inRepo && !small) {
-      const map = timed('context', () => repoMap(work, { budget: settings.repoMapBytes || 6000 }));
-      if (map) ctx += `\n# Project map (files, and the names each code file defines)\n${map}\n`;
+    if (fs.existsSync(agents)) {
+      const text = fs.readFileSync(agents, 'utf8').slice(0, small ? 6000 : 20000);
+      const cleaned = optimize ? workerAgentsMd(text) : text;
+      if (cleaned) { const part = sq(`# AGENTS.md (project rules, authoritative)\n${cleaned}\n`); ctx += part; sections.agents += part.length; }
     }
-    const files = [...(opts.files || []), ...taskFiles(section)];
-    if (files.length) ctx += `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`;
-    if (mode === 'write') ctx += packFor('chat', small);
-    return ctx;
+    const notes = planText && extractSection(planText, 'Design notes');
+    if (notes && (!optimize || !body.includes(notes))) { const part = sq(`\n# Design notes from ${opts.planPath}\n${notes}\n`); ctx += part; sections.notes += part.length; }
+    if (mode === 'write' && inRepo && !small) {
+      const near = optimize ? [...new Set(listedFiles.flatMap(expandBraces).map((f) => f.replace(/^\.\//, '').split('/')[0]).filter((d) => d && !d.includes('.')))] : [];
+      let map = timed('context', () => repoMap(work, near.length
+        ? { budget: Math.min(1500, settings.repoMapBytes || 6000), near }
+        : { budget: settings.repoMapBytes || 6000 }));
+      if (optimize) map = mapWithout(map, listedFiles.flatMap(expandBraces));
+      if (map) { const part = sq(`\n# Project map (files, and the names each code file defines)\n${map}\n`); ctx += part; sections.map += part.length; }
+    }
+    const files = [...listedFiles, ...thinFiles];
+    if (files.length) { const part = `\n# Relevant files (current content)\n${readContextFiles(work, files, small ? Math.min(settings.maxContextBytes || 60000, 20000) : settings.maxContextBytes || 60000, settings.protectedPaths || [])}`; ctx += part; sections.files += part.length; }
+    if (mode === 'write') { const part = sq(packFor('chat', small)); ctx += part; sections.pack += part.length; }
+    return { text: ctx, sections };
   };
 
   // ---- run dir
@@ -463,7 +496,7 @@ async function dispatchOnce(cfg, opts) {
   fs.writeFileSync(path.join(runDir, 'task.md'), body);
   // what the run is doing now, for the Runs page while summary.json doesn't exist yet (it's written at the end)
   const liveFile = path.join(runDir, 'live.json'), liveStart = new Date().toISOString();
-  live = (e) => { const step = stepText(e); if (step) try { writeJSON(liveFile, { role, task: opts.taskId || null, startedAt: liveStart, step, since: new Date().toISOString(), limitMs: e.type === 'try' ? e.limitMs || 0 : 0 }); } catch { /* the page shows "running" */ } };
+  live = (e) => { const step = stepText(e); if (step) try { writeJSON(liveFile, { role, task: opts.taskId || null, plan: opts.planPath || null, startedAt: liveStart, step, since: new Date().toISOString(), limitMs: e.type === 'try' ? e.limitMs || 0 : 0 }); } catch { /* the page shows "running" */ } };
   live({ type: 'start' });
 
   const summary = {
@@ -477,7 +510,7 @@ async function dispatchOnce(cfg, opts) {
   let mainBefore = null;
   if (useWorktree) {
     let wt;
-    try { wt = opts.continue ? openWorktree(root, wtId) : createWorktree(root, wtId || `${role}-${stamp}`, { replace: opts.replace }); } catch (e) { throw new UsageError(e.message); }
+    try { wt = opts.continue ? openWorktree(root, wtId) : createWorktree(root, wtId || `${role}-${stamp}`, { replace: opts.replace, start: opts.startAt || 'HEAD' }); } catch (e) { throw new UsageError(e.message); }
     if (!wt.continued) writeWorktreeMeta(root, wt.id, { role, plan: opts.planPath || null, task: opts.taskId || null });
     work = wt.dir;
     wtBase = wt.base;
@@ -534,7 +567,7 @@ async function dispatchOnce(cfg, opts) {
     if (opts.inheritedRepro) summary.repro = { cmd: reproCmd, before: opts.inheritedRepro };
     else if (!opts.continue && !opts.inherited) {
       emit({ type: 'repro' });
-      const b = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-before.log')));
+      const b = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-before.log'), 300_000, settings));
       summary.repro = { cmd: reproCmd, before: b.status };
       if (b.status === 'PASS' && !opts.allowNoRepro) {
         if (useWorktree && !summary.worktree?.continued) { removeWorktree(root, summary.worktree.id, { force: true }); }
@@ -548,13 +581,14 @@ async function dispatchOnce(cfg, opts) {
   let winnerText = '', lastPromptChars = 0, pendingUsage = null;
   // hooks and .git/config can run programs: snapshot them so whatever a worker writes there is undone
   const control = inRepo ? git.snapshotControl(work) : null;
-  // conductor-ai's git-ignored files (AGENTS.md, plans, skills): git can't see a worker's edits there, so keep a copy
+  // sanchalak's git-ignored files (AGENTS.md, plans, skills): git can't see a worker's edits there, so keep a copy
   const restoreLocal = snapshotLocal(root, work);
   const headBefore = inRepo ? git.head(work) : '';
   const hooksRel = inRepo ? git.repoHooksPath(work) : null;
   const protectedExtra = [...(settings.protectedPaths || []), ...(hooksRel ? [`^${hooksRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`] : [])];
 
-  providers: for (const c of chain) {
+  providers: for (let ci = 0; ci < chain.length; ci++) {
+    const c = chain[ci];
     if (opts.signal?.aborted) { summary.cancelled = true; break; } // V9: another attempt in the race already passed
     if (c.skip) { summary.attempts.push({ provider: c.name, ...(c.account ? { account: c.account.label } : {}), ok: false, reason: c.skip, skipped: true, next: nextStep(c.skip, { name: c.name, p: c.p, account: c.account?.label }) }); emit({ type: 'skip', provider: c.name, reason: c.skip }); continue; }
     const kind = providerKind(c.p);
@@ -563,16 +597,34 @@ async function dispatchOnce(cfg, opts) {
     }
     // chat APIs, and agents whose read mode has no tools (goose), get the project context inlined
     const inline = kind === 'chat' || (mode === 'read' && CLI_PRESETS[c.p.preset]?.readInlineContext);
-    const chatBody = body.replace('(read its Design notes)', '(its Design notes are included above)');
     // a per-provider addition (settings: providers.<name>.promptExtra), e.g. extra guidance a small model needs
     const extra = c.p.promptExtra ? `\n## Note for this model\n${c.p.promptExtra}\n` : '';
     // V13: a model on this machine gets the small prompt (settings.localPromptProfile: false keeps the full one)
     const local = kind === 'chat' && providerLocation(c.p) === 'local-model';
     // the context (same for every attempt and repair turn) comes first, so it can be cached as a prefix (H8)
-    const stable = inline ? chatContext({ small: local && settings.localPromptProfile !== false }) : '';
-    const userPrompt = inline
-      ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
-      : agentPrompt + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+    const context = inline ? chatContext({ small: local && settings.localPromptProfile !== false }) : { text: '', sections: {} };
+    const stable = context.text;
+    const thinFiles = likelyFiles();
+    const likelyList = thinFiles.length ? `\nLikely relevant files (not listed in the task):\n${thinFiles.map((f) => `- ${f}`).join('\n')}\n` : '';
+    const promptFor = () => {
+      const chatBody = `${body.replace('(read its Design notes)', '(its Design notes are included above)')}${handoverNote}`;
+      const attemptAgentPrompt = `${agentPrompt}${handoverNote}`;
+      const userPrompt = inline
+        ? `${stable}\n---\n# TASK (role: ${role})\n${chatBody}${skillsChat.text ? `\n${skillsChat.text}` : ''}${extra}${recite}${mode === 'write' ? CHAT_CLOSE : ''}`
+        : attemptAgentPrompt + likelyList + (mode === 'write' ? packFor('agent') : '') + extra + recite;
+      return { chatBody, userPrompt };
+    };
+    let { chatBody, userPrompt } = promptFor();
+    // never skip the last route that would actually run: a provider's own "out of quota" answer beats none
+    if (chain.slice(ci + 1).some((x) => !x.skip)) {
+      const reason = headroom(cfg, c.name, { tokens: Math.round(userPrompt.length / CHARS_PER_TOKEN) });
+      if (reason) {
+        summary.attempts.push({ provider: c.name, ...(c.account ? { account: c.account.label } : {}), ok: false, reason, skipped: true,
+          next: nextStep(reason, { name: c.name, p: c.p, account: c.account?.label }) });
+        emit({ type: 'skip', provider: c.name, reason });
+        continue providers;
+      }
+    }
     // the provider's model, then its fallback models: a model that is rate-limited is skipped until its cooldown ends
     let { models, auto } = await modelsToTry(c.key || c.name, c.p, kind);
     let timeouts = 0;
@@ -589,167 +641,217 @@ async function dispatchOnce(cfg, opts) {
     }
     // two accounts of one provider each keep their own log (codex-cli.work2.log), so a quota hit stays readable
     const logStem = c.account && c.account.label !== 'default' ? `${c.name}.${c.account.label}` : c.name;
-    for (let mi = 0; mi < models.length; mi++) {
-      if (opts.signal?.aborted) { summary.cancelled = true; break providers; }
+    modelsLoop: for (let mi = 0; mi < models.length; mi++) {
       const model = models[mi];
-      emit({ type: 'try', provider: c.name, kind, model: mi ? model : undefined, limitMs: limitFor(c.p, kind).timeoutMs });
-      const before = inRepo ? git.stateHash(work) : null;
-      const t0 = Date.now();
-      lastPromptChars = userPrompt.length;
-      const p = model === (c.p.model || '') ? c.p : { ...c.p, model };
-      // V13: a local server cuts a prompt longer than its window without an error: check it fits before sending
-      const promptTokens = estimateTokens(`${chatSystem}\n${userPrompt}`);
-      const win = local && p.model && settings.localContextCheck !== false ? await localWindow(p) : null;
-      const tooBig = win && promptTokens + (p.maxTokens || 2048) > win.window;
-      // one call at a time per local server (it shares one machine); a provider's own maxParallel wins
-      // a CLI worker's output as it arrives, for the running run's page (src/runs.js runDetail)
-      const liveLog = path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.live.log`);
-      const slotKey = local ? `local:${(() => { try { return new URL(c.p.baseUrl).host; } catch { return c.name; } })()}` : (c.key || c.name);
-      let res = kind === 'chat' && !p.model
-        ? { ok: false, text: '', reason: 'no model set, and its model list could not be fetched', log: '' }
-        : tooBig ? { ok: false, text: '', reason: `context too small: the prompt needs ~${promptTokens + (p.maxTokens || 2048)} tokens with the answer, ${p.model} runs with ${win.window} (${win.server})`, log: '' }
-        : await withSlot(slotKey, c.p.maxParallel ?? CLI_PRESETS[c.p.preset]?.maxParallel ?? (local ? 1 : undefined), () => runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, account: c.account,
-          allowCommands: buildCommands(settings), ...limitFor(c.p, kind), signal: opts.signal, manualAnswer: opts.manualAnswer, liveLog }), () => emit({ type: 'wait', provider: c.name }));
-      if (p !== c.p && p.model && !res.model) res.model = p.model;
-      // V13: the server counted far fewer prompt tokens than were sent: it cut the prompt (any server, window known or not)
-      if (local && res.ok && res.tokens?.input && res.tokens.input < promptTokens * 0.5) {
-        summary.warnings.push(`${c.name} (${p.model}) saw only ${res.tokens.input} prompt tokens of about ${promptTokens}: the local server cut the prompt, so the answer may ignore the task's files. Raise the model's context (OLLAMA_CONTEXT_LENGTH, or num_ctx)`);
-      }
-      const tampered = control ? git.restoreControl(control) : [];
-      const putBack = restoreLocal();
-      if (putBack.length) summary.warnings.push(`${c.name} changed conductor-ai's own files, which workers must not edit. conductor-ai put them back: ${putBack.join(', ')}`);
-      if (tampered.length) summary.warnings.push(`${c.name} changed git hooks or config, which can run programs. conductor-ai put them back: ${tampered.join(', ')}`);
-      if (headBefore && git.head(work) !== headBefore) summary.warnings.push(`${c.name} made git commits itself (HEAD moved from ${headBefore.slice(0, 8)}). Check them with git log before merging`);
-      fs.writeFileSync(path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`), res.log || '');
-      fs.rmSync(liveLog, { force: true }); // the full log above replaces it
+      for (let retry = false; ; retry = true) {
+        if (mi > 0 || retry) ({ chatBody, userPrompt } = promptFor());
+        if (opts.signal?.aborted) { summary.cancelled = true; break providers; }
+        emit({ type: 'try', provider: c.name, kind, model: mi ? model : undefined, limitMs: limitFor(c.p, kind).timeoutMs });
+        const before = inRepo ? git.stateHash(work) : null;
+        const t0 = Date.now();
+        lastPromptChars = userPrompt.length;
+        if (!summary.prompt) {
+          const sections = Object.fromEntries(['system', 'agents', 'notes', 'map', 'files', 'pack', 'task', 'skills', 'other'].map((k) => [k, 0]));
+          sections.system = inline ? chatSystem.length : 0;
+          for (const k of ['agents', 'notes', 'map', 'files', 'pack']) sections[k] = context.sections[k] || 0;
+          if (inline) {
+            const taskPart = `\n---\n# TASK (role: ${role})\n${chatBody}`;
+            sections.task = taskPart.length;
+            sections.skills = skillsChat.text ? `\n${skillsChat.text}`.length : 0;
+            sections.other = userPrompt.length - stable.length - taskPart.length - sections.skills;
+          } else {
+            const systemPart = `${loadPrompt('_worker')}\n${loadPrompt(meta.prompt)}\n---\n`;
+            const taskPart = `# TASK (role: ${role})\n${body}`;
+            sections.system = systemPart.length;
+            sections.task = taskPart.length;
+            sections.skills = skillsAgent.text ? `\n${skillsAgent.text}`.length : 0;
+            sections.pack = packFor('agent').length;
+            sections.other = userPrompt.length - sections.system - sections.task - sections.skills - sections.pack;
+          }
+          const chars = inline ? chatSystem.length + userPrompt.length : userPrompt.length;
+          summary.prompt = { chars, estTokens: Math.round(chars / CHARS_PER_TOKEN), sections };
+        }
+        const p = model === (c.p.model || '') ? c.p : { ...c.p, model };
+        // V13: a local server cuts a prompt longer than its window without an error: check it fits before sending
+        const promptTokens = estimateTokens(`${chatSystem}\n${userPrompt}`);
+        const win = local && p.model && settings.localContextCheck !== false ? await localWindow(p) : null;
+        const tooBig = win && promptTokens + (p.maxTokens || 2048) > win.window;
+        // one call at a time per local server (it shares one machine); a provider's own maxParallel wins
+        // a CLI worker's output as it arrives, for the running run's page (src/runs.js runDetail)
+        const logBase = `${logStem}${mi ? `.${mi + 1}` : ''}${retry ? '.retry' : ''}`;
+        const liveLog = path.join(runDir, `${logBase}.live.log`);
+        const slotKey = local ? `local:${(() => { try { return new URL(c.p.baseUrl).host; } catch { return c.name; } })()}` : (c.key || c.name);
+        let res = kind === 'chat' && !p.model
+          ? { ok: false, text: '', reason: 'no model set, and its model list could not be fetched', log: '' }
+          : tooBig ? { ok: false, text: '', reason: `context too small: the prompt needs ~${promptTokens + (p.maxTokens || 2048)} tokens with the answer, ${p.model} runs with ${win.window} (${win.server})`, log: '' }
+          : await withSlot(slotKey, c.p.maxParallel ?? CLI_PRESETS[c.p.preset]?.maxParallel ?? (local ? 1 : undefined), () => runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, account: c.account,
+            allowCommands: buildCommands(settings), ...limitFor(c.p, kind), signal: opts.signal, manualAnswer: opts.manualAnswer, liveLog }), () => emit({ type: 'wait', provider: c.name }));
+        if (p !== c.p && p.model && !res.model) res.model = p.model;
+        // V13: the server counted far fewer prompt tokens than were sent: it cut the prompt (any server, window known or not)
+        if (local && res.ok && res.tokens?.input && res.tokens.input < promptTokens * 0.5) {
+          summary.warnings.push(`${c.name} (${p.model}) saw only ${res.tokens.input} prompt tokens of about ${promptTokens}: the local server cut the prompt, so the answer may ignore the task's files. Raise the model's context (OLLAMA_CONTEXT_LENGTH, or num_ctx)`);
+        }
+        const tampered = control ? git.restoreControl(control) : [];
+        const putBack = restoreLocal();
+        if (putBack.length) summary.warnings.push(`${c.name} changed sanchalak's own files, which workers must not edit. sanchalak put them back: ${putBack.join(', ')}`);
+        if (tampered.length) summary.warnings.push(`${c.name} changed git hooks or config, which can run programs. sanchalak put them back: ${tampered.join(', ')}`);
+        if (headBefore && git.head(work) !== headBefore) summary.warnings.push(`${c.name} made git commits itself (HEAD moved from ${headBefore.slice(0, 8)}). Check them with git log before merging`);
+        fs.writeFileSync(path.join(runDir, `${logBase}.log`), res.log || '');
+        fs.rmSync(liveLog, { force: true }); // the full log above replaces it
 
-      if (res.ok && kind === 'chat' && mode === 'write') {
-        let { applied, rejected, edits } = applyFileBlocks(work, parseFileBlocks(res.text), protectedExtra);
-        // H7: a reply without file blocks, or with an EDIT whose SEARCH didn't match, gets one repair turn
-        const failedEdits = rejected.filter((r) => /\((SEARCH \d|EDIT )/.test(r));
-        if ((!parseFileBlocks(res.text).length || failedEdits.length) && settings.chatRepair !== false && c.p.type !== 'manual') {
-          emit({ type: 'repair', provider: c.name });
-          const again = await runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, ...limitFor(c.p, kind), signal: opts.signal,
-            history: [{ role: 'assistant', content: res.text.slice(0, 8000) }, { role: 'user', content: failedEdits.length ? chatEditRepair(failedEdits) : CHAT_REPAIR }] });
-          const sum = (a, b) => (a || b ? Object.fromEntries([...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map((k) => [k, (a?.[k] || 0) + (b?.[k] || 0)])) : undefined);
-          res = { ...(again.ok ? again : { ...res, text: res.text }), tokens: sum(res.tokens, again.tokens), log: `${res.log}\n\n==== repair turn ====\n${again.log || ''}`, repaired: true };
-          fs.writeFileSync(path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`), res.log || '');
-          if (again.ok) {
-            const r2 = applyFileBlocks(work, parseFileBlocks(again.text), protectedExtra);
-            applied = [...new Set([...applied, ...r2.applied])];
-            rejected = [...rejected.filter((r) => !r2.applied.some((a) => r.startsWith(`${a} (`))), ...r2.rejected];
-            edits = [...edits, ...r2.edits];
+        if (res.ok && kind === 'chat' && mode === 'write') {
+          let { applied, rejected, edits } = applyFileBlocks(work, parseFileBlocks(res.text), protectedExtra);
+          // H7: a reply without file blocks, or with an EDIT whose SEARCH didn't match, gets one repair turn
+          const failedEdits = rejected.filter((r) => /\((SEARCH \d|EDIT )/.test(r));
+          if ((!parseFileBlocks(res.text).length || failedEdits.length) && settings.chatRepair !== false && c.p.type !== 'manual') {
+            emit({ type: 'repair', provider: c.name });
+            const again = await runProvider(c.name, p, { mode, prompt: userPrompt, stableChars: stable.length, system: chatSystem, cwd: work, runDir: ioDir, quotaRe, ...limitFor(c.p, kind), signal: opts.signal,
+              history: [{ role: 'assistant', content: res.text.slice(0, 8000) }, { role: 'user', content: failedEdits.length ? chatEditRepair(failedEdits) : CHAT_REPAIR }] });
+            const sum = (a, b) => (a || b ? Object.fromEntries([...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map((k) => [k, (a?.[k] || 0) + (b?.[k] || 0)])) : undefined);
+            res = { ...(again.ok ? again : { ...res, text: res.text }), tokens: sum(res.tokens, again.tokens), log: `${res.log}\n\n==== repair turn ====\n${again.log || ''}`, repaired: true };
+            fs.writeFileSync(path.join(runDir, `${logBase}.log`), res.log || '');
+            if (again.ok) {
+              const r2 = applyFileBlocks(work, parseFileBlocks(again.text), protectedExtra);
+              applied = [...new Set([...applied, ...r2.applied])];
+              rejected = [...rejected.filter((r) => !r2.applied.some((a) => r.startsWith(`${a} (`))), ...r2.rejected];
+              edits = [...edits, ...r2.edits];
+            }
+          }
+          summary.rejected.push(...rejected);
+          if (edits.length) res.edits = edits;
+          if (!applied.length) res = { ...res, ok: false, reason: failedEdits.length && rejected.length ? `edit not applied: ${rejected[0]}` : rejected.length ? 'only protected/outside files returned' : 'no file blocks in reply' };
+          else summary.applied = applied;
+        }
+        // H6: the edit guard. Broken syntax, or a function/class the task names that still doesn't exist anywhere,
+        // rejects the attempt before verify (its edits are stashed and the next provider or model runs)
+        let guard = null;
+        if (res.ok && mode === 'write' && inRepo) {
+          const edited = git.changedFiles(work).filter((f) => !preDirty.has(f));
+          const syntax = settings.syntaxCheck === false ? [] : timed('guard', () => syntaxErrors(work, edited));
+          const missing = settings.contractCheck === false || !section ? [] : missingContract(work, section);
+          // the export check: names the acceptance checks call, or the plan says to export, need a NAMED export (JS/TS)
+          const noExport = settings.contractCheck === false || !section || !['build', 'fix'].includes(role) ? []
+            : unexported(work, `${notesForFiles(extractSection(planText, 'Design notes'), taskFiles(section).flatMap(expandBraces))}\n${section}`, taskFiles(section).flatMap(expandBraces), parseChecks(criteria).map((x) => x.expr)).filter((n) => !missing.includes(n));
+          if (syntax.length || missing.length || noExport.length) {
+            guard = { syntax, missing, unexported: noExport };
+            res = { ...res, ok: false, reason: syntax.length ? `syntax error in ${syntax.map((x) => x.file).join(', ')}`
+              : missing.length ? `missing from the code: ${missing.join(', ')} (the task names ${missing.length > 1 ? 'them' : 'it'})`
+                : `not exported by name: ${noExport.join(', ')} (the task needs \`export\` under exactly that name)` };
+            summary.warnings.push(`${c.name}: ${syntax.length ? syntax.map((x) => `${x.file}: ${x.error}`).join('; ')
+              : missing.length ? `the task names ${missing.join(', ')}, but the code doesn't define ${missing.length > 1 ? 'them' : 'it'}`
+                : `${noExport.join(', ')} ${noExport.length > 1 ? 'are' : 'is'} not exported under that name (an \`export default\` or an unexported function doesn't count)`}`);
           }
         }
-        summary.rejected.push(...rejected);
-        if (edits.length) res.edits = edits;
-        if (!applied.length) res = { ...res, ok: false, reason: failedEdits.length && rejected.length ? `edit not applied: ${rejected[0]}` : rejected.length ? 'only protected/outside files returned' : 'no file blocks in reply' };
-        else summary.applied = applied;
-      }
-      // H6: the edit guard. Broken syntax, or a function/class the task names that still doesn't exist anywhere,
-      // rejects the attempt before verify (its edits are stashed and the next provider or model runs)
-      let guard = null;
-      if (res.ok && mode === 'write' && inRepo) {
-        const edited = git.changedFiles(work).filter((f) => !preDirty.has(f));
-        const syntax = settings.syntaxCheck === false ? [] : timed('guard', () => syntaxErrors(work, edited));
-        const missing = settings.contractCheck === false || !section ? [] : missingContract(work, section);
-        // the export check: names the acceptance checks call, or the plan says to export, need a NAMED export (JS/TS)
-        const noExport = settings.contractCheck === false || !section || !['build', 'fix'].includes(role) ? []
-          : unexported(work, `${notesForFiles(extractSection(planText, 'Design notes'), taskFiles(section).flatMap(expandBraces))}\n${section}`, taskFiles(section).flatMap(expandBraces), parseChecks(criteria).map((x) => x.expr)).filter((n) => !missing.includes(n));
-        if (syntax.length || missing.length || noExport.length) {
-          guard = { syntax, missing, unexported: noExport };
-          res = { ...res, ok: false, reason: syntax.length ? `syntax error in ${syntax.map((x) => x.file).join(', ')}`
-            : missing.length ? `missing from the code: ${missing.join(', ')} (the task names ${missing.length > 1 ? 'them' : 'it'})`
-              : `not exported by name: ${noExport.join(', ')} (the task needs \`export\` under exactly that name)` };
-          summary.warnings.push(`${c.name}: ${syntax.length ? syntax.map((x) => `${x.file}: ${x.error}`).join('; ')
-            : missing.length ? `the task names ${missing.join(', ')}, but the code doesn't define ${missing.length > 1 ? 'them' : 'it'}`
-              : `${noExport.join(', ')} ${noExport.length > 1 ? 'are' : 'is'} not exported under that name (an \`export default\` or an unexported function doesn't count)`}`);
+        const attempt = { provider: c.name, kind, ok: res.ok, reason: res.ok ? 'ok' : res.reason, seconds: Math.round((Date.now() - t0) / 100) / 10 };
+        if (retry) attempt.retryOf = 'idle';
+        if (c.account) attempt.account = c.account.label;
+        if (p.model) attempt.model = p.model;
+        if (res.repaired) attempt.repaired = true;
+        if (res.edits) attempt.edits = { files: res.edits.length, hunks: res.edits.reduce((t, e) => t + e.hunks, 0), savedChars: res.edits.reduce((t, e) => t + e.savedChars, 0) };
+        if (guard) attempt.guard = guard;
+        if (res.tokens) { attempt.tokens = res.tokens; attempt.cost = estimateCost(c.p, res.tokens); }
+        if (res.denied?.length) attempt.denied = res.denied;
+        if (res.ok && res.warnings?.length) summary.warnings.push(...res.warnings);
+        // W1: the prompt is ready for you to paste into a web chat; the run waits for `sanchalak import`
+        if (res.waiting) {
+          fs.copyFileSync(res.promptFile, path.join(runDir, 'prompt.md'));
+          const keep = ['role', 'task', 'planPath', 'taskId', 'files', 'note', 'base', 'focus', 'save', 'worktree', 'worktreeId', 'noVerify', 'allowUnverified', 'allowScope', 'allowWeakPlan', 'allowNoRepro', 'allowDirty', 'allowOpenQuestions', 'noReview', 'review', 'timeoutMs', 'priority'];
+          writeJSON(path.join(runDir, 'request.json'), Object.fromEntries(keep.filter((k) => opts[k] !== undefined).map((k) => [k, opts[k]])));
+          summary.waiting = { provider: c.name, prompt: rel(root, path.join(runDir, 'prompt.md')), chars: fs.statSync(res.promptFile).size };
+          attempt.next = nextStep(attempt.reason, { name: c.name, run: path.basename(runDir), prompt: summary.waiting.prompt });
+          summary.attempts.push(attempt);
+          emit({ type: 'waiting', provider: c.name, prompt: summary.waiting.prompt });
+          break providers;
         }
-      }
-      const attempt = { provider: c.name, kind, ok: res.ok, reason: res.ok ? 'ok' : res.reason, seconds: Math.round((Date.now() - t0) / 100) / 10 };
-      if (c.account) attempt.account = c.account.label;
-      if (p.model) attempt.model = p.model;
-      if (res.repaired) attempt.repaired = true;
-      if (res.edits) attempt.edits = { files: res.edits.length, hunks: res.edits.reduce((t, e) => t + e.hunks, 0), savedChars: res.edits.reduce((t, e) => t + e.savedChars, 0) };
-      if (guard) attempt.guard = guard;
-      if (res.tokens) { attempt.tokens = res.tokens; attempt.cost = estimateCost(c.p, res.tokens); }
-      if (res.denied?.length) attempt.denied = res.denied;
-      if (res.ok && res.warnings?.length) summary.warnings.push(...res.warnings);
-      // W1: the prompt is ready for you to paste into a web chat; the run waits for `conductor-ai import`
-      if (res.waiting) {
-        fs.copyFileSync(res.promptFile, path.join(runDir, 'prompt.md'));
-        const keep = ['role', 'task', 'planPath', 'taskId', 'files', 'note', 'base', 'focus', 'save', 'worktree', 'worktreeId', 'noVerify', 'allowUnverified', 'allowScope', 'allowWeakPlan', 'allowNoRepro', 'allowDirty', 'allowOpenQuestions', 'noReview', 'review', 'timeoutMs', 'priority'];
-        writeJSON(path.join(runDir, 'request.json'), Object.fromEntries(keep.filter((k) => opts[k] !== undefined).map((k) => [k, opts[k]])));
-        summary.waiting = { provider: c.name, prompt: rel(root, path.join(runDir, 'prompt.md')), chars: fs.statSync(res.promptFile).size };
-        attempt.next = nextStep(attempt.reason, { name: c.name, run: path.basename(runDir), prompt: summary.waiting.prompt });
-        summary.attempts.push(attempt);
-        emit({ type: 'waiting', provider: c.name, prompt: summary.waiting.prompt });
-        break providers;
-      }
-      // W1: you chose a web chat; if it can't go (the prompt is too long), stop here rather than spend an agent's quota
-      if (c.p.type === 'manual' && !res.ok) {
-        attempt.next = nextStep(attempt.reason, { name: c.name });
-        summary.attempts.push(attempt);
-        emit({ type: 'fail', provider: c.name, reason: attempt.reason });
-        break providers;
-      }
-      // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
-      if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
-        const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, project: path.basename(root),
-          ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null };
-        // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
-        if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
-      }
-      const changedDuringRead = mode === 'read' && inRepo && before !== git.stateHash(work);
-      if (changedDuringRead) summary.warnings.push(`${c.name} changed files during a read-only run. Check git status.`);
+        // W1: you chose a web chat; if it can't go (the prompt is too long), stop here rather than spend an agent's quota
+        if (c.p.type === 'manual' && !res.ok) {
+          attempt.next = nextStep(attempt.reason, { name: c.name });
+          summary.attempts.push(attempt);
+          emit({ type: 'fail', provider: c.name, reason: attempt.reason });
+          break providers;
+        }
+        // a call stopped because another attempt won the race says nothing about this provider's speed or reliability
+        if (res.reason !== 'cancelled' && c.p.type !== 'manual') {
+          const lang = taskLang([...(opts.files || []), ...taskFiles(section)]);
+          const entry = { provider: c.name, account: c.account?.label, model: res.model || p.model || null, kind: kind === 'agent' ? 'agent' : 'chat', role, size: runSize, ...(lang ? { lang } : {}), project: path.basename(root),
+            ok: res.ok, reason: attempt.reason, seconds: attempt.seconds, tokens: res.tokens || null, cost: attempt.cost ?? null,
+            ...(res.rateLimit ? { rateLimit: res.rateLimit } : {}) };
+          // a write worker's reply is only a success once its work passes the checks: recorded after them (below)
+          if (res.ok && mode === 'write') pendingUsage = entry; else recordUsage(entry);
+        }
+        const changedDuringRead = mode === 'read' && inRepo && before !== git.stateHash(work);
+        if (changedDuringRead) summary.warnings.push(`${c.name} changed files during a read-only run. Check git status.`);
 
-      if (res.ok) {
+        if (res.ok) {
+          summary.attempts.push(attempt);
+          summary.winner = c.name; summary.account = c.account?.label; summary.model = res.model || p.model || '(default)';
+          winnerText = res.text;
+          emit({ type: 'ok', provider: c.name });
+          break providers;
+        }
+        const quota = res.reason === 'quota';
+        if (res.reason === 'needs sign-in' && c.account) {
+          markSignedIn(c.key, false);
+          attempt.next = nextStep(attempt.reason, { name: c.name, account: c.account.label });
+          summary.attempts.push(attempt);
+          emit({ type: 'fail', provider: c.name, reason: attempt.reason });
+          continue providers;
+        }
+        // a CLI worker that went silent gets one immediate restart with the same provider, model and account
+        const idleRestart = kind === 'agent' && !retry && String(res.reason || '').startsWith('idle') && !opts.signal?.aborted;
+        // another model can help when this one is rate-limited, or (for APIs) when it stalled or answered nothing
+        const timedOut = /^timeout/.test(res.reason || '');
+        if (timedOut) timeouts++;
+        // a free route that hung twice is cooled down, so the next call (the next task, a review) doesn't wait on it again
+        if (timedOut && timeouts === 2 && kind === 'chat' && settings.hangCooldownMin !== 0) setCooldown(c.key || c.name, settings.hangCooldownMin ?? 15, 'timed out twice');
+        // one more model after a timeout; a second timeout means the provider itself is hanging, so move on
+        // V8: two models whose quotas reset at the same moment share one quota (the account's): stop trying models
+        // …but only once no family is left untried: agy's Claude and GPT-OSS models share one quota and reset together,
+        // while its Gemini models have their own (found 2026-11-14: sanchalak called the account empty, Gemini had 93%)
+        if (quota) quotaFams.add(famOf(model));
+        if (quota && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
+        const untried = models.slice(mi + 1).some((m) => !quotaFams.has(famOf(m)));
+        const accountWide = quota && res.retryAfterSec > 0 && resets.some((r) => Math.abs(r - res.retryAfterSec) <= 120) && !untried;
+        if (quota && res.retryAfterSec > 0) resets.push(res.retryAfterSec);
+        const modelProblem = !accountWide && (quota || (kind === 'chat' && /^(timeout|empty output|server 5|model not available)/.test(res.reason || '') && timeouts < 2));
+        if (modelProblem && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
+        const nextModel = models[mi + 1];
+        const tryNext = nextModel !== undefined && modelProblem;
+        if (quota) {
+          const mins = res.retryAfterSec ? Math.max(1, Math.ceil(res.retryAfterSec / 60)) : (settings.cooldownMinutes || 30);
+          if (models.length > 1 || mi) setCooldown(modelKey(c.key || c.name, p.model), mins, 'rate limited');
+          // the provider itself cools down only when it has no other model left to try
+          if (!tryNext) setCooldown(c.key || c.name, mins, accountWide ? 'quota used up for the whole account' : 'rate limited');
+          attempt.reason += ` (cooldown ${mins}m)`;
+        }
+        attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logBase}.log`)) });
+        if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
+          if (!idleRestart && isPartWay(attempt.reason) && settings.handover !== false) {
+            const handover = prepareHandover({ work, base: useWorktree ? wtBase : headBefore, provider: c.name, reason: attempt.reason, output: res.text });
+            if (handover.ok) {
+              attempt.handedOver = true;
+              handoverNote = `\n\n${handover.note}\n`;
+              summary.handovers ||= [];
+              summary.handovers.push({ provider: c.name, files: handover.files, reason: attempt.reason });
+            } else {
+              summary.warnings.push(`not handed over: ${handover.why}`);
+            }
+          }
+          if (!attempt.handedOver && git.stashPush(work, `sanchalak: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) {
+            attempt.stashed = true;
+            handoverNote = '';
+          }
+        }
         summary.attempts.push(attempt);
-        summary.winner = c.name; summary.account = c.account?.label; summary.model = res.model || p.model || '(default)';
-        winnerText = res.text;
-        emit({ type: 'ok', provider: c.name });
-        break providers;
+        if (idleRestart) {
+          summary.warnings.push(`${c.name} went silent; restarted it once`);
+          emit({ type: 'fail', provider: c.name, reason: `${attempt.reason}, restarting once` });
+          continue;
+        }
+        emit({ type: 'fail', provider: c.name, reason: attempt.reason + (tryNext ? `, trying model ${nextModel}` : '') });
+        if (!tryNext) break modelsLoop;
+        break;
       }
-      const quota = res.reason === 'quota';
-      if (res.reason === 'needs sign-in' && c.account) {
-        markSignedIn(c.key, false);
-        attempt.next = nextStep(attempt.reason, { name: c.name, account: c.account.label });
-        summary.attempts.push(attempt);
-        emit({ type: 'fail', provider: c.name, reason: attempt.reason });
-        continue providers;
-      }
-      // another model can help when this one is rate-limited, or (for APIs) when it stalled or answered nothing
-      const timedOut = /^timeout/.test(res.reason || '');
-      if (timedOut) timeouts++;
-      // a free route that hung twice is cooled down, so the next call (the next task, a review) doesn't wait on it again
-      if (timedOut && timeouts === 2 && kind === 'chat' && settings.hangCooldownMin !== 0) setCooldown(c.key || c.name, settings.hangCooldownMin ?? 15, 'timed out twice');
-      // one more model after a timeout; a second timeout means the provider itself is hanging, so move on
-      // V8: two models whose quotas reset at the same moment share one quota (the account's): stop trying models
-      // …but only once no family is left untried: agy's Claude and GPT-OSS models share one quota and reset together,
-      // while its Gemini models have their own (found 2026-11-14: conductor-ai called the account empty, Gemini had 93%)
-      if (quota) quotaFams.add(famOf(model));
-      if (quota && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
-      const untried = models.slice(mi + 1).some((m) => !quotaFams.has(famOf(m)));
-      const accountWide = quota && res.retryAfterSec > 0 && resets.some((r) => Math.abs(r - res.retryAfterSec) <= 120) && !untried;
-      if (quota && res.retryAfterSec > 0) resets.push(res.retryAfterSec);
-      const modelProblem = !accountWide && (quota || (kind === 'chat' && /^(timeout|empty output|server 5|model not available)/.test(res.reason || '') && timeouts < 2));
-      if (modelProblem && mi === models.length - 1 && auto) { models = [...models, ...(await auto())]; auto = null; }
-      const nextModel = models[mi + 1];
-      const tryNext = nextModel !== undefined && modelProblem;
-      if (quota) {
-        const mins = res.retryAfterSec ? Math.max(1, Math.ceil(res.retryAfterSec / 60)) : (settings.cooldownMinutes || 30);
-        if (models.length > 1 || mi) setCooldown(modelKey(c.key || c.name, p.model), mins, 'rate limited');
-        // the provider itself cools down only when it has no other model left to try
-        if (!tryNext) setCooldown(c.key || c.name, mins, accountWide ? 'quota used up for the whole account' : 'rate limited');
-        attempt.reason += ` (cooldown ${mins}m)`;
-      }
-      attempt.next = nextStep(attempt.reason, { name: c.name, p: c.p, log: rel(root, path.join(runDir, `${logStem}${mi ? `.${mi + 1}` : ''}.log`)) });
-      if (mode === 'write' && (useWorktree || !opts.allowDirty) && git.isDirty(work)) {
-        if (git.stashPush(work, `conductor-ai: failed attempt by ${c.name} ${opts.taskId || role} ${timestamp()}`)) attempt.stashed = true;
-      }
-      summary.attempts.push(attempt);
-      emit({ type: 'fail', provider: c.name, reason: attempt.reason + (tryNext ? `, trying model ${nextModel}` : '') });
-      if (!tryNext) break;
     }
   }
 
@@ -774,6 +876,7 @@ async function dispatchOnce(cfg, opts) {
     writeJSON(path.join(runDir, 'summary.json'), summary);
     return summary;
   }
+  summary.quotaWarning = nearLimit(cfg, summary.winner);
 
   // the controller reads report.md: keep it to the worker's structured answer; the full output stays in the run folder
   const reportPath = path.join(runDir, 'report.md');
@@ -830,13 +933,13 @@ async function dispatchOnce(cfg, opts) {
       // H11: run the acceptance criteria themselves (`expr` returns `value`), JavaScript tasks for now
       if (criteria.length && ['build', 'fix'].includes(role) && settings.runAcceptance !== false && taskFiles(section).some((f) => /\.(m?js|cjs)$/.test(f))) {
         emit({ type: 'checks' });
-        summary.checks = await timed('checks', () => runAcceptanceChecks(work, criteria, taskFiles(section).flatMap(expandBraces), { dir: runDir }));
+        summary.checks = await timed('checks', () => runAcceptanceChecks(work, criteria, taskFiles(section).flatMap(expandBraces), { dir: runDir, settings }));
         if (summary.checks && !summary.checks.total) summary.checks = null;
       }
       let reproBrief = '';
       if (reproCmd) {
         emit({ type: 'repro' });
-        const a = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-after.log')));
+        const a = await timed('repro', () => runRepro(work, reproCmd, path.join(runDir, 'repro-after.log'), 300_000, settings));
         summary.repro = { ...(summary.repro || { cmd: reproCmd }), after: a.status, ok: a.status === 'PASS' };
         if (a.status !== 'PASS') reproBrief = `The bug still reproduces: \`${reproCmd}\` still fails. Its output ends with:\n${a.tail}`;
       } else if (wantsRegression) {
@@ -888,7 +991,8 @@ async function dispatchOnce(cfg, opts) {
       } else if (reasons.length) {
         const review = async () => {
           emit({ type: 'review' });
-          summary.review = await timed('review', () => independentReview({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
+          const reviewFn = wantsSwarm({ changed: summary.changed, section }) ? swarmReview : independentReview;
+          summary.review = await timed('review', () => reviewFn({ work, base, worker: summary.winner, workerModel: summary.model, section, reasons,
             deps: { cfg, resolveChain, runProvider, loadPrompt, quotaRe, runDir, timeoutMs: (settings.reviewTimeoutSec || 600) * 1000 } }));
           if (summary.review?.report) summary.review.report = rel(root, summary.review.report);
         };
@@ -907,7 +1011,7 @@ async function dispatchOnce(cfg, opts) {
     if (useWorktree) {
       const v = summary.verify ? `verify ${summary.verify.status}` : 'not verified';
       writeWorktreeMeta(root, summary.worktree.id, { winner: summary.winner, model: summary.model });
-      summary.worktree.commit = commitWorktree(work, `conductor-ai: ${opts.taskId || role}${summary.worktree.continued ? ' (continued)' : ''} by ${summary.winner} (${v})\n\n${(summary.status || '').replace(/^#+\s*/, '')}`);
+      summary.worktree.commit = commitWorktree(work, `sanchalak: ${opts.taskId || role}${summary.worktree.continued ? ' (continued)' : ''} by ${summary.winner} (${v})\n\n${(summary.status || '').replace(/^#+\s*/, '')}`);
     }
   }
   if (opts.save) {

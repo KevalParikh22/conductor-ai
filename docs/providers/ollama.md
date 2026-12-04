@@ -6,32 +6,32 @@ Run open models locally. Install, then `ollama pull <model>`.
 
 | | |
 |---|---|
-| Kind | Chat API (OpenAI-compatible): returns code that conductor-ai applies |
+| Kind | Chat API (OpenAI-compatible): returns code that Sanchalak applies |
 | Cost | Free: runs on your machine. |
 | Key | None (runs on your machine) |
 | Endpoint | `http://localhost:11434/v1` |
 | Default model | `qwen3-coder` |
-| conductor-ai name | `ollama` |
+| Sanchalak name | `ollama` |
 | Provider docs | https://docs.ollama.com/api/openai-compatibility |
 | Checked | 2026-11 |
 
 ## Set up
 
 1. Install and start it: https://ollama.com/download. Install, then `ollama pull <model>`.
-2. Add it to conductor-ai. It asks for nothing, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
+2. Add it to Sanchalak. It asks for nothing, lets you pick a model, sends one test prompt and adds it to the `docs`, `test`, `review` and `ask` roles:
    ```bash
-   conductor-ai add ollama
+   sanchalak add ollama
    ```
 3. Check it any time:
    ```bash
-   conductor-ai doctor --live
+   sanchalak doctor --live
    ```
 
-Or click **Add** on its card in `conductor-ai ui` → Providers.
+Or click **Add** on its card in `sanchalak ui` → Providers.
 
 ## Without the wizard
 
-Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conductor-ai/config.json` (one project):
+Then add this to `~/.config/sanchalak/config.json` (all projects) or `.sanchalak/config.json` (one project):
 ```json
 {
   "providers": {
@@ -42,12 +42,12 @@ Then add this to `~/.config/conductor-ai/config.json` (all projects) or `.conduc
   }
 }
 ```
-List models: `conductor-ai models ollama --all`. Put `ollama` in any role's chain in `conductor-ai ui` → Roles & fallback.
+List models: `sanchalak models ollama --all`. Put `ollama` in any role's chain in `sanchalak ui` → Roles & fallback.
 
 ## Troubleshooting
 
-- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `conductor-ai keys` to see where it comes from.
-- **404 or "model not found"**: the model id changed. Pick a current one with `conductor-ai models ollama --all`.
-- **429**: rate limit. conductor-ai puts the provider on cooldown and moves to the next one in the chain; `conductor-ai cooldown --clear ollama` resets it.
+- **401 / 403**: the key is wrong, expired, or still a placeholder. Run `sanchalak keys` to see where it comes from.
+- **404 or "model not found"**: the model id changed. Pick a current one with `sanchalak models ollama --all`.
+- **429**: rate limit. Sanchalak puts the provider on cooldown and moves to the next one in the chain; `sanchalak cooldown --clear ollama` resets it.
 - **Connection refused**: the local server isn't running at `http://localhost:11434/v1`.
-- **Empty reply**: some free routes return nothing now and then; conductor-ai retries once, then falls back.
+- **Empty reply**: some free routes return nothing now and then; Sanchalak retries once, then falls back.

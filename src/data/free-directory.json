@@ -1,0 +1,28 @@
+{
+  "updated": "2026-12-03",
+  "source": "Discovered via FreeAIRouter (freeairouter.com); every entry checked on the provider's own page",
+  "providers": [
+    {
+      "id": "lightning",
+      "name": "Lightning AI",
+      "url": "https://lightning.ai",
+      "signupUrl": "https://lightning.ai/pricing",
+      "type": "official",
+      "free": "Free plan: up to 30 credits (5 on sign-up, 25 more after adding a card), model APIs at 15 requests a minute; credits expire after 12 months",
+      "openaiCompatible": false,
+      "verified": "2026-12",
+      "checkedAt": "https://lightning.ai/pricing"
+    },
+    {
+      "id": "sensenova",
+      "name": "SenseNova (SenseTime)",
+      "url": "https://www.sensenova.cn",
+      "signupUrl": "https://platform.sensenova.cn/console/keys",
+      "type": "official",
+      "free": "Free during its public beta (SenseNova 6.8 Flash, U1.6 Lite); no quota stated, paid plans announced",
+      "openaiCompatible": false,
+      "verified": "2026-12",
+      "checkedAt": "https://www.sensenova.cn/token-plan"
+    }
+  ]
+}

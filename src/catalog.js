@@ -1,11 +1,15 @@
-// Catalog of chat APIs conductor-ai can add with one command (`conductor-ai add <id>`) or one click (conductor-ai ui).
+// Catalog of chat APIs sanchalak can add with one command (`sanchalak add <id>`) or one click (sanchalak ui).
 // Every entry speaks the OpenAI chat-completions format (or Anthropic's, for type "anthropic").
 // Guides in docs/providers/ are generated from this file: edit here, then run `node scripts/gen-provider-docs.mjs`.
 //
+// After a change here, also run `node scripts/gen-live-catalog.mjs` (the live catalog users fetch from GitHub).
 // Fields: label, category, baseUrl ({PLACEHOLDERS} filled from `fields` at add time), apiKeyEnv, apiKeyOptional,
 // keyUrl (where to get a key), docsUrl, free (free tier, or null), model ('' = pick from the live list),
 // privacy (data-use warning, or null), about (one line), verified (month the endpoint was checked),
-// keyNameOwn (the provider's docs name no env var, so apiKeyEnv is conductor-ai's own name for it).
+// keyNameOwn (the provider's docs name no env var, so apiKeyEnv is sanchalak's own name for it).
+// limits: free-tier limits a program can use (Quota center): [{ per: minute|hour|5h|day|week|month, requests?, tokens?,
+//   scope?: provider|model, when?: condition }]. Filled only from facts in `free`; vague limits stay text, never guessed.
+// trains: true | 'may' | false — whether prompts may be used for training (absent = unknown). bonus: a one-off sign-up credit.
 
 export const CATEGORIES = {
   free: 'Free (no card needed)',
@@ -18,6 +22,7 @@ export const CATEGORIES = {
 
 export const CATALOG = {
   'kilo': {
+    limits: [{ per: 'hour', requests: 200, when: 'without a key' }],
     label: 'Kilo Gateway',
     category: 'free',
     baseUrl: 'https://ai-gateway.kilo.ai/api/v1',
@@ -32,6 +37,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'ovh': {
+    limits: [{ per: 'minute', requests: 2, scope: 'model', when: 'without a key' }],
     label: 'OVHcloud AI Endpoints',
     category: 'free',
     baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
@@ -72,6 +78,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'freemodel': {
+    limits: [{ per: 'month', tokens: 1000000 }],
     label: 'FreeModel',
     category: 'free',
     baseUrl: 'https://freemodel.in/v1',
@@ -87,6 +94,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'agentrouter': {
+    bonus: '$50 credit on sign-up',
     label: 'AgentRouter',
     category: 'free',
     baseUrl: 'https://agentrouter.org/v1',
@@ -100,7 +108,7 @@ export const CATALOG = {
     model: 'gpt-6.1-sol',
     free: 'Free credit for coding use ($50 on sign-up); the model list changes as capacity comes and goes.',
     privacy: 'Community gateway that relays to upstream providers; its terms forbid using outputs to train models and non-coding bulk use.',
-    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. conductor-ai runs it through the Codex CLI, which it requires.',
+    about: 'Free coding gateway (GPT models) for Claude Code, Codex and OpenCode users. sanchalak runs it through the Codex CLI, which it requires.',
     verified: '2026-11',
   },
   'cerebras': {
@@ -117,6 +125,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'nvidia': {
+    limits: [{ per: 'minute', requests: 40 }],
     label: 'NVIDIA NIM',
     category: 'free',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
@@ -131,6 +140,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'cohere': {
+    limits: [{ per: 'month', requests: 1000 }, { per: 'minute', requests: 20 }],
     label: 'Cohere',
     category: 'free',
     baseUrl: 'https://api.cohere.ai/compatibility/v1',
@@ -144,6 +154,8 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'openrouter': {
+    limits: [{ per: 'day', requests: 50, when: 'free models, before buying $10 of credits' }],
+    trains: 'may',
     label: 'OpenRouter',
     category: 'aggregator',
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -157,6 +169,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'opencode-zen': {
+    trains: 'may',
     label: 'OpenCode Zen',
     category: 'aggregator',
     baseUrl: 'https://opencode.ai/zen/v1',
@@ -290,6 +303,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'mistral': {
+    trains: true,
     label: 'Mistral',
     category: 'frontier',
     baseUrl: 'https://api.mistral.ai/v1',
@@ -518,6 +532,7 @@ export const CATALOG = {
     verified: '2026-11',
   },
   'scaleway': {
+    bonus: '1,000,000 tokens free',
     label: 'Scaleway Generative APIs',
     category: 'fast',
     baseUrl: 'https://api.scaleway.ai/v1',
@@ -665,11 +680,11 @@ export const BUILTIN_ALIASES = {
   'deepseek-api': ['deepseek', {}],
   'kilo-free': ['kilo', { enabled: true, free: true, notes: 'Kilo Gateway free models. Works without a key (about 200 req/hour per IP). Free routes may log prompts.' }],
   'opencode-zen': ['opencode-zen', { notes: 'OpenCode Zen API (needs credits). Its free models only work inside the OpenCode app: use the opencode agent for those.' }],
-  'groq-api': ['groq', { notes: 'Free tier, very fast. About 30 req/min, 1000/day. Pick a model with: conductor-ai models groq-api' }],
-  'cerebras-api': ['cerebras', { notes: 'Free tier, very fast. Pick a model with: conductor-ai models cerebras-api' }],
-  'mistral-api': ['mistral', { notes: 'Free mode keys for testing. Prompts may be used for training. Pick a model with: conductor-ai models mistral-api' }],
+  'groq-api': ['groq', { notes: 'Free tier, very fast. About 30 req/min, 1000/day. Pick a model with: sanchalak models groq-api' }],
+  'cerebras-api': ['cerebras', { notes: 'Free tier, very fast. Pick a model with: sanchalak models cerebras-api' }],
+  'mistral-api': ['mistral', { notes: 'Free mode keys for testing. Prompts may be used for training. Pick a model with: sanchalak models mistral-api' }],
   // verified 2026-11-15: these answer fast on a free key; several listed models hang (deepseek-v4.1-flash, glm-5.3-flash) or 404
-  'nvidia-nim': ['nvidia', { free: true, model: 'nvidia/nemotron-3-ultra-550b-a55b', fallbackModels: ['minimaxai/minimax-m3.1-flash', 'google/gemma-4-31b-it'], notes: 'Free developer access, about 40 req/min; some listed models hang or are not open to free keys. Pick a model with: conductor-ai models nvidia-nim' }],
+  'nvidia-nim': ['nvidia', { free: true, model: 'nvidia/nemotron-3-ultra-550b-a55b', fallbackModels: ['minimaxai/minimax-m3.1-flash', 'google/gemma-4-31b-it'], notes: 'Free developer access, about 40 req/min; some listed models hang or are not open to free keys. Pick a model with: sanchalak models nvidia-nim' }],
   'claude-api': ['anthropic', {}],
   'ollama': ['ollama', { free: true, notes: 'Local model, free, private.' }],
   'lmstudio': ['lmstudio', { free: true }],

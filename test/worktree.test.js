@@ -1,4 +1,4 @@
-// Worktree runs and `conductor-ai batch` (parallel tasks).
+// Worktree runs and `sanchalak batch` (parallel tasks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,7 +67,7 @@ test('--worktree runs on its own branch, commits there, and leaves the main chec
   assert.equal(s.verify.status, 'PASS');
   // the Runs page reads live.json while a run goes; its last step was verify (or the checks after it)
   const live = JSON.parse(fs.readFileSync(path.join(dir, s.runDir, 'live.json'), 'utf8'));
-  assert.deepEqual([live.role, live.task], ['build', 'T1']);
+  assert.deepEqual([live.role, live.task, live.plan], ['build', 'T1', 'docs/plan/p.md']);
   assert.match(live.step, /verify|checks|repro/);
   assert.deepEqual(fs.readdirSync(path.join(dir, s.runDir)).filter((f) => f.endsWith('.live.log')), [], 'a finished worker\'s live output is replaced by its full log');
   assert.match(s.worktree.commit, /^[0-9a-f]{7,}$/);
@@ -76,18 +76,18 @@ test('--worktree runs on its own branch, commits there, and leaves the main chec
   assert.equal(git('symbolic-ref', '--short', 'HEAD').trim(), 'main', 'main checkout stays on its branch');
   assert.ok(!fs.existsSync(path.join(dir, 'src/T1.js')), 'the main checkout is not written to');
   assert.equal(fs.readFileSync(path.join(dir, 'scratch.txt'), 'utf8'), 'mine');
-  assert.equal(git('show', 'conductor-ai/T1:src/T1.js'), '// by a\n');
-  assert.match(git('log', '-1', '--format=%s', 'conductor-ai/T1'), /conductor-ai: T1 by agent-a \(verify PASS\)/);
+  assert.equal(git('show', 'sanchalak/T1:src/T1.js'), '// by a\n');
+  assert.match(git('log', '-1', '--format=%s', 'sanchalak/T1'), /sanchalak: T1 by agent-a \(verify PASS\)/);
   assert.equal(git('status', '--porcelain', '--', 'node_modules').trim(), '');
   assert.match(fs.readFileSync(path.join(dir, s.runDir, 'task.md'), 'utf8'), /each task writes src/, 'design notes are inlined');
 
   // a second run for the same task is refused unless --replace
   await assert.rejects(dispatch(cfgFor(dir), { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', worktree: true }), UsageError);
   const again = await dispatch(cfgFor(dir), { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', worktree: true, replace: true, chain: ['agent-b'] });
-  assert.equal(git('show', 'conductor-ai/T1:src/T1.js'), '// by b\n');
+  assert.equal(git('show', 'sanchalak/T1:src/T1.js'), '// by b\n');
 
   // merge, then rm deletes the merged branch
-  git('merge', '-q', '--no-ff', 'conductor-ai/T1', '-m', 'merge T1');
+  git('merge', '-q', '--no-ff', 'sanchalak/T1', '-m', 'merge T1');
   assert.deepEqual(listWorktrees(dir).map((w) => [w.id, w.merged]), [['T1', true]]);
   assert.ok(removeWorktree(dir, 'T1').some((l) => l.includes('deleted branch')));
   assert.ok(!fs.existsSync(again.worktree.dir));
@@ -102,7 +102,7 @@ test('a failed worktree run stashes the attempt and removes the empty worktree',
   assert.equal(s.attempts[0].stashed, true);
   assert.equal(s.worktree.removed, true);
   assert.ok(!fs.existsSync(s.worktree.dir));
-  assert.equal(git('branch', '--list', 'conductor-ai/T2').trim(), '');
+  assert.equal(git('branch', '--list', 'sanchalak/T2').trim(), '');
   assert.match(git('stash', 'list'), /failed attempt by agent-broken T2/);
 });
 
@@ -115,7 +115,7 @@ test('batch runs independent tasks in parallel on different providers', async ()
   clearCooldowns();
   const { dir, git } = makeRepo({ files: { 'docs/plan/p.md': PLAN } });
   // parallel means the two workers were running at the same moment: compare their own start/end times, not the
-  // batch's wall clock (which grows with every check conductor-ai adds and with a slow CI machine)
+  // batch's wall clock (which grows with every check sanchalak adds and with a slow CI machine)
   process.env.FAKE_DELAY_MS = '1500';
   process.env.FAKE_SPANS = fs.mkdtempSync(path.join(os.tmpdir(), 'spans-'));
   const b = await runBatch(cfgFor(dir), { planPath: 'docs/plan/p.md', tasks: ['T1', 'T2'] }).finally(() => { delete process.env.FAKE_DELAY_MS; });
@@ -125,8 +125,8 @@ test('batch runs independent tasks in parallel on different providers', async ()
   assert.equal(b.exitCode, 0);
   assert.deepEqual(b.results.map((r) => r.summary.winner), ['agent-a', 'agent-b'], 'spread across providers');
   assert.ok(s2 < e1 && s1 < e2, `ran in parallel (T1 ${s1}-${e1}, T2 ${s2}-${e2})`);
-  assert.equal(git('show', 'conductor-ai/T1:src/T1.js'), '// by a\n');
-  assert.equal(git('show', 'conductor-ai/T2:src/T2.js'), '// by b\n');
+  assert.equal(git('show', 'sanchalak/T1:src/T1.js'), '// by a\n');
+  assert.equal(git('show', 'sanchalak/T2:src/T2.js'), '// by b\n');
   assert.ok(!fs.existsSync(path.join(dir, 'src')), 'main checkout untouched');
   assert.equal(listWorktrees(dir).length, 2);
 
@@ -158,7 +158,7 @@ test('worktree runs keep the prompt file outside the repo, use the task verify l
   assert.equal(ok.verify.status, 'PASS');
   removeWorktree(dir, 'T2', { force: true });
 
-  const log = path.join(fs.mkdtempSync(path.join(fs.realpathSync(process.env.CONDUCTOR_HOME), 'p-')), 'prompt-path');
+  const log = path.join(fs.mkdtempSync(path.join(fs.realpathSync(process.env.SANCHALAK_HOME), 'p-')), 'prompt-path');
   process.env.PROMPT_PATH_LOG = log;
   process.env.LEAK_TARGET = path.join(dir, 'leaked.txt');
   const s = await dispatch(cfgFor(dir), { role: 'build', task: 'do x', worktree: true, worktreeId: 'leak', chain: ['agent-leaky'] });

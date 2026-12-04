@@ -1,0 +1,27 @@
+name: Sanchalak fix
+on:
+  workflow_run:
+    # Change this to the name: of your CI workflow.
+    workflows: [CI]
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+jobs:
+  fix:
+    # only failed runs of this repository's own code: a fork's code never runs here with your secrets
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      # Pin a release tag once one exists.
+      - uses: KevalParikh22/conductor-ai@phase2
+        with:
+          mode: fix
+          github-token: ${{ github.token }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

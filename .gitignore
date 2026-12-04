@@ -1,14 +1,15 @@
 node_modules/
-.conductor-ai/runs/
-.conductor-ai/.env
+.cache/
+.sanchalak/runs/
+.sanchalak/.env
 *.log
 .DS_Store
 
 # local test material: benchmark runs, eval history, notes (only published results go in bench/results)
 lab/
 
-# >>> conductor-ai: local files, not committed (conductor-ai init --share keeps them in git)
-.conductor-ai/
+# >>> sanchalak: local files, not committed (sanchalak init --share keeps them in git)
+.sanchalak/
 docs/plan/
 .claude/commands/conduct-*
 .agents/skills/conduct-*/
@@ -23,4 +24,4 @@ CLAUDE.md
 GEMINI.md
 HANDOFF.md
 docs/architecture.md
-# <<< conductor-ai
+# <<< sanchalak

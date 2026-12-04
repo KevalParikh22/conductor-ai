@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { loadConfig, findProjectRoot, readScope, writeScope, scopeSave, validateConfig, GLOBAL_CONFIG, GLOBAL_SECRETS, GLOBAL_SECRETS as SECRETS, projectConfigPath, loadSecrets, writeSecrets } from '../config.js';
 import { DEFAULT_CONFIG, CLI_PRESETS, ROLES, CONTROLLERS, controllerWorker } from '../presets.js';
@@ -17,9 +18,10 @@ import { readRules, rulesDir, allControllers } from '../controllers.js';
 import { readVerifyState, switchGuards, guardsOn, GUARD_SUPPORTED } from '../guard.js';
 import { catalogStatus, addProviderAuto } from '../setup.js';
 import { detectLocal } from '../local.js';
-import { listSkills, setSkillOn, newSkill, removeSkill, saveSkill, syncSkills, globalSkillsDir, projectSkillsDir } from '../skills.js';
+import { listSkills, setSkillOn, newSkill, removeSkill, saveSkill, syncSkills, globalSkillsDir, projectSkillsDir, githubSkills, installGithubSkills } from '../skills.js';
 import { ROUTE_TEMPLATES, resolveTemplate, addTemplates } from '../routing.js';
 import { usageReport } from '../usage.js';
+import { quotaStatus, freeProviders } from '../quota.js';
 import { testProvider } from '../providers.js';
 import { listFreeModels, listProviderModels } from '../models.js';
 import { initProject, setupGlobal } from '../init.js';
@@ -27,8 +29,9 @@ import { clearCooldowns, getCooldowns, chooseChain } from '../core.js';
 import { deepMerge, isPlainObject, which, loadEnvFile } from '../util.js';
 import { VERSION } from '../version.js';
 import * as git from '../git.js';
-import { ACCOUNT_KINDS, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
+import { ACCOUNT_KINDS, accountsEnabled, providersWithAccounts, accountStatus, addAccount, renameAccount, removeAccount, orderAccounts, setAccountEnabled, checkAccount } from '../accounts.js';
 import { UsageError } from '../core.js';
+import { startPlay, listPlays, readPlay } from '../playground.js';
 
 /** Minimal override: only what differs from `base`. */
 export { deepDiff } from '../util.js';
@@ -62,12 +65,12 @@ function stateFor(root) {
     notices: cfg.notices || [], // kept out of `effective`: that object is sent back on save
     bases: { global: DEFAULT_CONFIG, project: deepMerge(DEFAULT_CONFIG, globalScope) },
     builtinProviders: Object.keys(DEFAULT_CONFIG.providers),
-    accountKinds: Object.keys(ACCOUNT_KINDS),
+    accountKinds: accountsEnabled() ? Object.keys(ACCOUNT_KINDS) : [],
     status: statusData(cfg), secrets: secretsState(cfg), cooldowns: getCooldowns(), errors: validateConfig(cfg),
     controllerPreset: cfg.providers[controllerWorker(cfg.controller)]?.preset || null, // the controller's own CLI: never suggested as a worker
     presets: Object.fromEntries(Object.entries(CLI_PRESETS).map(([k, v]) => [k, { label: v.label, bin: v.bin, install: v.install, login: v.login, docs: v.docs, permissions: v.permissions || null, takesModel: !!v.modelArgs?.length, installed: !!which(v.bin), beta: !!v.beta }])),
     roles: ROLES, controllers: allControllers(root), catalog: catalogStatus(cfg),
-    env: { node: process.version, platform: os.platform(), conductorOnPath: !!which('conductor-ai'), git: !!which('git'), home: os.homedir() },
+    env: { node: process.version, platform: os.platform(), conductorOnPath: !!which('sanchalak'), git: !!which('git'), home: os.homedir() },
   };
 }
 
@@ -110,9 +113,12 @@ function guardState(root) {
 }
 
 let rechecking = false; // POST /api/recheck runs one at a time
-export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex') } = {}) {
+export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes(16).toString('hex'), spawnFn = spawn } = {}) {
   const root = findProjectRoot(cwd);
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  // the page's own stylesheet and script: a fixed list, read once, so no path from the URL ever reaches the disk
+  const assets = { '/app.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8' };
+  const files = Object.fromEntries(Object.keys(assets).map((p) => [p, fs.readFileSync(new URL('.' + p, import.meta.url), 'utf8')]));
   let allowedHosts = new Set();
 
   const server = http.createServer(async (req, res) => {
@@ -126,8 +132,9 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return send(200, html, 'text/html; charset=utf-8');
     }
+    if (req.method === 'GET' && assets[url.pathname]) return send(200, files[url.pathname], assets[url.pathname]);
     if (!url.pathname.startsWith('/api/')) return send(404, { error: 'not found' });
-    if (req.headers['x-conductor-token'] !== token) return send(401, { error: 'missing or wrong token: open the URL printed by `conductor-ai ui`' });
+    if (req.headers['x-sanchalak-token'] !== token) return send(401, { error: 'missing or wrong token: open the URL printed by `sanchalak ui`' });
 
     let body = {};
     if (req.method !== 'GET') {
@@ -137,9 +144,40 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
     }
     try {
       loadSecrets(root);
+      if (url.pathname.startsWith('/api/accounts') && !accountsEnabled()) return send(404, { error: 'not available' });
       const route = `${req.method} ${url.pathname}`;
       switch (route) {
         case 'GET /api/state': return send(200, stateFor(root));
+        case 'GET /api/playground': return send(200, { plays: listPlays(root) });
+        case 'POST /api/playground': {
+          const task = typeof body.task === 'string' ? body.task : '';
+          const providers = (Array.isArray(body.providers) ? body.providers : String(body.providers || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
+          if (!task.trim()) throw new UsageError('playground needs a task');
+          if (providers.length < 2 || providers.length > 6) throw new UsageError('playground needs 2 to 6 providers');
+          const cfg = loadConfig(root);
+          const unknown = providers.find((name) => !cfg.providers[name]);
+          if (unknown) throw new UsageError(`unknown provider: ${unknown}`);
+          const files = (Array.isArray(body.files) ? body.files : String(body.files || '').split(',')).map((x) => String(x || '').trim()).filter(Boolean);
+          const role = String(body.role || 'build').trim() || 'build';
+          if (!['build', 'fix', 'test', 'docs'].includes(role)) throw new UsageError('role must be build, fix, test or docs');
+          const play = startPlay(root, { task, role, files, providers });
+          const cli = fileURLToPath(new URL('../../bin/sanchalak.js', import.meta.url));
+          // the task, files and providers are read from the play's own file: nothing the page typed goes on a command line
+          const args = ['playground', '--id', play.id];
+          const child = spawnFn(process.execPath, [cli, ...args], { cwd: root, detached: true, stdio: 'ignore' });
+          child.unref?.();
+          return send(200, { id: play.id });
+        }
+        default: break;
+      }
+      const playMatch = url.pathname.match(/^\/api\/playground\/([^/]+)$/);
+      if (req.method === 'GET' && playMatch) {
+        let id;
+        try { id = decodeURIComponent(playMatch[1]); } catch { return send(400, { error: 'invalid play id' }); }
+        const play = readPlay(root, id);
+        return play ? send(200, play) : send(404, { error: 'no such play' });
+      }
+      switch (route) {
         case 'GET /api/accounts': {
           const cfg = loadConfig(root);
           // every CLI provider that can have accounts, so the page can offer "Add account" before there are any
@@ -184,6 +222,8 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
           finally { fs.rmSync(dir, { recursive: true, force: true }); }
         }
         // V3: the same actions as the CLI and MCP (src/surfaces.js)
+        case 'GET /api/quota': return send(200, { quota: quotaStatus(loadConfig(root)) });
+        case 'GET /api/free': { const cfg = loadConfig(root); return send(200, { rows: freeProviders(cfg, catalogStatus(cfg)) }); }
         case 'GET /api/whatsnew': return send(200, whatsNew());
         case 'GET /api/stats': return send(200, { quality: qualityStats({ root }), failures: failureStats({ root }), trend: qualityTrend({ root }) });
         case 'GET /api/lessons': return send(200, lessonsState(root));
@@ -226,12 +266,17 @@ export function createUiServer({ cwd = process.cwd(), token = crypto.randomBytes
           const r = await addProviderAuto(root, String(body.id || ''), { key: body.key || undefined, model: body.model || undefined, fields: body.fields || {}, scope: body.scope === 'project' ? 'project' : 'global' });
           return send(200, { ...stateFor(root), added: { name: r.name, model: r.provider.model, roles: r.roles, warning: r.warning } });
         }
-        // skills: the same functions as `conductor-ai skills`; every change re-syncs the controller folders
+        // skills: the same functions as `sanchalak skills`; every change re-syncs the controller folders
         case 'GET /api/skills': return send(200, skillsState(root));
         case 'POST /api/skills/toggle': setSkillOn(root, String(body.name), !!body.on); return send(200, skillsState(root, syncSkills(root)));
         case 'POST /api/skills/new': newSkill(root, String(body.name || ''), { scope: body.scope === 'project' ? 'project' : 'global', description: body.description, files: body.files, roles: body.roles, text: body.text }); return send(200, skillsState(root, syncSkills(root)));
         case 'POST /api/skills/save': saveSkill(root, String(body.name), String(body.text || '')); return send(200, skillsState(root, syncSkills(root)));
         case 'POST /api/skills/remove': removeSkill(root, String(body.name), { scope: body.scope }); return send(200, skillsState(root));
+        case 'POST /api/skills/github': return send(200, await githubSkills(String(body.url || ''))); // what a GitHub link holds, to pick from
+        case 'POST /api/skills/github/install': {
+          const added = await installGithubSkills(root, String(body.url || ''), Array.isArray(body.paths) ? body.paths.map(String) : [], { scope: body.scope === 'project' ? 'project' : 'global' });
+          return send(200, { ...skillsState(root), added: added.map((a) => a.name) });
+        }
         case 'POST /api/skills/sync': return send(200, skillsState(root, syncSkills(root)));
         case 'GET /api/local': return send(200, { local: await detectLocal() });
         case 'POST /api/route-templates': {
@@ -300,6 +345,6 @@ export async function startUi({ port = 4545, open = true, cwd } = {}) {
     p = await ui.listen(0); // pick a free port
   }
   const url = `http://127.0.0.1:${p}/#t=${ui.token}`;
-  console.log(`conductor-ai ui → ${url}\nproject: ${ui.root}\n(Ctrl+C to stop. The token in the URL protects the API; don't share it.)`);
+  console.log(`sanchalak ui → ${url}\nproject: ${ui.root}\n(Ctrl+C to stop. The token in the URL protects the API; don't share it.)`);
   if (open) openBrowser(url);
 }

@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 
 export function tmpdir(prefix = 'conductor-test-') { return fs.mkdtempSync(path.join(os.tmpdir(), prefix)); }
 
-/** Isolated CONDUCTOR_HOME. Call before importing src modules. */
+/** Isolated SANCHALAK_HOME. Call before importing src modules. */
 export function isolateHome() {
   const home = tmpdir('conductor-home-');
-  process.env.CONDUCTOR_HOME = home;
+  process.env.SANCHALAK_HOME = home;
   for (const k of ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'MOONSHOT_API_KEY', 'ANTHROPIC_API_KEY', 'MOCK_API_KEY', 'KILO_API_KEY', 'OPENCODE_API_KEY']) delete process.env[k];
   return home;
 }
@@ -59,3 +59,6 @@ export const PLAN = `# Plan: demo
 - **acceptance:**
   - [ ] README explains add(a, b)
 `;
+
+/** The UI's whole source (page, stylesheet, script), for tests that look for text in any of them. */
+export const uiSource = () => ['index.html', 'app.css', 'app.js'].map((f) => fs.readFileSync(new URL(`../src/ui/${f}`, import.meta.url), 'utf8')).join('\n');

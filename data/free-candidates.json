@@ -1,0 +1,1016 @@
+{
+  "generatedAt": "2026-12-02T17:58:04.092Z",
+  "source": "https://freeairouter.com",
+  "counts": {
+    "pages": 256,
+    "byType": {
+      "other": 104,
+      "aggregator": 66,
+      "relay": 20,
+      "product": 7,
+      "official": 59
+    }
+  },
+  "candidates": [
+    {
+      "domain": "aclide.com",
+      "url": "https://aclide.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.6,
+      "source": "https://freeairouter.com/s/aclide.com",
+      "catalogId": null
+    },
+    {
+      "domain": "ai-router.dev",
+      "url": "https://ai-router.dev",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.3,
+      "source": "https://freeairouter.com/s/ai-router.dev",
+      "catalogId": null
+    },
+    {
+      "domain": "ai.google.dev",
+      "url": "https://ai.google.dev",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.2,
+      "source": "https://freeairouter.com/s/ai.google.dev",
+      "catalogId": null
+    },
+    {
+      "domain": "aihubmix.com",
+      "url": "https://aihubmix.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.5,
+      "source": "https://freeairouter.com/s/aihubmix.com",
+      "catalogId": null
+    },
+    {
+      "domain": "anyapi.ai",
+      "url": "https://anyapi.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.1,
+      "source": "https://freeairouter.com/s/anyapi.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "api.ai21.com",
+      "url": "https://studio.ai21.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.6,
+      "source": "https://freeairouter.com/s/api.ai21.com",
+      "catalogId": null
+    },
+    {
+      "domain": "api.bfl.ai",
+      "url": "https://bfl.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.6,
+      "source": "https://freeairouter.com/s/api.bfl.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "api.camel-hub.com",
+      "url": "https://api.camel-hub.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/api.camel-hub.com",
+      "catalogId": null
+    },
+    {
+      "domain": "api.hanzo.ai",
+      "url": "https://hanzo.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.2,
+      "source": "https://freeairouter.com/s/api.hanzo.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "api.inceptionlabs.ai",
+      "url": "https://www.inceptionlabs.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.4,
+      "source": "https://freeairouter.com/s/api.inceptionlabs.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "api.iteracompute.com",
+      "url": "https://iteracompute.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/api.iteracompute.com",
+      "catalogId": null
+    },
+    {
+      "domain": "api.siliconflow.cn",
+      "url": "https://siliconflow.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/api.siliconflow.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "app.clod.io",
+      "url": "https://app.clod.io",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.3,
+      "source": "https://freeairouter.com/s/app.clod.io",
+      "catalogId": null
+    },
+    {
+      "domain": "axforge.ai",
+      "url": "https://axforge.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.5,
+      "source": "https://freeairouter.com/s/axforge.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "bazaarlink.ai",
+      "url": "https://bazaarlink.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/bazaarlink.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "blazeapi.org",
+      "url": "https://blazeapi.org",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.2,
+      "source": "https://freeairouter.com/s/blazeapi.org",
+      "catalogId": null
+    },
+    {
+      "domain": "chat.intern-ai.org.cn",
+      "url": "https://internlm.intern-ai.org.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/chat.intern-ai.org.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "claude-zh.cn",
+      "url": "https://claude-zh.cn",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.3,
+      "source": "https://freeairouter.com/s/claude-zh.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "cloudcode.one",
+      "url": "https://cloudcode.one",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.1,
+      "source": "https://freeairouter.com/s/cloudcode.one",
+      "catalogId": null
+    },
+    {
+      "domain": "coderplan.ai",
+      "url": "https://coderplan.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.3,
+      "source": "https://freeairouter.com/s/coderplan.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "console.flatkey.ai",
+      "url": "https://flatkey.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.6,
+      "source": "https://freeairouter.com/s/console.flatkey.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "console.upstage.ai",
+      "url": "https://console.upstage.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/console.upstage.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "developer.amd.com.cn",
+      "url": "https://developer.amd.com.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.8,
+      "source": "https://freeairouter.com/s/developer.amd.com.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "dxnt.com",
+      "url": "https://www.dxnt.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.5,
+      "source": "https://freeairouter.com/s/dxnt.com",
+      "catalogId": null
+    },
+    {
+      "domain": "edenai.co",
+      "url": "https://www.edenai.co",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.3,
+      "source": "https://freeairouter.com/s/edenai.co",
+      "catalogId": null
+    },
+    {
+      "domain": "getwaterfall.org",
+      "url": "https://getwaterfall.org",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.2,
+      "source": "https://freeairouter.com/s/getwaterfall.org",
+      "catalogId": null
+    },
+    {
+      "domain": "gizmoplatforms.com",
+      "url": "https://gizmoplatforms.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/gizmoplatforms.com",
+      "catalogId": null
+    },
+    {
+      "domain": "gonkabroker.com",
+      "url": "https://gonkabroker.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/gonkabroker.com",
+      "catalogId": null
+    },
+    {
+      "domain": "hyperbolic.xyz",
+      "url": "https://hyperbolic.xyz",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.6,
+      "source": "https://freeairouter.com/s/hyperbolic.xyz",
+      "catalogId": null
+    },
+    {
+      "domain": "inferbase.ai",
+      "url": "https://inferbase.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/inferbase.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "inference.api.nscale.com",
+      "url": "https://www.nscale.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/inference.api.nscale.com",
+      "catalogId": null
+    },
+    {
+      "domain": "kenari.id",
+      "url": "https://kenari.id",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/kenari.id",
+      "catalogId": null
+    },
+    {
+      "domain": "kiosapi.id",
+      "url": "https://kiosapi.id",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/kiosapi.id",
+      "catalogId": null
+    },
+    {
+      "domain": "lightning.ai",
+      "url": "https://lightning.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/lightning.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "llmtr.com",
+      "url": "https://llmtr.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.5,
+      "source": "https://freeairouter.com/s/llmtr.com",
+      "catalogId": null
+    },
+    {
+      "domain": "mimo.xiaomi.com",
+      "url": "https://mimo.xiaomi.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/mimo.xiaomi.com",
+      "catalogId": null
+    },
+    {
+      "domain": "modal.com",
+      "url": "https://modal.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.8,
+      "source": "https://freeairouter.com/s/modal.com",
+      "catalogId": null
+    },
+    {
+      "domain": "modelscope.cn",
+      "url": "https://modelscope.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/modelscope.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "moondream.ai",
+      "url": "https://moondream.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.5,
+      "source": "https://freeairouter.com/s/moondream.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "newapi.prorisehub.com",
+      "url": "https://newapi.prorisehub.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.4,
+      "source": "https://freeairouter.com/s/newapi.prorisehub.com",
+      "catalogId": null
+    },
+    {
+      "domain": "nexotoken.net",
+      "url": "https://www.nexotoken.net",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/nexotoken.net",
+      "catalogId": null
+    },
+    {
+      "domain": "nlpcloud.com",
+      "url": "https://nlpcloud.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/nlpcloud.com",
+      "catalogId": null
+    },
+    {
+      "domain": "nomic.ai",
+      "url": "https://nomic.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/nomic.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "orcarouter.ai",
+      "url": "https://www.orcarouter.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.1,
+      "source": "https://freeairouter.com/s/orcarouter.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "perplexity.ai",
+      "url": "https://www.perplexity.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/perplexity.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "platform.kimi.com",
+      "url": "https://platform.kimi.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.8,
+      "source": "https://freeairouter.com/s/platform.kimi.com",
+      "catalogId": null
+    },
+    {
+      "domain": "platform.moonshot.cn",
+      "url": "https://platform.moonshot.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/platform.moonshot.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "platform.stepfun.com",
+      "url": "https://platform.stepfun.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/platform.stepfun.com",
+      "catalogId": null
+    },
+    {
+      "domain": "plugsky.com",
+      "url": "https://plugsky.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/plugsky.com",
+      "catalogId": null
+    },
+    {
+      "domain": "renai.uno",
+      "url": "https://renai.uno",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.3,
+      "source": "https://freeairouter.com/s/renai.uno",
+      "catalogId": null
+    },
+    {
+      "domain": "router.bynara.id",
+      "url": "https://router.bynara.id",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/router.bynara.id",
+      "catalogId": null
+    },
+    {
+      "domain": "routeway.ai",
+      "url": "https://routeway.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/routeway.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "rrrapi.com",
+      "url": "https://rrrapi.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.3,
+      "source": "https://freeairouter.com/s/rrrapi.com",
+      "catalogId": null
+    },
+    {
+      "domain": "runcrate.ai",
+      "url": "https://www.runcrate.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.5,
+      "source": "https://freeairouter.com/s/runcrate.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "s.qiniu.com",
+      "url": "https://www.qiniu.com/products/ai-token-api",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/s.qiniu.com",
+      "catalogId": null
+    },
+    {
+      "domain": "sea-lion.ai",
+      "url": "https://sea-lion.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/sea-lion.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "spark-api-open.xf-yun.com",
+      "url": "https://www.xfyun.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/spark-api-open.xf-yun.com",
+      "catalogId": null
+    },
+    {
+      "domain": "speka.me",
+      "url": "https://speka.me",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.8,
+      "source": "https://freeairouter.com/s/speka.me",
+      "catalogId": null
+    },
+    {
+      "domain": "token.sensenova.cn",
+      "url": "https://www.sensenova.cn/token-plan",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/token.sensenova.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "tokeness.io",
+      "url": "https://tokeness.io",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/tokeness.io",
+      "catalogId": null
+    },
+    {
+      "domain": "unorouter.com",
+      "url": "https://unorouter.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.7,
+      "source": "https://freeairouter.com/s/unorouter.com",
+      "catalogId": null
+    },
+    {
+      "domain": "user.blockrun.ai",
+      "url": "https://blockrun.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3,
+      "source": "https://freeairouter.com/s/user.blockrun.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "www.router9.com",
+      "url": "https://www.router9.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/www.router9.com",
+      "catalogId": null
+    },
+    {
+      "domain": "xfyun.cn",
+      "url": "https://xfyun.cn",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/xfyun.cn",
+      "catalogId": null
+    },
+    {
+      "domain": "xkiro.com",
+      "url": "https://xkiro.com",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3,
+      "source": "https://freeairouter.com/s/xkiro.com",
+      "catalogId": null
+    },
+    {
+      "domain": "zenmux.ai",
+      "url": "https://zenmux.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.4,
+      "source": "https://freeairouter.com/s/zenmux.ai",
+      "catalogId": null
+    },
+    {
+      "domain": "ai-gateway.vercel.sh",
+      "url": "https://vercel.com/ai-gateway",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/ai-gateway.vercel.sh",
+      "catalogId": "vercel"
+    },
+    {
+      "domain": "aistudio.google.com",
+      "url": "https://aistudio.google.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.6,
+      "source": "https://freeairouter.com/s/aistudio.google.com",
+      "catalogId": "gemini"
+    },
+    {
+      "domain": "api.cerebras.ai",
+      "url": "https://cloud.cerebras.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/api.cerebras.ai",
+      "catalogId": "cerebras"
+    },
+    {
+      "domain": "api.cohere.ai",
+      "url": "https://cohere.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.8,
+      "source": "https://freeairouter.com/s/api.cohere.ai",
+      "catalogId": "cohere"
+    },
+    {
+      "domain": "api.ollama.com",
+      "url": "https://ollama.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.3,
+      "source": "https://freeairouter.com/s/api.ollama.com",
+      "catalogId": "ollama"
+    },
+    {
+      "domain": "api.studio.nebius.com",
+      "url": "https://studio.nebius.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/api.studio.nebius.com",
+      "catalogId": "nebius"
+    },
+    {
+      "domain": "api.x.ai",
+      "url": "https://x.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.6,
+      "source": "https://freeairouter.com/s/api.x.ai",
+      "catalogId": "xai"
+    },
+    {
+      "domain": "api.z.ai",
+      "url": "https://z.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.8,
+      "source": "https://freeairouter.com/s/api.z.ai",
+      "catalogId": "zhipu"
+    },
+    {
+      "domain": "app.baseten.co",
+      "url": "https://www.baseten.co",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/app.baseten.co",
+      "catalogId": "baseten"
+    },
+    {
+      "domain": "aws.amazon.com",
+      "url": "https://aws.amazon.com/bedrock",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.3,
+      "source": "https://freeairouter.com/s/aws.amazon.com",
+      "catalogId": "bedrock"
+    },
+    {
+      "domain": "bailian.console.alibabacloud.com",
+      "url": "https://bailian.console.alibabacloud.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.2,
+      "source": "https://freeairouter.com/s/bailian.console.alibabacloud.com",
+      "catalogId": "qwen"
+    },
+    {
+      "domain": "cerebras.ai",
+      "url": "https://www.cerebras.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/cerebras.ai",
+      "catalogId": "cerebras"
+    },
+    {
+      "domain": "chutes.ai",
+      "url": "https://chutes.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 2.9,
+      "source": "https://freeairouter.com/s/chutes.ai",
+      "catalogId": "chutes"
+    },
+    {
+      "domain": "cloud.sambanova.ai",
+      "url": "https://cloud.sambanova.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/cloud.sambanova.ai",
+      "catalogId": "sambanova"
+    },
+    {
+      "domain": "console.groq.com",
+      "url": "https://console.groq.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.5,
+      "source": "https://freeairouter.com/s/console.groq.com",
+      "catalogId": "groq"
+    },
+    {
+      "domain": "console.mistral.ai",
+      "url": "https://console.mistral.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.4,
+      "source": "https://freeairouter.com/s/console.mistral.ai",
+      "catalogId": "mistral"
+    },
+    {
+      "domain": "console.scaleway.com",
+      "url": "https://www.scaleway.com/en/generative-apis",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.2,
+      "source": "https://freeairouter.com/s/console.scaleway.com",
+      "catalogId": "scaleway"
+    },
+    {
+      "domain": "console.x.ai",
+      "url": "https://x.ai/api",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/console.x.ai",
+      "catalogId": "xai"
+    },
+    {
+      "domain": "dash.cloudflare.com",
+      "url": "https://dash.cloudflare.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.4,
+      "source": "https://freeairouter.com/s/dash.cloudflare.com",
+      "catalogId": "cloudflare"
+    },
+    {
+      "domain": "developers.cloudflare.com",
+      "url": "https://developers.cloudflare.com/workers-ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.4,
+      "source": "https://freeairouter.com/s/developers.cloudflare.com",
+      "catalogId": "cloudflare"
+    },
+    {
+      "domain": "endpoints.ai.cloud.ovh.net",
+      "url": "https://endpoints.ai.cloud.ovh.net",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/endpoints.ai.cloud.ovh.net",
+      "catalogId": "ovh"
+    },
+    {
+      "domain": "fireworks.ai",
+      "url": "https://fireworks.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.1,
+      "source": "https://freeairouter.com/s/fireworks.ai",
+      "catalogId": "fireworks"
+    },
+    {
+      "domain": "huggingface.co",
+      "url": "https://huggingface.co",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.5,
+      "source": "https://freeairouter.com/s/huggingface.co",
+      "catalogId": "huggingface"
+    },
+    {
+      "domain": "hyperbolic.ai",
+      "url": "https://hyperbolic.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/hyperbolic.ai",
+      "catalogId": "hyperbolic"
+    },
+    {
+      "domain": "inference.net",
+      "url": "https://inference.net",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.3,
+      "source": "https://freeairouter.com/s/inference.net",
+      "catalogId": "inference-net"
+    },
+    {
+      "domain": "integrate.api.nvidia.com",
+      "url": "https://build.nvidia.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/integrate.api.nvidia.com",
+      "catalogId": "nvidia"
+    },
+    {
+      "domain": "models.github.ai",
+      "url": "https://github.com/marketplace/models",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/models.github.ai",
+      "catalogId": "llamacpp"
+    },
+    {
+      "domain": "nebius.com",
+      "url": "https://nebius.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/nebius.com",
+      "catalogId": "nebius"
+    },
+    {
+      "domain": "novita.ai",
+      "url": "https://novita.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.6,
+      "source": "https://freeairouter.com/s/novita.ai",
+      "catalogId": "novita"
+    },
+    {
+      "domain": "openrouter.ai",
+      "url": "https://openrouter.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 4.4,
+      "source": "https://freeairouter.com/s/openrouter.ai",
+      "catalogId": "openrouter"
+    },
+    {
+      "domain": "ovhcloud.com",
+      "url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/ovhcloud.com",
+      "catalogId": "ovh"
+    },
+    {
+      "domain": "platform.kimi.ai",
+      "url": "https://platform.kimi.ai",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.9,
+      "source": "https://freeairouter.com/s/platform.kimi.ai",
+      "catalogId": "moonshot"
+    },
+    {
+      "domain": "requesty.ai",
+      "url": "https://www.requesty.ai",
+      "type": "aggregator",
+      "status": "Up",
+      "risk": "",
+      "rating": 3.7,
+      "source": "https://freeairouter.com/s/requesty.ai",
+      "catalogId": "requesty"
+    },
+    {
+      "domain": "vercel.com",
+      "url": "https://vercel.com",
+      "type": "official",
+      "status": "Up",
+      "risk": "",
+      "rating": 4,
+      "source": "https://freeairouter.com/s/vercel.com",
+      "catalogId": "vercel"
+    }
+  ]
+}

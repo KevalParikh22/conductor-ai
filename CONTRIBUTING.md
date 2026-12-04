@@ -1,11 +1,11 @@
 # Contributing
 
-Thanks for helping! conductor-ai has **no runtime dependencies**. Please keep it that way.
+Thanks for helping! Sanchalak has **no runtime dependencies**. Please keep it that way.
 
 ```bash
-git clone https://github.com/KevalParikh22/conductor-ai && cd conductor-ai
+git clone https://github.com/KevalParikh22/conductor-ai sanchalak && cd sanchalak
 npm test                 # node:test, no network: CLIs and APIs are mocked
-node bin/conductor-ai.js ui # try the settings page against the current folder
+node bin/sanchalak.js ui # try the settings page against the current folder
 ```
 
 Good first contributions:
@@ -17,11 +17,11 @@ Guidelines: small PRs; add a test in `test/` for behaviour changes; never log or
 
 ## Licensing of contributions
 
-conductor-ai's core is MIT licensed, and it stays MIT. Paid add-ons may come later under a separate licence (the Functional Source License), in their own folder or package; they build on the core and never change its licence.
+Sanchalak's core is MIT licensed, and it stays MIT. Paid add-ons may come later under a separate licence (the Functional Source License), in their own folder or package; they build on the core and never change its licence.
 
 By sending a contribution (a pull request, patch or suggested change), you agree that:
 - you wrote it, or have the right to submit it;
 - it is licensed under the MIT License, like the rest of the core;
-- the maintainer may also use it, as a whole or in part, in conductor-ai add-ons under their own licence.
+- the maintainer may also use it, as a whole or in part, in Sanchalak add-ons under their own licence.
 
 Add `Signed-off-by: Your Name <email>` to your commits (`git commit -s`) to confirm this.

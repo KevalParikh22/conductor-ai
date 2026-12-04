@@ -1,0 +1,46 @@
+name: Sanchalak
+description: Review pull requests, or propose a fix for a failed CI run as a pull request
+inputs:
+  mode:
+    description: Run a pull request review or propose a fix for a failed CI run
+    required: false
+    default: review
+  providers:
+    description: Comma-separated provider names to try
+    required: false
+    default: kilo-free
+  sandbox:
+    description: Verification sandbox setting
+    required: false
+    default: auto
+  verify:
+    description: Run the repository verify command, or false to skip it
+    required: false
+    default: 'true'
+  fail-on:
+    description: Comma-separated conditions that fail the action (changes, verify)
+    required: false
+    default: ''
+  github-token:
+    description: Token used to create or update the pull request comment
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Run Sanchalak
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PROVIDERS: ${{ inputs.providers }}
+        INPUT_SANDBOX: ${{ inputs.sandbox }}
+        INPUT_VERIFY: ${{ inputs.verify }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        case "$INPUT_MODE" in
+          review) script=ci-review.mjs ;;
+          fix) script=ci-fix.mjs ;;
+          *) echo "Unsupported mode: $INPUT_MODE" >&2; exit 1 ;;
+        esac
+        node "${{ github.action_path }}/scripts/$script"

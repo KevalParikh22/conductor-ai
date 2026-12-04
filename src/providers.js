@@ -65,8 +65,8 @@ export function withCommands(settings, commands) {
 }
 
 /**
- * Environment for a CLI worker: the user's shell environment, minus the secrets conductor-ai loaded from
- * secrets.env / .conductor-ai/.env (except those this CLI needs, `passEnv`), plus the mode's own variables.
+ * Environment for a CLI worker: the user's shell environment, minus the secrets sanchalak loaded from
+ * secrets.env / .sanchalak/.env (except those this CLI needs, `passEnv`), plus the mode's own variables.
  */
 export function workerEnv(preset, mode, cwd, acctEnv = { set: {}, drop: [] }) {
   const env = { ...process.env };
@@ -305,6 +305,44 @@ async function httpJson(url, { headers, body, timeoutMs, signal }) {
   } finally { clearTimeout(t); clearTimeout(hard); signal?.removeEventListener('abort', onAbort); call.catch(() => {}); }
 }
 
+/** Rate limit values from OpenAI-compatible and Anthropic response headers. */
+export function rateLimitFrom(headers) {
+  const values = new Map();
+  if (headers && typeof headers.get === 'function') {
+    for (const key of ['x-ratelimit-remaining-requests', 'x-ratelimit-remaining-tokens', 'x-ratelimit-reset-requests', 'x-ratelimit-reset-tokens', 'anthropic-ratelimit-requests-remaining', 'anthropic-ratelimit-tokens-remaining', 'anthropic-ratelimit-requests-reset']) {
+      const value = headers.get(key);
+      if (value != null) values.set(key, value);
+    }
+  } else if (headers && typeof headers === 'object') {
+    for (const [key, value] of Object.entries(headers)) values.set(key.toLowerCase(), value);
+  }
+  const get = (...keys) => keys.map((key) => values.get(key)).find((value) => value != null);
+  const number = (value) => {
+    if (value == null || String(value).trim() === '') return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const reset = (value) => {
+    if (value == null) return undefined;
+    const s = String(value).trim();
+    if (/^\d+(?:\.\d+)?$/.test(s)) return Number(s) * 1000;
+    const parts = [...s.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/gi)];
+    if (parts.length && parts.map((m) => m[0]).join('') === s) {
+      return parts.reduce((total, [, n, unit]) => total + Number(n) * ({ ms: 1, s: 1000, m: 60_000, h: 3_600_000 })[unit.toLowerCase()], 0);
+    }
+    const at = Date.parse(s);
+    return Number.isFinite(at) ? Math.max(0, at - Date.now()) : undefined;
+  };
+  const out = {};
+  const requestsLeft = number(get('x-ratelimit-remaining-requests', 'anthropic-ratelimit-requests-remaining'));
+  const tokensLeft = number(get('x-ratelimit-remaining-tokens', 'anthropic-ratelimit-tokens-remaining'));
+  const resetsInMs = reset(get('x-ratelimit-reset-requests', 'x-ratelimit-reset-tokens', 'anthropic-ratelimit-requests-reset'));
+  if (requestsLeft !== undefined) out.requestsLeft = requestsLeft;
+  if (tokensLeft !== undefined) out.tokensLeft = tokensLeft;
+  if (resetsInMs !== undefined) out.resetsInMs = resetsInMs;
+  return Object.keys(out).length ? out : null;
+}
+
 function classifyHttp(r) {
   if (r.status === 0) return { reason: r.error === 'timeout' || r.error === 'cancelled' ? r.error : `network: ${r.error}` };
   const ra = Number(r.headers?.get?.('retry-after'));
@@ -323,7 +361,7 @@ export async function runOpenAI(name, p, { system, prompt, timeoutMs, history = 
   if (p.apiKeyEnv && !key && !p.apiKeyOptional) return { ok: false, text: '', reason: `${p.apiKeyEnv} not set`, log: '' };
   const headers = { ...(p.headers || {}) };
   if (key) headers.authorization = `Bearer ${key}`;
-  if (p.baseUrl.includes('openrouter.ai')) headers['X-Title'] ||= 'conductor-ai'; // app name on OpenRouter dashboards
+  if (p.baseUrl.includes('openrouter.ai')) headers['X-Title'] ||= 'sanchalak'; // app name on OpenRouter dashboards
   const body = { model: p.model, messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }, ...history] };
   if (p.maxTokens) body.max_tokens = p.maxTokens;
   if (p.temperature !== undefined) body.temperature = p.temperature;
@@ -336,15 +374,16 @@ export async function runOpenAI(name, p, { system, prompt, timeoutMs, history = 
   const text = r.json?.choices?.[0]?.message?.content;
   const u = r.json?.usage;
   const tokens = u ? { input: u.prompt_tokens ?? u.input_tokens, output: u.completion_tokens ?? u.output_tokens } : undefined;
+  const rateLimit = rateLimitFrom(r.headers);
   if (r.status === 200 && typeof text === 'string' && text.trim()) {
-    return { ok: true, text, log, model: r.json.model, tokens };
+    return { ok: true, text, log, model: r.json.model, tokens, ...(rateLimit ? { rateLimit } : {}) };
   }
   if (r.status === 200) {
     // OpenRouter sometimes returns 200 with an error object (upstream rate limit)
     const msg = JSON.stringify(r.json?.error || r.json || '').slice(0, 300);
-    return { ok: false, text: msg, reason: /429|rate/i.test(msg) ? 'quota' : 'empty output', log };
+    return { ok: false, text: msg, reason: /429|rate/i.test(msg) ? 'quota' : 'empty output', log, ...(rateLimit ? { rateLimit } : {}) };
   }
-  return { ok: false, text: r.json?.error?.message || '', ...classifyHttp(r), log };
+  return { ok: false, text: r.json?.error?.message || '', ...classifyHttp(r), log, ...(rateLimit ? { rateLimit } : {}) };
 }
 
 // Anthropic caches a prefix only from about 1,024 tokens (~4 characters each); a shorter one gets no breakpoint
@@ -393,9 +432,10 @@ export async function runAnthropic(name, p, { system, prompt, stableChars, timeo
   const log = `${note}POST ${url} model=${p.model}\n--- status ${r.status}${r.error ? ' ' + r.error : ''}\n${(r.raw || '').slice(0, 4000)}`;
   const text = (r.json?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const tokens = anthropicTokens(r.json?.usage);
-  if (r.status === 200 && text.trim()) return { ok: true, text, log, tokens };
-  if (r.status === 529) return { ok: false, text: '', reason: 'server overloaded', log };
-  return { ok: false, text: r.json?.error?.message || '', ...(r.status === 200 ? { reason: 'empty output' } : classifyHttp(r)), log };
+  const rateLimit = rateLimitFrom(r.headers);
+  if (r.status === 200 && text.trim()) return { ok: true, text, log, tokens, ...(rateLimit ? { rateLimit } : {}) };
+  if (r.status === 529) return { ok: false, text: '', reason: 'server overloaded', log, ...(rateLimit ? { rateLimit } : {}) };
+  return { ok: false, text: r.json?.error?.message || '', ...(r.status === 200 ? { reason: 'empty output' } : classifyHttp(r)), log, ...(rateLimit ? { rateLimit } : {}) };
 }
 
 /**
@@ -420,7 +460,7 @@ export function runProvider(name, p, opts) {
   return runOpenAI(name, p, opts);
 }
 
-/** Cheap connectivity test used by `conductor-ai doctor --live` and the UI "Test" button. */
+/** Cheap connectivity test used by `sanchalak doctor --live` and the UI "Test" button. */
 /**
  * V8 permission preflight for an agent: in a throwaway repo, ask it to run `npm test` (a command workers need) and
  * report the line it prints. Catches headless permission refusals (agy denied_actions) before real work does.

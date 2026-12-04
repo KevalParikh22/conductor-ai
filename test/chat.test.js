@@ -57,6 +57,9 @@ test('syntax and contract checks', () => {
   assert.deepEqual(syntaxErrors(dir, ['src/a.js', 'b.json', 'src/ok.js', 'gone.js']).map((e) => e.file), ['src/a.js', 'b.json']);
   assert.deepEqual(contractNames("- **acceptance:** `toQuery({ b: 2 })` sorts; `new LRUCache(0)` throws; `encodeURIComponent(x)`; `arr.map(f)`; `keys()`"), ['toQuery', 'LRUCache', 'keys']);
   assert.deepEqual(missingContract(dir, '`toQuery(x)` `new LRUCache(2)` `keys()` `parseCSV(t)`'), ['parseCSV']);
+  // two plans that made every worker fail: a Node built-in to use, and a word before "(" in quoted text
+  assert.deepEqual(contractNames('checks; `node --check` through `execFileSync(process.execPath, [\'--check\', file])`; `createHash(\'sha1\')`'), []);
+  assert.deepEqual(contractNames('set `s.status` to `RESULT: PARTIAL (pair: still failing)` instead'), []);
 });
 
 test('a chat model that answers as if it had tools gets one repair turn, with the chat-only prompt and the project map', async () => {
@@ -80,7 +83,7 @@ test('a chat model that answers as if it had tools gets one repair turn, with th
 
 test('the edit guard rejects broken syntax and a missing name, and the next provider runs', async () => {
   clearCooldowns();
-  // as conduct-plan writes it: code in backticks
+  // as sanchalak-plan writes it: code in backticks
   const { dir } = makeRepo({ files: { 'docs/plan/p.md': PLAN.replace('add(2, 3) returns 5', '`add(2, 3)` returns 5') } });
   const s = await dispatch(cfgFor(dir), { role: 'build', planPath: 'docs/plan/p.md', taskId: 'T1', chain: ['broken', 'wrongname', 'good'] });
   assert.deepEqual(s.attempts.map((a) => a.reason), ['syntax error in src/add.js', 'missing from the code: add (the task names it)', 'ok']);

@@ -1,0 +1,52 @@
+---
+import Base from '../../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'); // always ends in /
+const pages = [
+  ['Guide', 'guide', 'Start here: install, global vs project setup, the daily workflow, controllers, skills, CLI and UI side by side, git, editors, cloud, troubleshooting'],
+  ['Controllers', 'controllers', 'Controller formats, setup and supported capabilities'],
+  ['Surfaces', 'surfaces', 'Features available in the CLI, MCP and UI'],
+  ['Routing', 'routing', 'Which worker takes which task: rule library and your own rules'],
+  ['Provider guides', 'providers/readme', 'One setup page for each of the 45 APIs and 10 agents'],
+  ['Configuration', 'configuration', 'Roles, providers, settings, config files'],
+  ['Providers', 'providers', 'Every provider, free tiers, permissions, adding your own'],
+  ['How it works', 'architecture', 'Design, safety model, parallel runs, inspirations'],
+  ['Benchmark', 'benchmark', 'Measured results from the project benchmark'],
+];
+const [first, ...rest] = pages;
+---
+
+<Base title="Docs" description="Sanchalak guides and reference documentation.">
+  <div class="wrap">
+    <header class="page-head">
+      <p class="label">Documentation</p>
+      <h1>Start with <em>the guide.</em></h1>
+      <p class="lede">It takes you from install to your first delegated task. The reference pages cover every setting, provider and controller.</p>
+    </header>
+
+    <a class="start reveal" href={`${base}docs/${first[1]}/`}>
+      <span class="label">Start here</span>
+      <span class="t">{first[0]} →</span>
+      <span class="d">{first[2]}</span>
+    </a>
+
+    <ul class="index reveal">
+      {rest.map(([title, slug, description]) => (
+        <li><a href={`${base}docs/${slug}/`}><span class="t">{title}</span><span class="d">{description}</span></a></li>
+      ))}
+    </ul>
+  </div>
+</Base>
+
+<style>
+  .start { display: grid; gap: 8px; padding: 28px 32px; border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; margin-bottom: 48px; }
+  .start .label { margin: 0; }
+  .start .t { font-size: var(--t-xl); font-weight: 600; letter-spacing: -0.02em; }
+  .start .d { color: var(--muted); max-width: 70ch; }
+  .start:hover .t { color: var(--brand-text); }
+  .index { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
+  .index a { display: grid; gap: 4px; padding: 20px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; height: 100%; }
+  .index .t { font-weight: 600; font-size: var(--t-md); }
+  .index .d { color: var(--muted); font-size: var(--t-sm); }
+  .index a:hover .t { color: var(--brand-text); }
+  @media (max-width: 760px) { .index { grid-template-columns: 1fr; } .start { padding: 22px 20px; } }
+</style>

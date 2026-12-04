@@ -13,6 +13,7 @@ const { readLessons } = await import('../src/lessons.js');
 test('which names need a named export: what the checks call, and what the plan says to export; not methods', () => {
   assert.deepEqual(exportNames('- New file `src/q.js` exporting `toQuery(params)`.\n- `keys()` is `[]`', ["slugify('x')", 'new LRUCache(0)']), ['slugify', 'LRUCache', 'toQuery']);
   assert.deepEqual(exportNames('`has()` does not change the order', []), [], 'a method is not required as an export');
+  assert.deepEqual(exportNames('`src/routes/a.js` exports `default (app, { db })`', []), [], 'export default is not a named export');
 });
 
 test('named exports in every common form count; export default and plain functions do not', () => {
