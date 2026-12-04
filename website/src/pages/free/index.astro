@@ -3,47 +3,88 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Base from '../../layouts/Base.astro';
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const catalog = JSON.parse(readFileSync(resolve(process.cwd(), '../data/live-catalog.json'), 'utf8'));
 const providers = Object.entries(catalog.providers)
   .filter(([, provider]) => provider.category === 'free' || provider.free)
   .map(([id, provider]) => ({ id, ...provider }));
-const training = (value) => value === false ? 'no' : value === true ? 'yes' : value === 'may' ? 'may' : 'unknown';
+// "Prompts used for training": green when they aren't, red when they are
+const training = (value) => value === false ? ['no', 'ok'] : value === true ? ['yes', 'bad'] : value === 'may' ? ['may', 'warn'] : ['unknown', 'none'];
 const limitText = (limits = []) => limits.map(({ requests, tokens, per }) => {
   const amount = requests ?? tokens;
   const unit = requests !== undefined ? 'requests' : 'tokens';
-  return `${amount} ${unit} per ${per}`;
-}).join('; ') || 'See provider limits';
+  return `${amount.toLocaleString('en')} ${unit} / ${per}`;
+});
 ---
 
 <Base title="Free providers" description="Free provider options in Sanchalak, with limits and training policies from the live catalog.">
-  <section class="wrap">
-    <p class="label">Providers</p>
-    <h1>Free providers</h1>
-    <p>Free tiers and model availability can change. The catalog is scanned weekly; every entry is checked on the provider’s own page.</p>
-    <table>
-      <thead><tr><th scope="col">Provider</th><th scope="col">What’s free</th><th scope="col">Limits</th><th scope="col">Prompts used for training</th><th scope="col">Keys and setup</th></tr></thead>
-      <tbody>
-        {providers.map((provider) => <tr>
-          <th scope="row">{provider.label}</th>
-          <td>{provider.free || 'Free provider option'}</td>
-          <td>{limitText(provider.limits)}</td>
-          <td>{training(provider.trains)}</td>
-          <td><a href={provider.keyUrl}>Key page</a><br /><code>sanchalak add {provider.id}</code></td>
-        </tr>)}
-      </tbody>
-    </table>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="label">Free providers</p>
+      <h1>Start <em>free.</em></h1>
+      <p class="lede">{providers.length} providers with a free tier. Default chains try them first, and each one is a single command to add.</p>
+    </header>
 
-    <h2>Other free plans</h2>
-    <p>These directory entries are checked separately from the provider catalog.</p>
-    <div class="grid">
-      {catalog.freeDirectory.providers.map((provider) => <article class="card">
-        <h3>{provider.name}</h3>
-        <p>{provider.free}</p>
-        <p class="muted">Verified {provider.verified}</p>
-        <p><a href={provider.url}>Provider site</a> · <a href={provider.signupUrl}>Get access</a></p>
-      </article>)}
+    <dl class="facts reveal">
+      <div><dt>Free providers</dt><dd>{providers.length}</dd></div>
+      <div><dt>With published limits</dt><dd>{providers.filter((p) => p.limits?.length).length}</dd></div>
+      <div><dt>Catalog checked</dt><dd>weekly</dd></div>
+      <div><dt>Add one</dt><dd><code>sanchalak add &lt;id&gt;</code></dd></div>
+    </dl>
+    <p class="note reveal">Free tiers and model availability change. Every entry is checked on the provider’s own page.</p>
+
+    <div class="table-scroll reveal" tabindex="0" role="region" aria-label="Free providers">
+      <table class="data free">
+        <thead><tr><th scope="col">Provider</th><th scope="col">What’s free</th><th scope="col">Limits</th><th scope="col">Trains on prompts</th><th scope="col">Keys and setup</th></tr></thead>
+        <tbody>
+          {providers.map((provider) => {
+            const [t, tone] = training(provider.trains);
+            const limits = limitText(provider.limits);
+            return <tr>
+              <th scope="row">{provider.label}</th>
+              <td>{provider.free || 'Free provider option'}</td>
+              <td class="num">{limits.length ? limits.map((l) => <div>{l}</div>) : <span class="muted">See provider</span>}</td>
+              <td><span class={`pill ${tone}`}>{t}</span></td>
+              <td><code class="add">sanchalak add {provider.id}</code><a href={provider.keyUrl}>Key page</a></td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
     </div>
-    <p class="muted">Directory updated {catalog.freeDirectory.updated}.</p>
-  </section>
+
+    <section class="more reveal" aria-labelledby="other-title">
+      <h2 id="other-title">Other free plans</h2>
+      <p class="muted">These directory entries are checked separately from the provider catalog. Updated {catalog.freeDirectory.updated}.</p>
+      <ul>
+        {catalog.freeDirectory.providers.map((provider) => <li>
+          <h3>{provider.name}</h3>
+          <p>{provider.free}</p>
+          <p class="links"><span class="muted mono">Verified {provider.verified}</span><a href={provider.url}>Provider site</a><a href={provider.signupUrl}>Get access</a></p>
+        </li>)}
+      </ul>
+    </section>
+  </div>
 </Base>
+
+<style>
+  .free { min-width: 880px; }
+  .free td:nth-child(2) { max-width: 38ch; }
+  .free .num { font-size: 0.8125rem; color: var(--muted); }
+  .free td:last-child { white-space: nowrap; }
+  .add { display: block; font-size: 0.8125rem; margin-bottom: 4px; }
+  .facts { margin: 0 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--text); }
+  .facts div { padding: 20px 20px 20px 0; }
+  .facts div + div { border-left: 1px solid var(--border); padding-left: 20px; }
+  .facts dt { font: 500 var(--t-xs)/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .facts dd { margin: 10px 0 0; font: 600 var(--t-xl)/1.1 var(--font); letter-spacing: -0.03em; }
+  .facts dd code { font-size: var(--t-base); font-weight: 500; letter-spacing: 0; }
+  .note { font-size: var(--t-sm); color: var(--muted); margin: 0 0 48px; }
+  @media (max-width: 760px) { .facts { grid-template-columns: 1fr 1fr; } .facts div:nth-child(3) { border-left: 0; padding-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--border); } }
+  .more { margin-top: 80px; }
+  .more h2 { font-size: var(--t-xl); }
+  .more ul { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+  .more li { border-top: 1px solid var(--border); padding: 20px 0; }
+  .more h3 { margin-bottom: 6px; }
+  .more li p { margin: 0 0 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--t-sm); }
+  @media (max-width: 760px) { .more ul { grid-template-columns: 1fr; } }
+</style>

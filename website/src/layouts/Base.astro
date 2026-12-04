@@ -1,11 +1,24 @@
 ---
 // Every page: header with the logo and navigation, footer, light/dark from the system with a toggle.
 import '../styles/global.css';
+import logoRaw from '../../public/logo.svg?raw';
 interface Props { title: string; description?: string }
-const { title, description = 'Your coding agent plans and reviews. Free and cheap models write the code, checked by your own tests.' } = Astro.props;
+const { title, description = 'Sanchalak gives the typing to free and cheap models, tests every change and merges only what passes.' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const nav = [['Docs', '/docs/'], ['Free providers', '/free/'], ['Changelog', '/changelog/'], ['Blog', '/blog/'], ['Early access', '/early-access/']];
+const repo = 'https://github.com/KevalParikh22/conductor-ai';
+const nav = [['Docs', '/docs/'], ['Free providers', '/free/'], ['Changelog', '/changelog/'], ['Blog', '/blog/']];
 const here = Astro.url.pathname;
+const current = (href: string) => (here.startsWith(`${base}${href}`) ? 'page' : undefined);
+// the lockup inline, so the wordmark follows the text colour in dark mode (the brand says: never retype it in a font)
+const logo = logoRaw
+  .replace(/role="img" aria-label="[^"]*"/, 'aria-hidden="true" focusable="false"')
+  .replace('color="#E5461A"', 'style="color:var(--brand)"')
+  .replace('color="#14161A"', 'style="color:var(--text)"');
+const footer = [
+  ['Product', [['Docs', `${base}/docs/`], ['Guide', `${base}/docs/guide/`], ['Free providers', `${base}/free/`], ['Changelog', `${base}/changelog/`]]],
+  ['Project', [['Blog', `${base}/blog/`], ['Early access', `${base}/early-access/`], ['Source on GitHub', repo], ['Benchmark', `${base}/docs/benchmark/`]]],
+  ['Legal', [['Privacy', `${base}/privacy/`], ['MIT licence', `${repo}/blob/phase2/LICENSE`]]],
+] as const;
 ---
 <!doctype html>
 <html lang="en">
@@ -15,6 +28,8 @@ const here = Astro.url.pathname;
     <title>{title === 'Sanchalak' ? title : `${title} · Sanchalak`}</title>
     <meta name="description" content={description} />
     <link rel="icon" href={`${base}/icon.svg`} type="image/svg+xml" />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F1113" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <script is:inline>
@@ -25,20 +40,55 @@ const here = Astro.url.pathname;
     <a class="visually-hidden" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap bar">
-        <a class="logo" href={`${base}/`} aria-label="Sanchalak home"><img src={`${base}/mark.svg`} alt="" width="28" height="28" /><span>Sanchalak</span></a>
-        <nav aria-label="Main">
-          {nav.map(([label, href]) => <a href={`${base}${href}`} aria-current={here.startsWith(`${base}${href}`) ? 'page' : undefined}>{label}</a>)}
-          <a href="https://github.com/KevalParikh22/conductor-ai">GitHub</a>
-          <button class="theme" type="button" aria-label="Switch light or dark">◐</button>
+        <a class="logo" href={`${base}/`} aria-label="Sanchalak home" set:html={logo} />
+        <nav class="nav-wide" aria-label="Main">
+          {nav.map(([label, href]) => <a href={`${base}${href}`} aria-current={current(href)}>{label}</a>)}
         </nav>
+        <div class="bar-end">
+          <a class="gh" href={repo}>GitHub</a>
+          <a class="btn primary small" href={`${base}/early-access/`}>Early access</a>
+          <button class="theme" type="button" aria-label="Switch between light and dark">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>
+          </button>
+          {/* phones: a plain disclosure, works without JS */}
+          <details class="menu">
+            <summary aria-label="Menu"><span></span><span></span></summary>
+            <nav aria-label="Main">
+              {nav.map(([label, href]) => <a href={`${base}${href}`} aria-current={current(href)}>{label}</a>)}
+              <a href={`${base}/early-access/`} aria-current={current('/early-access/')}>Early access</a>
+              <a href={repo}>GitHub</a>
+            </nav>
+          </details>
+        </div>
       </div>
     </header>
     <main id="main"><slot /></main>
     <footer class="site-footer">
-      <div class="wrap">
-        <p class="muted">Sanchalak (संचालक, "the one who conducts") is MIT-licensed and runs on your machine with your own keys. <a href={`${base}/privacy/`}>Privacy</a> · <a href="https://github.com/KevalParikh22/conductor-ai">Source</a></p>
+      <div class="wrap foot">
+        <div class="foot-brand">
+          <a class="logo" href={`${base}/`} aria-label="Sanchalak home" set:html={logo} />
+          <p class="muted">Sanchalak (<span lang="hi">संचालक</span>, “the one who conducts”). An open-source CLI that delegates coding work to cheaper models and checks it with your tests.</p>
+        </div>
+        {footer.map(([heading, links]) => (
+          <nav aria-label={heading}>
+            <p class="label">{heading}</p>
+            <ul>{links.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
+          </nav>
+        ))}
+      </div>
+      <div class="wrap foot-base">
+        <p>MIT licensed. Runs on your machine with your own keys.</p>
       </div>
     </footer>
+    <script is:inline>
+      // fade sections in as they scroll into view; without JS (or with reduced motion) everything is simply shown
+      (() => {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+        document.documentElement.classList.add('motion');
+        const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+        document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      })();
+    </script>
     <script is:inline>
       document.querySelector('.theme')?.addEventListener('click', () => {
         const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -50,13 +100,47 @@ const here = Astro.url.pathname;
   </body>
 </html>
 <style>
-  .site-header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; flex-wrap: wrap; }
-  .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: -0.02em; font-size: 1.1rem; }
-  nav { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; }
-  nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
-  nav a:hover, nav a[aria-current] { color: var(--text); }
-  .theme { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; }
+  .site-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; gap: 32px; height: var(--header); }
+  .logo { display: inline-flex; flex: none; }
+  .logo :global(svg) { width: 124px; height: 20px; display: block; }
+  .nav-wide { display: flex; gap: 28px; }
+  .nav-wide a, .gh { position: relative; color: var(--muted); text-decoration: none; font-size: var(--t-sm); font-weight: 500; transition: color .15s; }
+  .nav-wide a:hover, .gh:hover { color: var(--text); }
+  .nav-wide a[aria-current] { color: var(--text); }
+  .nav-wide a[aria-current]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -22px; height: 2px; background: var(--brand); }
+  .bar-end { margin-left: auto; display: flex; align-items: center; gap: 20px; }
+  .btn.small { min-height: 34px; padding: 0 14px; font-size: 0.8125rem; }
+  .theme { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+  .theme:hover { border-color: var(--muted); }
+  .menu { display: none; }
+  .menu summary { list-style: none; display: grid; place-content: center; gap: 5px; width: 40px; height: 40px; cursor: pointer; border: 1px solid var(--border); border-radius: 6px; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu summary span { display: block; width: 16px; height: 1.5px; background: var(--text); transition: transform .2s; }
+  .menu[open] summary span:first-child { transform: translateY(3.25px) rotate(45deg); }
+  .menu[open] summary span:last-child { transform: translateY(-3.25px) rotate(-45deg); }
+  .menu nav { position: absolute; left: 0; right: 0; top: var(--header); background: var(--bg); border-bottom: 1px solid var(--border); padding: 8px var(--gutter) 20px; display: flex; flex-direction: column; }
+  .menu nav a { padding: 14px 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: var(--t-md); font-weight: 500; }
+  .menu nav a:last-child { border-bottom: 0; }
+  .menu nav a[aria-current] { color: var(--brand-text); }
+  @media (max-width: 860px) {
+    .nav-wide, .gh, .bar-end .btn { display: none; }
+    .menu { display: block; }
+    .bar-end { gap: 10px; }
+    .theme { width: 40px; height: 40px; }
+  }
+
   main { min-height: 60vh; }
-  .site-footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 24px 0; font-size: 0.9rem; }
+  .site-footer { margin-top: clamp(72px, 10vw, 128px); border-top: 1px solid var(--border); font-size: var(--t-sm); }
+  .foot { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 40px; padding-top: 48px; padding-bottom: 40px; }
+  .foot-brand p { max-width: 36ch; margin-top: 16px; }
+  .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .foot ul a { color: var(--text); text-decoration: none; }
+  .foot ul a:hover { color: var(--brand-text); }
+  .foot-base { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 20px; padding-bottom: 32px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--t-xs); }
+  .foot-base p { margin: 0; }
+  @media (max-width: 760px) {
+    .foot { grid-template-columns: 1fr 1fr; gap: 32px 24px; }
+    .foot-brand { grid-column: 1 / -1; }
+  }
 </style>

@@ -3,16 +3,21 @@ import Base from '../../layouts/Base.astro';
 ---
 
 <Base title="Privacy" description="How Sanchalak's website, waitlist and CLI handle data.">
-  <article class="wrap">
-    <p class="label">Privacy</p>
-    <h1>Privacy</h1>
-    <h2>Website</h2>
-    <p>This site has no cookies or tracking.</p>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="label">Privacy</p>
+      <h1>Privacy</h1>
+      <p class="lede">Short, because there is little to say: no cookies, no tracking, and the CLI talks only to the providers you configure.</p>
+    </header>
+    <article class="prose lg">
+      <h2>Website</h2>
+      <p>This site has no cookies or tracking.</p>
 
-    <h2>Early access</h2>
-    <p>If you use the waitlist form, the information you enter is sent to the form service. It is used only to tell you about early access. You can ask us to delete it.</p>
+      <h2>Early access</h2>
+      <p>If you use the waitlist form, the information you enter is sent to the form service. It is used only to tell you about early access. You can ask us to delete it.</p>
 
-    <h2>CLI</h2>
-    <p>The Sanchalak CLI sends nothing anywhere except to the providers you configure.</p>
-  </article>
+      <h2>CLI</h2>
+      <p>The Sanchalak CLI sends nothing anywhere except to the providers you configure.</p>
+    </article>
+  </div>
 </Base>

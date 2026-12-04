@@ -1,30 +1,52 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import { byDate, formatDate, isoDate, readingTime } from '../../lib/blog.mjs';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const posts = (await getCollection('blog')).sort((a, b) => {
-  return new Date(b.data.date).valueOf() - new Date(a.data.date).valueOf();
-});
+const posts = (await getCollection('blog')).sort(byDate);
 ---
 
 <Base title="Blog" description="Notes and updates from the Sanchalak project.">
-  <section class="wrap">
-    <p class="label">Sanchalak</p>
-    <h1>Blog</h1>
-    <div class="grid">
+  <div class="wrap">
+    <header class="page-head">
+      <p class="label">Blog</p>
+      <h1>Notes from <em>the project.</em></h1>
+      <p class="lede">Longer notes on what we built, how we measured it and why it works the way it does.</p>
+    </header>
+
+    <ol class="posts" reversed>
       {posts.map((post) => (
-        <a class="card post-card" href={`${base}blog/${post.id}/`}>
-          <p class="label"><time datetime={new Date(post.data.date).toISOString()}>{new Date(post.data.date).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
-          <h2>{post.data.title}</h2>
-          <p class="muted">{post.data.description}</p>
-        </a>
+        <li class="reveal">
+          <article class="post">
+            <p class="meta"><time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time><span>{readingTime(post.body)}</span></p>
+            <div>
+              <h2><a href={`${base}blog/${post.id}/`}>{post.data.title}</a></h2>
+              {post.data.description && <p class="summary">{post.data.description}</p>}
+              <p class="more" aria-hidden="true">Read the post →</p>
+            </div>
+          </article>
+        </li>
       ))}
-    </div>
-  </section>
+    </ol>
+  </div>
 </Base>
 
 <style>
-  .post-card { color: var(--text); text-decoration: none; }
-  .post-card h2 { margin-top: 0; }
+  .posts { list-style: none; margin: 0; padding: 0; }
+  .posts li + li .post { border-top: 1px solid var(--border); }
+  .posts li:first-child .post { padding-top: 0; }
+  .post { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 8px 48px; padding: 32px 0 36px; }
+  .meta { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; font: 500 var(--t-xs)/1.5 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  h2 { font-size: var(--t-xl); margin: 0 0 12px; max-width: 30ch; }
+  h2 a { color: var(--text); text-decoration: none; }
+  h2 a::after { content: ''; position: absolute; inset: 0; } /* the whole row is the link */
+  .summary { color: var(--muted); font-size: var(--t-md); line-height: 1.55; max-width: 60ch; margin: 0 0 16px; }
+  .more { margin: 0; font-size: var(--t-sm); font-weight: 500; color: var(--brand-text); }
+  .post:hover h2 a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  @media (max-width: 760px) {
+    .post { grid-template-columns: 1fr; padding: 24px 0 28px; }
+    .meta { flex-direction: row; gap: 12px; margin: 0 0 4px; }
+    .meta span::before { content: '·'; margin-right: 12px; }
+  }
 </style>

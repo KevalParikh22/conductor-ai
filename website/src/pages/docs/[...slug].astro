@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Toc from '../../components/Toc.astro';
 
 export async function getStaticPaths() {
   const docs = await getCollection('docs');
@@ -21,42 +22,85 @@ const sidebar = [
   ['Configuration', 'configuration'], ['Controllers', 'controllers'],
   ['Surfaces', 'surfaces'], ['Architecture', 'architecture'], ['Benchmark', 'benchmark'],
 ];
+const currentLabel = sidebar.find(([, t]) => t === slug)?.[0] || (slug.startsWith('providers/') ? 'Provider guides' : title);
 ---
 
 <Base title={title}>
   <div class="wrap docs-layout">
-    <aside aria-label="Documentation pages">
-      <nav>
-        {sidebar.map(([label, target]) => (
-          <a href={`${base}docs/${target}/`} aria-current={slug === target ? 'page' : undefined}>{label}</a>
-        ))}
-        {/* 55 provider guides: folded away so a phone reaches the page, open on a provider's own page */}
-        <details open={slug.startsWith('providers/')}>
-          <summary>Provider guides</summary>
-          <a class="provider-link" href={`${base}docs/providers/readme/`}>All providers</a>
-          {providerPages.map((entry) => (
-            <a class="provider-link" href={`${base}docs/${entry.id.toLowerCase()}/`} aria-current={slug === entry.id.toLowerCase() ? 'page' : undefined}>{entry.id.split('/').pop()?.replace(/-/g, ' ')}</a>
-          ))}
-        </details>
-      </nav>
+    <aside class="side">
+      {/* phones: folded under one "Docs" button; wide screens: opened by the script below before first paint */}
+      <details class="side-fold" id="docs-nav">
+        <summary><span class="label">Docs</span><span class="here">{currentLabel}</span></summary>
+        <nav aria-label="Documentation pages">
+          <ul>
+            {sidebar.map(([label, target]) => (
+              <li><a href={`${base}docs/${target}/`} aria-current={slug === target ? 'page' : undefined}>{label}</a></li>
+            ))}
+          </ul>
+          {/* 55 provider guides: folded away, open on a provider's own page */}
+          <details class="providers" open={slug.startsWith('providers/')}>
+            <summary>Provider guides</summary>
+            <ul>
+              <li><a href={`${base}docs/providers/readme/`} aria-current={slug === 'providers/readme' ? 'page' : undefined}>All providers</a></li>
+              {providerPages.map((entry) => (
+                <li><a class="provider-link" href={`${base}docs/${entry.id.toLowerCase()}/`} aria-current={slug === entry.id.toLowerCase() ? 'page' : undefined}>{entry.id.split('/').pop()?.replace(/-/g, ' ')}</a></li>
+              ))}
+            </ul>
+          </details>
+        </nav>
+      </details>
+      <script is:inline>
+        if (matchMedia('(min-width: 901px)').matches) document.getElementById('docs-nav').open = true;
+      </script>
     </aside>
-    <article>
-      <Content />
-      <p class="edit"><a href={`https://github.com/KevalParikh22/conductor-ai/edit/phase2/docs/${repoPath}`}>Edit on GitHub</a></p>
+
+    <article class="doc">
+      <p class="label crumb"><a href={`${base}docs/`}>Docs</a>{slug.startsWith('providers/') && <> / <a href={`${base}docs/providers/readme/`}>Providers</a></>}</p>
+      <div class="prose"><Content /></div>
+      <p class="edit"><a href={`https://github.com/KevalParikh22/conductor-ai/edit/phase2/docs/${repoPath}`}>Edit this page on GitHub</a></p>
     </article>
+
+    <aside class="rail"><Toc headings={headings} /></aside>
   </div>
 </Base>
 
 <style>
-  .docs-layout { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 32px; padding-top: 28px; }
-  aside nav { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 84px; }
-  aside a { color: var(--muted); text-decoration: none; text-transform: capitalize; }
-  aside a[aria-current] { color: var(--text); font-weight: 600; }
-  .provider-link { display: block; padding: 3px 0 3px 12px; font-size: 0.9rem; }
-  details summary { color: var(--muted); cursor: pointer; }
-  details[open] summary { color: var(--text); margin-bottom: 6px; }
-  article { min-width: 0; overflow-wrap: anywhere; }
-  article :global(h1) { margin-top: 0; }
-  .edit { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 16px; }
-  @media (max-width: 640px) { .docs-layout { grid-template-columns: 1fr; gap: 20px; } aside nav { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
+  .docs-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; }
+  .side, .doc, .rail { padding-top: 40px; min-width: 0; }
+  .side-fold { position: sticky; top: calc(var(--header) + 24px); max-height: calc(100vh - var(--header) - 48px); overflow-y: auto; padding-right: 4px; }
+  .side-fold > summary { list-style: none; cursor: default; margin-bottom: 4px; }
+  .side-fold > summary::-webkit-details-marker { display: none; }
+  .side-fold > summary .here { display: none; }
+  .side ul { list-style: none; margin: 0; padding: 0; }
+  .side a { display: block; padding: 6px 0 6px 12px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: var(--t-sm); text-transform: capitalize; }
+  .side a:hover { color: var(--text); }
+  .side a[aria-current] { color: var(--text); font-weight: 600; border-left-color: var(--brand); }
+  .providers { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .providers summary { cursor: pointer; font-size: var(--t-sm); font-weight: 500; color: var(--text); padding: 4px 0 4px 12px; }
+  .provider-link { font-size: 0.8125rem !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+
+  .doc { max-width: 76ch; }
+  .crumb a { color: var(--muted); text-decoration: none; }
+  .crumb a:hover { color: var(--text); }
+  .doc .prose { max-width: none; }
+  .doc .prose :global(h1) { font-size: var(--t-2xl); letter-spacing: -0.03em; padding-bottom: 20px; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
+  .edit { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); font-size: var(--t-sm); }
+
+  @media (max-width: 1200px) {
+    .docs-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 48px; }
+    .rail { display: none; }
+  }
+  @media (max-width: 900px) {
+    .docs-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .side { padding-top: 16px; }
+    .side-fold { position: static; max-height: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 0; }
+    .side-fold > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin: 0; }
+    .side-fold > summary .label { margin: 0; }
+    .side-fold > summary .here { display: block; font-size: var(--t-sm); font-weight: 500; }
+    .side-fold > summary::after { content: '+'; font: 400 1.25rem/1 var(--mono); color: var(--muted); }
+    .side-fold[open] > summary::after { content: '−'; }
+    .side-fold[open] > summary { border-bottom: 1px solid var(--border); }
+    .side-fold nav { padding: 8px 4px 12px; }
+    .doc { padding-top: 28px; }
+  }
 </style>
