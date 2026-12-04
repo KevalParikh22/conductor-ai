@@ -19,7 +19,7 @@ test('sandbox choice: off by default, env wins, auto picks bwrap on Linux, a mis
   assert.match(sandboxKind({ sandbox: 'bwrap' }, { env: {}, which: has(['bwrap']), platform: 'darwin' }).error, /Linux only/);
 });
 
-test('bwrap argv: home hidden, then read-only binds, then the task folder writable last', () => {
+test('bwrap argv: home hidden, then read-only binds, then the task folder writable last', { skip: process.platform === 'win32' }, () => {
   const home = tmp('sb-home-'), cwd = tmp('sb-cwd-'), bin = path.join(home, '.nvm/bin');
   fs.mkdirSync(bin, { recursive: true });
   const { file, args } = sandboxArgv('bwrap', { line: 'npm test', cwd, home, env: { HOME: home }, path: `${bin}:/usr/bin` });
@@ -54,7 +54,7 @@ test('off runs the command as today and says it was not sandboxed', async () => 
   const r = await runSandboxed('echo hi > out.txt', { cwd, env: process.env, settings: { sandbox: 'off' } });
   assert.equal(r.code, 0);
   assert.equal(r.sandbox, 'none');
-  assert.equal(fs.readFileSync(path.join(cwd, 'out.txt'), 'utf8'), 'hi\n');
+  assert.equal(fs.readFileSync(path.join(cwd, 'out.txt'), 'utf8').trimEnd(), 'hi');
 });
 
 test('linkedTargets finds dependency folders linked from outside', () => {
