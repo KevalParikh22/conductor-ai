@@ -6,18 +6,38 @@ isolateHome();
 const { contractNames, missingContract, exportNames } = await import('../src/gates.js');
 
 test('contract names omit built-in prototype methods', () => {
-  assert.deepEqual(contractNames('`toISOString()` `slice()` `json()` `get()`'), []);
+  assert.deepEqual(contractNames('`toISOString()` `slice()` `json()` `get()` `stringify()` `format()` `append()`'), []);
+  assert.deepEqual(contractNames(''), []);
 });
 
 test('package imports satisfy contract names but relative imports do not', () => {
   const { dir } = makeRepo({ files: {
-    'src/a.js': "import { getCookie } from 'hono/cookie';\nimport { a as aliasCookie } from 'x';\nimport defaultCookie from 'x';\nconst { requiredCookie } = require('x');\nimport { relativeCookie } from './local.js';\n",
+    'src/a.js': [
+      "import './side-effect.js'",
+      "// comment from 'x'",
+      "import { getCookie } from 'hono/cookie';",
+      "import { a as aliasCookie, } from 'x';",
+      "import defaultCookie, { b as comboCookie } from 'x';",
+      "const { requiredCookie, c: reqAlias, reqDefault = null } = require('x');",
+      "import { relativeCookie } from './local.js';",
+      "import { parentCookie } from '../up.js';",
+      "const { absCookie } = require('/abs/path.js');",
+    ].join('\n'),
   } });
-  assert.deepEqual(missingContract(dir, '`getCookie()` `aliasCookie()` `defaultCookie()` `requiredCookie()` `relativeCookie()`'), ['relativeCookie']);
+  assert.deepEqual(
+    missingContract(dir, '`getCookie()` `aliasCookie()` `defaultCookie()` `comboCookie()` `requiredCookie()` `reqAlias()` `reqDefault()` `relativeCookie()` `parentCookie()` `absCookie()`'),
+    ['relativeCookie', 'parentCookie', 'absCookie'],
+  );
 });
 
 test('export names skip async and function keywords and JavaScript keywords', () => {
-  assert.deepEqual(exportNames('The module exports `async cleanup`; exports `function recover`; exports `class Cart`; exports `default`'), ['cleanup', 'recover', 'Cart']);
+  assert.deepEqual(
+    exportNames('The module exports `async cleanup`; exports `function recover`; exports `async function runTask()`; exports `class Cart`; exports `default`'),
+    ['cleanup', 'recover', 'runTask', 'Cart'],
+  );
+  const kws = ['async', 'await', 'function', 'default', 'class', 'const', 'let', 'var', 'new', 'return', 'export', 'import'];
+  assert.deepEqual(exportNames(kws.map((k) => `exports \`${k}\``).join('; ')), []);
+  assert.deepEqual(exportNames(''), []);
 });
 
 test('a genuinely missing contract name remains reported', () => {
