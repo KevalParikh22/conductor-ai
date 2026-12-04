@@ -146,3 +146,22 @@ pre.astro-code { background: var(--surface) !important; }
 .with-rail { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 72px; }
 .with-rail > .prose { max-width: 76ch; }
 @media (max-width: 1100px) { .with-rail { grid-template-columns: minmax(0, 1fr); } .with-rail > aside { display: none; } }
+
+/* motion, site-wide: .in fades up on load (CSS only); .reveal fades in on scroll (script in Base.astro adds html.motion).
+   Without JS or with reduced motion, everything is simply shown. */
+@keyframes up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes line { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .in { animation: up .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--d, 0) * 90ms); }
+  .ln { animation: line .35s ease-out both; animation-delay: calc(900ms + var(--l) * 140ms); }
+  html.motion .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--d, 0) * 100ms); }
+  html.motion .reveal.shown { opacity: 1; transform: none; }
+  .page-head > * { animation: up .7s cubic-bezier(.2,.7,.2,1) both; }
+  .page-head > :nth-child(2) { animation-delay: 90ms; } .page-head > :nth-child(3) { animation-delay: 180ms; } .page-head > :nth-child(4) { animation-delay: 270ms; }
+}
+
+/* page header, same voice as the home hero: faint dot grid, big tight title */
+.page-head { position: relative; isolation: isolate; }
+.page-head::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -1; background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 24px 24px; mask-image: radial-gradient(ellipse 60% 80% at 20% 40%, #000 10%, transparent 70%); }
+.page-head h1 { letter-spacing: -0.045em; line-height: 1.0; }
+.page-head h1 em { font-style: normal; color: var(--brand-text); }

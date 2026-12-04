@@ -78,9 +78,17 @@ const footer = [
       </div>
       <div class="wrap foot-base">
         <p>MIT licensed. Runs on your machine with your own keys.</p>
-        <p class="mono">npm install -g sanchalak</p>
       </div>
     </footer>
+    <script is:inline>
+      // fade sections in as they scroll into view; without JS (or with reduced motion) everything is simply shown
+      (() => {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+        document.documentElement.classList.add('motion');
+        const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+        document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      })();
+    </script>
     <script is:inline>
       document.querySelector('.theme')?.addEventListener('click', () => {
         const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;

@@ -19,17 +19,17 @@ const [first, ...rest] = pages;
   <div class="wrap">
     <header class="page-head">
       <p class="label">Documentation</p>
-      <h1>Docs</h1>
-      <p class="lede">Start with the guide. The reference pages cover every setting, provider and controller in detail.</p>
+      <h1>Start with <em>the guide.</em></h1>
+      <p class="lede">It takes you from install to your first delegated task. The reference pages cover every setting, provider and controller.</p>
     </header>
 
-    <a class="start" href={`${base}docs/${first[1]}/`}>
+    <a class="start reveal" href={`${base}docs/${first[1]}/`}>
       <span class="label">Start here</span>
       <span class="t">{first[0]} →</span>
       <span class="d">{first[2]}</span>
     </a>
 
-    <ul class="index">
+    <ul class="index reveal">
       {rest.map(([title, slug, description]) => (
         <li><a href={`${base}docs/${slug}/`}><span class="t">{title}</span><span class="d">{description}</span></a></li>
       ))}

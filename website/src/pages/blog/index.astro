@@ -11,13 +11,13 @@ const posts = (await getCollection('blog')).sort(byDate);
   <div class="wrap">
     <header class="page-head">
       <p class="label">Blog</p>
-      <h1>Notes from the project</h1>
+      <h1>Notes from <em>the project.</em></h1>
       <p class="lede">Longer notes on what we built, how we measured it and why it works the way it does.</p>
     </header>
 
     <ol class="posts" reversed>
       {posts.map((post) => (
-        <li>
+        <li class="reveal">
           <article class="post">
             <p class="meta"><time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time><span>{readingTime(post.body)}</span></p>
             <div>

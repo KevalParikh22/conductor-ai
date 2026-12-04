@@ -19,12 +19,20 @@ const limitText = (limits = []) => limits.map(({ requests, tokens, per }) => {
 <Base title="Free providers" description="Free provider options in Sanchalak, with limits and training policies from the live catalog.">
   <div class="wrap">
     <header class="page-head">
-      <p class="label">Providers · {providers.length} free</p>
-      <h1>Free providers</h1>
-      <p class="lede">Free tiers and model availability change. The catalog is scanned weekly; every entry is checked on the provider’s own page.</p>
+      <p class="label">Free providers</p>
+      <h1>Start <em>free.</em></h1>
+      <p class="lede">{providers.length} providers with a free tier. Default chains try them first, and each one is a single command to add.</p>
     </header>
 
-    <div class="table-scroll" tabindex="0" role="region" aria-label="Free providers">
+    <dl class="facts reveal">
+      <div><dt>Free providers</dt><dd>{providers.length}</dd></div>
+      <div><dt>With published limits</dt><dd>{providers.filter((p) => p.limits?.length).length}</dd></div>
+      <div><dt>Catalog checked</dt><dd>weekly</dd></div>
+      <div><dt>Add one</dt><dd><code>sanchalak add &lt;id&gt;</code></dd></div>
+    </dl>
+    <p class="note reveal">Free tiers and model availability change. Every entry is checked on the provider’s own page.</p>
+
+    <div class="table-scroll reveal" tabindex="0" role="region" aria-label="Free providers">
       <table class="data free">
         <thead><tr><th scope="col">Provider</th><th scope="col">What’s free</th><th scope="col">Limits</th><th scope="col">Trains on prompts</th><th scope="col">Keys and setup</th></tr></thead>
         <tbody>
@@ -43,7 +51,7 @@ const limitText = (limits = []) => limits.map(({ requests, tokens, per }) => {
       </table>
     </div>
 
-    <section class="more" aria-labelledby="other-title">
+    <section class="more reveal" aria-labelledby="other-title">
       <h2 id="other-title">Other free plans</h2>
       <p class="muted">These directory entries are checked separately from the provider catalog. Updated {catalog.freeDirectory.updated}.</p>
       <ul>
@@ -63,6 +71,14 @@ const limitText = (limits = []) => limits.map(({ requests, tokens, per }) => {
   .free .num { font-size: 0.8125rem; color: var(--muted); }
   .free td:last-child { white-space: nowrap; }
   .add { display: block; font-size: 0.8125rem; margin-bottom: 4px; }
+  .facts { margin: 0 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--text); }
+  .facts div { padding: 20px 20px 20px 0; }
+  .facts div + div { border-left: 1px solid var(--border); padding-left: 20px; }
+  .facts dt { font: 500 var(--t-xs)/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .facts dd { margin: 10px 0 0; font: 600 var(--t-xl)/1.1 var(--font); letter-spacing: -0.03em; }
+  .facts dd code { font-size: var(--t-base); font-weight: 500; letter-spacing: 0; }
+  .note { font-size: var(--t-sm); color: var(--muted); margin: 0 0 48px; }
+  @media (max-width: 760px) { .facts { grid-template-columns: 1fr 1fr; } .facts div:nth-child(3) { border-left: 0; padding-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--border); } }
   .more { margin-top: 80px; }
   .more h2 { font-size: var(--t-xl); }
   .more ul { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }

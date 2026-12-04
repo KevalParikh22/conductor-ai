@@ -20,7 +20,7 @@ const author = post.data.author || 'The Sanchalak team';
 
 <Base title={post.data.title} description={post.data.description}>
   <article class={`wrap post ${hasToc ? 'has-toc' : ''}`}>
-    <header class="post-head">
+    <header class="post-head in">
       <p class="label"><a href={`${base}blog/`}>← Blog</a></p>
       <h1>{post.data.title}</h1>
       {post.data.description && <p class="dek">{post.data.description}</p>}
