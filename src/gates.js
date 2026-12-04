@@ -162,6 +162,18 @@ const nodeBuiltinNames = () => {
   return nodeNames;
 };
 
+let builtinMethodNames;
+function builtInMethods() {
+  if (builtinMethodNames) return builtinMethodNames;
+  builtinMethodNames = new Set();
+  for (const value of [Date, String, Array, Object, Number, Promise, Map, Set, RegExp, JSON, Math, Intl.NumberFormat,
+    globalThis.Response, globalThis.Request, globalThis.Headers, globalThis.URL, globalThis.URLSearchParams]) {
+    if (!value) continue;
+    for (const name of Object.getOwnPropertyNames(value.prototype || value)) builtinMethodNames.add(name);
+  }
+  return builtinMethodNames;
+}
+
 export function contractNames(section) {
   const names = new Set();
   for (const [, span] of String(section || '').matchAll(/`([^`\n]+)`/g)) {
@@ -169,7 +181,8 @@ export function contractNames(section) {
     for (const m of span.matchAll(/(?<![\w$.])(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)\(/g)) names.add(m[1]);
     for (const m of span.matchAll(/(?:class|new)\s+([A-Z][\w$]*)/g)) names.add(m[1]);
   }
-  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis) && !nodeBuiltinNames().has(n));
+  const methods = builtInMethods();
+  return [...names].filter((n) => n.length >= 3 && !NOT_CONTRACT.has(n) && !(n in globalThis) && !nodeBuiltinNames().has(n) && !methods.has(n));
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -192,11 +205,32 @@ export function missingContract(work, section) {
   try { files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: work, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 << 20 }).toString().split('\n').filter(Boolean); } catch { return []; }
   const code = files.filter((f) => /\.(m?js|cjs|jsx|tsx?|py|php|go|rb|java|kt|rs|cs|swift)$/i.test(f) && !/(^|\/)(node_modules|vendor|dist|build)\//.test(f));
   const left = new Set(names);
+  const importedFromPackage = new Set();
   for (const f of code) {
     if (!left.size) break;
     let text; try { const st = fs.statSync(path.join(work, f)); if (st.size > 500_000) continue; text = fs.readFileSync(path.join(work, f), 'utf8'); } catch { continue; }
+    for (const m of text.matchAll(/\bimport\s+([\s\S]*?)\s+from\s+(['"])([^'"]+)\2|\bimport\s+(['"])([^'"]+)\4/g)) {
+      const spec = m[3] || m[5];
+      if (spec.startsWith('.') || spec.startsWith('/')) continue;
+      const bindings = m[1] || '';
+      const defaultName = bindings.match(/^\s*([A-Za-z_$][\w$]*)/);
+      if (defaultName) importedFromPackage.add(defaultName[1]);
+      const namedBindings = bindings.match(/\{([^}]+)\}/)?.[1] || '';
+      for (const named of namedBindings.split(',')) {
+        const parts = named.trim().split(/\s+as\s+/);
+        if (parts[0]) importedFromPackage.add(parts[1] || parts[0]);
+      }
+    }
+    for (const m of text.matchAll(/\bconst\s*\{([^}]+)\}\s*=\s*require\(\s*(['"])([^'"]+)\2\s*\)/g)) {
+      if (m[3].startsWith('.') || m[3].startsWith('/')) continue;
+      for (const binding of m[1].split(',')) {
+        const parts = binding.trim().split(/\s*:\s*/);
+        if (parts[0]) importedFromPackage.add(parts[1] || parts[0]);
+      }
+    }
     for (const n of [...left]) if (text.includes(n) && definedIn(text, n)) left.delete(n);
   }
+  for (const n of importedFromPackage) left.delete(n);
   return [...left];
 }
 
@@ -309,9 +343,10 @@ const NAMED_EXPORT = (n) => new RegExp(`export\\s+(?:declare\\s+)?(?:async\\s+)?
 export function exportNames(section, checkExprs = []) {
   const out = new Set();
   for (const e of checkExprs) { const m = e.match(/^(?:new\s+)?([A-Za-z_$][\w$]*)\s*\(/); if (m) out.add(m[1]); }
-  for (const m of String(section || '').matchAll(/export(?:s|ing|ed)?\s+(?:a\s+|an\s+|the\s+)?(?:(?:function|class|const)\s+)?`(?:new\s+|class\s+)?([A-Za-z_$][\w$]*)/gi)) out.add(m[1]);
+  for (const m of String(section || '').matchAll(/export(?:s|ing|ed)?\s+(?:a\s+|an\s+|the\s+)?`(?:(?:new|class|async|function|const)\s+)?([A-Za-z_$][\w$]*)/gi)) out.add(m[1]);
   // `default` is the keyword of `export default`, not a name an import could ask for
-  return [...out].filter((n) => n.length >= 3 && n !== 'default' && !(n in globalThis));
+  const keywords = new Set(['async', 'await', 'function', 'default', 'class', 'const', 'let', 'var', 'new', 'return', 'export', 'import']);
+  return [...out].filter((n) => n.length >= 3 && !keywords.has(n) && !(n in globalThis));
 }
 
 /**
